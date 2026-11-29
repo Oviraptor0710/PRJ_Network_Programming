@@ -15,7 +15,7 @@ Kiểm tra cấu hình cục bộ bằng `bash scripts/check-vnpay-config.sh`. S
 ## Spike cần hoàn thành trước khi chốt kiến trúc
 
 - [ ] Nhận thông tin merchant sandbox; kiểm tra mã merchant và secret được đọc từ môi trường.
-- [ ] Tạo HTTPS endpoint công khai và nhận được một lời gọi GET thử nghiệm từ bên ngoài.
+- [x] Tạo HTTPS endpoint công khai và nhận được một lời gọi GET thử nghiệm từ bên ngoài. (30/11/2026, xem [spikes/ipn_ping](../spikes/ipn_ping/README.md))
 - [ ] Thực hiện một thanh toán bằng thẻ test trên VNPAY Sandbox.
 - [ ] Nhận IPN, xác minh chữ ký, mã đơn và số tiền; phản hồi JSON `RspCode`/`Message` theo tài liệu VNPAY.
 - [ ] Thử IPN gửi lặp và xác nhận chỉ ghi nhận giao dịch một lần.
