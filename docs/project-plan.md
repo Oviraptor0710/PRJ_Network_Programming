@@ -43,7 +43,7 @@ bảng online user_id → kết nối (online_mutex) · khóa nghiệp vụ gh�
 
 ### Client: luồng chính + luồng nhận
 
-- Client dòng lệnh: luồng chính đọc bàn phím và gửi lệnh; một luồng phụ chỉ `recv()`, khớp phản hồi theo `reqid` và in tin `PUSH|` ngay khi đến.
+- Client dòng lệnh: luồng chính đọc bàn phím và gửi lệnh; một luồng phụ chỉ `recv()`, khớp phản hồi theo request id và in tin `PUSH|` ngay khi đến.
 - Client GTK dùng chung module `client_core`: luồng nhận chuyển dữ liệu lên giao diện bằng `g_idle_add()`; giao diện không gọi `recv()` trực tiếp.
 
 ### Cấu trúc module
@@ -77,8 +77,8 @@ Ngoài phần mạng: SQLite cho dữ liệu, OpenSSL `HMAC`/`RAND_bytes`/`PKCS5
 
 ## 4. Giao thức và dữ liệu (chốt ở commit 4, ngày 10/12)
 
-- **Bản tin:** text, mỗi bản tin một dòng kết thúc `\n`, trường ngăn bằng `|`, ký tự đặc biệt được thoát. Ví dụ `SEARCH|<reqid>|HAN|SGN|2026-12-20|2026-12-25|2|ECONOMY`. Phản hồi mang lại `<reqid>` và mã số theo kiểu chương 4.3 (1xx thành công, 2xx lỗi nghiệp vụ, 9xx lỗi hệ thống).
-- **Tin server chủ động gửi** bắt đầu bằng `PUSH|`: `PUSH|ORDER|…`, `PUSH|TICKET|…`, `PUSH|FLIGHT|…`. Client phân biệt tin đẩy với phản hồi nhờ tiền tố và `reqid`.
+- **Bản tin:** text UTF-8, mỗi bản tin một dòng kết thúc `\n` (tối đa 4096 byte), trường ngăn bằng `|`, ký tự đặc biệt thoát theo percent-encoding. Ví dụ `SEARCH|<request id>|HAN|SGN|2026-12-20|2026-12-25|2|ECONOMY||` (hai trường cuối là cách sắp xếp và hãng, để rỗng). Phản hồi `RES|<request id>|<mã>|...` theo kiểu chương 4.3: 1xx thành công, 2xx lỗi nghiệp vụ, **3xx lỗi cú pháp/phiên/quyền** (bổ sung), 9xx lỗi hệ thống. Đặc tả đầy đủ: [protocol.md](protocol.md).
+- **Tin server chủ động gửi** bắt đầu bằng `PUSH|`: `PUSH|ORDER|…`, `PUSH|TICKET|…`, `PUSH|FLIGHT|…`. Client phân biệt tin đẩy với phản hồi nhờ tiền tố (`PUSH` hoặc `RES`/`ROW`) và `request id`.
 - **Trạng thái đơn:** `HOLD` → `PENDING_PAYMENT` → `VERIFYING` → `PAID` / `FAILED` / `EXPIRED`. **Vé:** `ISSUED`, `CANCEL_REQUESTED`, `REFUNDING`, `REFUNDED`, `REFUND_REJECTED`, `EXCHANGED`.
 - **Giữ ghế:** 15 phút, bằng thời hạn link VNPAY. Hết hạn thì đơn sang `VERIFYING` và vẫn giữ ghế cho đến khi `querydr` trả lời rõ; không nhả ghế khi chưa chắc chắn.
 - **Quy tắc hủy/đổi (chốt cùng commit 4, theo phí cố định như Vietnam Airlines và Vietjet):**
@@ -91,7 +91,7 @@ Ngoài phần mạng: SQLite cho dữ liệu, OpenSSL `HMAC`/`RAND_bytes`/`PKCS5
   Số tiền hoàn = giá vé − phí, không âm. Đổi sang chuyến cùng tuyến, hạng bằng hoặc cao hơn; tiền phải trả > 0 thì tạo đơn `CHANGE` và thanh toán lại qua VNPAY; giá mới thấp hơn thì không hoàn chênh lệch. Dưới 3 giờ hoặc sau giờ bay: không hủy, không đổi.
 - **Hãng hủy chuyến, đổi lịch hoặc trễ ≥ 3 giờ:** hành khách được hoàn 100% hoặc đổi miễn phí sang chuyến cùng tuyến, cùng hạng.
 - **IPN đến sau khi đơn đã EXPIRED:** vẫn ghi nhận tiền, đưa đơn vào yêu cầu hoàn tiền, không cấp vé.
-- **Chi tiết:** cấu trúc module và quy tắc phụ thuộc ở [architecture.md](architecture.md); quy tắc đầy đủ ở [business-rules.md](business-rules.md); lược đồ CSDL ở [database.md](database.md) và `db/schema.sql`; sơ đồ module ở `docs/diagrams/components.drawio`.
+- **Chi tiết:** giao thức ở [protocol.md](protocol.md); quy ước lỗi, bộ nhớ, chuỗi trong C ở [c-conventions.md](c-conventions.md); các quyết định kỹ thuật khác (build, kiểm thử, Git, email...) ở [decisions.md](decisions.md); dữ liệu mẫu ở [sample-data.md](sample-data.md); cấu trúc module và quy tắc phụ thuộc ở [architecture.md](architecture.md); quy tắc đầy đủ ở [business-rules.md](business-rules.md); lược đồ CSDL ở [database.md](database.md) và `db/schema.sql`; sơ đồ module ở `docs/diagrams/components.drawio`.
 
 ## 5. Phân công
 
