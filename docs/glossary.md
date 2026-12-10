@@ -86,7 +86,7 @@ Bên bán hàng đăng ký với VNPAY để nhận tiền, ở đây là ứng 
 Tiến trình là một chương trình đang chạy, có bộ nhớ riêng. Luồng là một "người làm việc" bên trong tiến trình, các luồng dùng chung bộ nhớ.
 
 **pthread**
-Thư viện luồng chuẩn trên Linux/C. `pthread_create` tạo luồng mới.
+Thư viện luồng chuẩn trên Linux/C. `pthread_create` tạo luồng mới. Chi tiết ở mục 10.
 
 **Đồng thời (concurrency)**
 Server phục vụ nhiều client cùng lúc. Với pthread, mỗi client một luồng nên chúng chạy xen kẽ hoặc song song.
@@ -162,7 +162,7 @@ Bảng ánh xạ `user_id` → kết nối. Dùng để tìm đúng người nh�
 ## 5. Dữ liệu
 
 **SQLite**
-Cơ sở dữ liệu lưu trong một file, không cần chạy server riêng. Dùng để lưu người dùng, chuyến bay, ghế, đơn, vé.
+Cơ sở dữ liệu lưu trong một file, không cần chạy server riêng. Dùng để lưu người dùng, chuyến bay, ghế, đơn, vé. Chi tiết ở mục 10.
 
 **Transaction**
 Nhóm thao tác ghi dữ liệu: hoặc thành công hết, hoặc hủy hết.
@@ -185,7 +185,7 @@ Giữ ghế là đánh dấu ghế tạm thời có chủ trong lúc chờ thanh
 Client chạy trong terminal, dùng để kiểm thử nghiệp vụ trước khi có giao diện.
 
 **GTK**
-Thư viện C làm giao diện đồ họa.
+Thư viện C làm giao diện đồ họa. Chi tiết ở mục 10.
 
 **`client_core`**
 Module mạng dùng chung cho cả client dòng lệnh và GTK.
@@ -354,4 +354,68 @@ Mức giá tối đa Nhà nước cho phép thu với vé hạng phổ thông n�
 
 **Haversine**
 Công thức tính khoảng cách giữa hai điểm trên mặt cầu từ vĩ độ và kinh độ. Dùng để tính cự ly đường bay trong dữ liệu mẫu.
+
+## 10. Thư viện và công cụ build
+
+Phần này chỉ nói về thư viện dùng trong project và công cụ build. Quy tắc "phần lập trình mạng chỉ dùng hàm có trong code mẫu" (plan, mục nguyên tắc kỹ thuật) áp dụng cho các hàm socket; các thư viện dưới đây dùng cho phần không phải socket.
+
+### Thư viện
+
+**libc (thư viện chuẩn C) và POSIX**
+Nền tảng có sẵn: `stdio.h`, `stdlib.h`, `string.h`, và các hàm hệ thống kiểu POSIX (`socket`, `send`, `recv`, `signal`...). Không cần cài thêm. Chuẩn C project dùng là C11 kèm phần mở rộng POSIX của glibc (`-std=gnu11`).
+
+**pthread (POSIX threads)**
+Thư viện luồng của POSIX, nằm sẵn trong glibc. Dùng `pthread_create` để tạo luồng, `pthread_mutex_lock/unlock` để khóa. Khi biên dịch cần cờ `-pthread`. *Ví dụ trong project:* mỗi client một luồng, luồng nền chạy mỗi giây.
+
+**SQLite (`libsqlite3`)**
+Thư viện cơ sở dữ liệu SQL nhúng thẳng vào chương trình, dữ liệu nằm trong một file (`flight.db`), không có server riêng. Hàm chính: `sqlite3_open`, `sqlite3_prepare_v2` (chuẩn bị câu lệnh), `sqlite3_bind_*` (gán tham số, chống SQL injection), `sqlite3_step` (chạy), `sqlite3_finalize` (dọn). Gói cần cài: `libsqlite3-dev` (header và thư viện để biên dịch), `sqlite3` (công cụ dòng lệnh để xem database khi debug, không bắt buộc). Cờ link: `-lsqlite3`. *Ví dụ:* lưu chuyến bay, ghế, đơn, vé; transaction `BEGIN IMMEDIATE` để giữ ghế nguyên tử.
+
+**OpenSSL (`libssl` và `libcrypto`)**
+Thư viện mật mã và TLS (Transport Layer Security, giao thức mã hóa kênh truyền). Gồm hai phần:
+- `libcrypto`: băm, ký, số ngẫu nhiên. Project dùng cho chữ ký HMAC của VNPAY, băm mật khẩu bằng PBKDF2, sinh token bằng `RAND_bytes`.
+- `libssl`: bọc một socket TCP thành kết nối TLS. Project dùng cho HTTPS tới VNPAY và SMTP qua cổng 465 (`SSL_new`, `SSL_set_fd`, `SSL_connect`, `SSL_read`, `SSL_write`).
+Gói cần cài: `libssl-dev`. Cờ link: `-lssl -lcrypto`.
+
+**GTK 3 (GIMP Toolkit, `gtk+-3.0`)**
+Thư viện C làm giao diện đồ họa: cửa sổ, nút, ô nhập, bảng danh sách. Dựa trên vòng lặp sự kiện (`gtk_main`), nên mọi thao tác giao diện phải chạy ở luồng chính; luồng khác muốn cập nhật giao diện phải nhờ `g_idle_add()`. Cũng có `GtkPrintOperation` để in ra máy in hoặc lưu PDF (dùng cho "in vé"). Gói cần cài: `libgtk-3-dev`. Cờ biên dịch lấy bằng `pkg-config`, vì dài và phụ thuộc máy.
+
+**GLib**
+Thư viện tiện ích mà GTK dựa vào: danh sách, bảng băm, chuỗi, vòng lặp sự kiện (`g_idle_add` nằm ở đây). Được cài kèm GTK. Quy ước "transfer full / transfer none" về quyền sở hữu bộ nhớ cũng xuất phát từ GLib.
+
+### Công cụ build
+
+**Trình biên dịch (`gcc`)**
+Chương trình biến mã C thành chương trình chạy được. Các cờ dùng trong project: `-Wall -Wextra` (bật cảnh báo), `-g` (thêm thông tin debug), `-fsanitize=address,undefined` hoặc `-fsanitize=thread` (kiểm tra lỗi khi chạy, xem mục 9).
+
+**Header và thư viện (khác nhau chỗ nào)**
+File `.h` (header) khai báo hàm để code biên dịch được; file thư viện (`.so`, `.a`) chứa mã thật để link. Gói tên `-dev` trên Ubuntu mang header; thiếu gói này sẽ báo lỗi kiểu `sqlite3.h: No such file or directory`.
+
+**Link (liên kết)**
+Bước ghép các file đã biên dịch với thư viện (`-lsqlite3` nghĩa là ghép với `libsqlite3`) thành chương trình chạy được. Thiếu cờ `-l` sẽ báo `undefined reference`.
+
+**GNU Make**
+Công cụ build đọc file `Makefile` để biết file nào cần biên dịch lại. Chạy bằng lệnh `make`. Có sẵn trên Ubuntu, không cần cài thêm.
+
+**CMake**
+Công cụ tạo ra các file build (Makefile hoặc loại khác) từ file mô tả `CMakeLists.txt`. Mạnh hơn Make ở chỗ tự theo dõi file `.h`, build nhiều cấu hình song song (thường, AddressSanitizer, ThreadSanitizer), có `ctest` để chạy kiểm thử, và hỗ trợ IDE tốt. Gói cần cài: `cmake`.
+
+**pkg-config**
+Công cụ hỏi "để dùng thư viện X thì cần cờ biên dịch và link nào?". Ví dụ `pkg-config --cflags --libs gtk+-3.0` in ra danh sách cờ của GTK. Cả Make lẫn CMake đều gọi nó để tìm GTK. Gói cần cài: `pkg-config`.
+
+**Cấu hình build (build type)**
+Cách biên dịch cho mục đích khác nhau: bản gỡ lỗi (`-g -O0`, có thể bật sanitizer) và bản phát hành (có tối ưu, không sanitizer).
+
+**ngrok**
+Công cụ tạo đường hầm từ một địa chỉ HTTPS công khai về máy của bạn, để VNPAY gọi được vào server đang chạy ở máy cá nhân. Không phải thư viện của project; cài và đăng nhập riêng.
+
+**Valgrind, cppcheck, clang-tidy**
+Công cụ phân tích mã. Valgrind chạy chương trình để bắt rò bộ nhớ; cppcheck và clang-tidy đọc mã nguồn để bắt lỗi mà không cần chạy.
+
+### Gói cần cài trên Ubuntu
+
+```bash
+sudo apt install build-essential pkg-config cmake libsqlite3-dev sqlite3 libssl-dev libgtk-3-dev
+```
+
+`build-essential` kéo theo `gcc`, `g++` và `make`. Valgrind, cppcheck và clang-tidy cài thêm khi cần: `sudo apt install valgrind cppcheck clang-tidy`.
 
