@@ -1,0 +1,186 @@
+# Nhật ký quyết định kỹ thuật
+
+Ghi lại các quyết định đã chốt trước khi code, theo dạng **ADR** (Architecture Decision Record, cách ghi quyết định kiến trúc do Michael Nygard đề xuất năm 2011). Mỗi quyết định có ba phần: **Bối cảnh** (vì sao phải quyết), **Quyết định**, **Hệ quả** (được gì, mất gì). Muốn đổi một quyết định thì thêm ADR mới ghi "thay thế ADR-xxx", không sửa ADR cũ, để giữ lịch sử lý do.
+
+Các quyết định lớn đã có tài liệu riêng: kiến trúc ([architecture.md](architecture.md)), giao thức ([protocol.md](protocol.md)), quy ước C ([c-conventions.md](c-conventions.md)), quy tắc nghiệp vụ ([business-rules.md](business-rules.md)), dữ liệu mẫu ([sample-data.md](sample-data.md)).
+
+Trạng thái mọi ADR dưới đây: **Đề xuất, ngày 10/12/2026**. Chuyển thành **Đã chốt** khi cả hai thành viên đồng ý.
+
+---
+
+## ADR-001. Build bằng GNU Make
+
+**Bối cảnh.** Hai người cần build giống nhau từ commit đầu tiên; dự án có server, hai client và phần dùng chung.
+
+**Quyết định.**
+- Một `Makefile` ở thư mục gốc, dùng `pkg-config` để lấy cờ của `sqlite3`, `openssl` (libssl, libcrypto) và `gtk+-3.0`.
+- Chuẩn `-std=gnu11`. Cờ mặc định: `-Wall -Wextra -Wpedantic -Wshadow -Wformat=2 -Wconversion -g -O0`.
+- Các lệnh:
+
+| Lệnh | Việc |
+|---|---|
+| `make` | Build `build/server`, `build/client_cli`, `build/client_gtk` |
+| `make debug` | Build lại với AddressSanitizer và UndefinedBehaviorSanitizer |
+| `make tsan` | Build lại với ThreadSanitizer (không dùng chung được với AddressSanitizer) |
+| `make test` | Chạy kiểm thử (ADR-008) |
+| `make db` | Tạo lại database và dữ liệu mẫu (ADR-007) |
+| `make clean` | Xóa `build/` |
+
+**Hệ quả.** Không cần học CMake; Make đủ cho dự án vài chục file. File sinh ra nằm trong `build/` (đã có trong `.gitignore`).
+
+## ADR-002. Thư mục `common/` dùng chung cho server và client
+
+**Bối cảnh.** Mã hóa và giải mã bản tin (thoát ký tự, tách trường, ghép dòng), mã lỗi `status_t`, kích thước buffer phải **giống hệt nhau** ở hai phía. Viết hai lần thì sớm muộn sẽ lệch.
+
+**Quyết định.** Thêm thư mục `common/` cạnh `server/` và `client/`:
+
+```
+common/
+  status.h/.c    status_t và status_text() (c-conventions mục 1)
+  limits.h       kích thước buffer (c-conventions mục 3.3)
+  str.h/.c       chép chuỗi an toàn, đổi chuỗi sang số
+  codec.h/.c     thoát ký tự, tách trường, ghép dòng theo protocol.md
+  framer.h/.c    bộ đệm ghép bản tin từ dòng byte TCP
+```
+
+`common/` chỉ phụ thuộc thư viện chuẩn C, không phụ thuộc `server/` hay `client/`.
+
+**Hệ quả.** `core/net` của server và `client_core` dùng chung `framer` và `codec`. Kiểm thử một lần cho cả hai phía. Bổ sung vào architecture.md.
+
+## ADR-003. Hai điểm mở rộng giao thức so với plan
+
+**Bối cảnh.** Plan ghi ba nhóm mã (1xx, 2xx, 9xx) và nhắc "token" trong phần log.
+
+**Quyết định.**
+1. Thêm **nhóm 3xx** cho lỗi cú pháp, phiên và quyền, để tách lỗi do client viết sai khỏi lỗi do người dùng vi phạm quy tắc.
+2. **Phiên gắn với kết nối TCP**; token chỉ dùng cho lệnh `RESUME` khi kết nối lại, không gửi trong mọi lệnh.
+
+**Hệ quả.** Chi tiết ở protocol.md mục 5 và 6. Client hiển thị thông báo lỗi khác nhau cho 2xx (cho người dùng đọc) và 3xx (lỗi lập trình, cần sửa code).
+
+## ADR-004. Đồng hồ và cấu hình cho demo
+
+**Bối cảnh.** Nhiều quy tắc phụ thuộc thời gian: giữ ghế 15 phút, hủy trước 24 giờ, đổi trước 3 giờ, hết hạn token 24 giờ. Chờ 15 phút trong buổi demo là không thực tế; kiểm thử quy tắc 24 giờ cũng không thể đợi thật.
+
+**Quyết định.**
+- Mọi nghiệp vụ lấy giờ qua `clock_now()` của `core`, không gọi `time()` trực tiếp (c-conventions N3).
+- `clock_now()` = giờ hệ thống + `TIME_OFFSET_SECONDS` (đọc từ `.env`, mặc định 0). Dùng để "tua" tới gần giờ bay khi demo hủy/đổi vé.
+- Thời gian giữ ghế lấy từ `HOLD_SECONDS` (mặc định 900). Demo đặt 120.
+- Server in ra log lúc khởi động nếu hai giá trị này khác mặc định, để không vô tình demo với giờ bị lệch.
+
+**Hệ quả.** Demo và kiểm thử được mọi quy tắc theo giờ. Link VNPAY dùng cùng `HOLD_SECONDS` cho hạn link (`vnp_ExpireDate`), nên giữ ghế và hạn thanh toán luôn khớp.
+
+## ADR-005. Xử lý kết nối
+
+**Bối cảnh.** Lỗi điển hình của server socket: ghi vào socket đã đóng làm chết cả tiến trình, quá nhiều client làm cạn luồng, tắt server giữa chừng làm hỏng dữ liệu.
+
+**Quyết định.**
+
+| Vấn đề | Quyết định | Lý do |
+|---|---|---|
+| `SIGPIPE` khi `send` vào socket client đã đóng | `signal(SIGPIPE, SIG_IGN)` một lần trong `main`; `send` trả `-1` và luồng đóng kết nối đó | Mặc định của Linux là giết cả tiến trình |
+| Số client tối đa | `MAX_CLIENTS` = 64 (cấu hình được). Client thứ 65 nhận `RES\|0\|903\|...` rồi bị đóng | Mỗi client một luồng; giới hạn để không cạn tài nguyên |
+| Client im lặng lâu | **Không** tự ngắt ở phiên bản 1. `recv` trả 0 hoặc -1 khi client đóng hay rớt mạng là đủ để dọn | Ngắt theo thời gian cần thêm tùy chọn socket hoặc luồng giám sát ngoài các kỹ thuật đã học; ghi lại là giới hạn |
+| Phát hiện server còn sống | Client có thể gửi `PING` | Đơn giản, nằm trong giao thức |
+| Tắt server | `Ctrl+C` kết thúc tiến trình. Không cần dọn dẹp phức tạp vì SQLite dùng chế độ WAL và mọi thay đổi nằm trong transaction | Dữ liệu không hỏng; đơn đang dở được luồng nền xử lý khi chạy lại |
+| Client mất kết nối | `client_core` thử kết nối lại tối đa 3 lần, cách nhau 2 giây, rồi `RESUME` bằng token | Không bắt người dùng đăng nhập lại |
+
+**Hệ quả.** Server không chết vì một client. Giới hạn về client im lặng được ghi rõ để trả lời khi bảo vệ.
+
+## ADR-006. Quyền quản trị
+
+**Bối cảnh.** Yêu cầu "thông báo thay đổi lịch, trễ, hủy chuyến" (3 điểm) cần ai đó tạo ra sự kiện.
+
+**Quyết định.**
+- Cột `users.is_admin`. Tài khoản quản trị do script dữ liệu tạo từ `ADMIN_USERNAME`/`ADMIN_PASSWORD` trong `.env`; không có lệnh nào trong giao thức để tự nâng quyền.
+- Quản trị dùng **cùng giao thức và cùng client** (lệnh `ADMIN_FLIGHT`); client chỉ hiện menu quản trị khi `LOGIN` trả `is admin = 1`. Server vẫn tự kiểm tra quyền (mã `306`), không tin client.
+
+**Hệ quả.** Không phải viết thêm chương trình quản trị riêng. Demo: một cửa sổ đăng nhập quản trị đổi lịch chuyến, cửa sổ khác của hành khách nhận `PUSH|FLIGHT` ngay.
+
+## ADR-007. Quản lý lược đồ database
+
+**Bối cảnh.** Hai người cùng sửa `db/schema.sql`; dữ liệu chỉ là dữ liệu mẫu, sinh lại được.
+
+**Quyết định.**
+- `PRAGMA user_version` lưu số phiên bản lược đồ (bắt đầu từ 1). Server kiểm tra lúc khởi động; lệch thì báo "chạy `make db`" rồi thoát.
+- **Không viết migration.** Đổi lược đồ = tăng `user_version` + chạy `make db` tạo lại từ đầu.
+- Đổi lược đồ phải được người kia xem trước khi merge (quy định của plan).
+- Mỗi connection bật `PRAGMA foreign_keys = ON`; file database bật `PRAGMA journal_mode = WAL` một lần lúc tạo.
+
+**Hệ quả.** Đơn giản, đủ cho 2 tuần. Mất dữ liệu đặt vé thử mỗi lần đổi lược đồ, chấp nhận được.
+
+## ADR-008. Chiến lược kiểm thử
+
+**Bối cảnh.** Lỗi khó nhất của đồ án là lỗi giữa nhiều client và nhiều luồng; kiểm tra bằng tay không phát hiện được.
+
+**Quyết định.** Ba mức:
+
+| Mức | Kiểm gì | Công cụ |
+|---|---|---|
+| Hàm thuần | `codec` (thoát ký tự, tách trường), `framer` (dòng bị chia/gộp), tính phí hủy/đổi, kiểm tra dữ liệu đầu vào | Chương trình C nhỏ dùng `assert`, không cần khung kiểm thử; chạy bằng `make test` |
+| Giao thức | Gửi từng dòng, so phản hồi với protocol.md; chạy lại ví dụ ở mục 10 của protocol.md | Script Python dùng `socket` (chỉ là công cụ kiểm thử, không phải code nộp) |
+| Đồng thời | 2–10 client cùng giữ một ghế: chỉ một người thành công; client rớt giữa chừng; tin đẩy không chen vào giữa phản hồi nhiều dòng | Script Python mở nhiều kết nối; server build bằng `make tsan` |
+
+Kiểm thử thanh toán dùng VNPAY Sandbox thật theo danh sách tình huống ở plan mục 8, không giả lập.
+
+**Hệ quả.** Commit 18 của plan có công cụ cụ thể. Script kiểm thử giao thức cũng là tài liệu sống cho protocol.md.
+
+## ADR-009. Quy trình Git
+
+**Bối cảnh.** Đã có nhánh `develop`; plan dùng Conventional Commits.
+
+**Quyết định.**
+- `main`: chỉ cập nhật ở các mốc (16/12, 23/12) bằng merge từ `develop`. Đây là bản nộp.
+- `develop`: nhánh tích hợp hằng ngày.
+- Nhánh làm việc tách từ `develop`, đặt tên `<loại>/<mô tả ngắn>` (`feat/booking-hold`, `docs/protocol-v1`), merge vào `develop` bằng pull request. Người còn lại xem trước khi merge.
+- Không commit thẳng vào `main` hay `develop`.
+- Pull request phải: build không cảnh báo, `make test` chạy qua.
+
+**Hệ quả.** Lịch sử rõ ràng cho giảng viên xem. Mất thêm vài phút mỗi lần merge; đổi lại tránh được việc một người làm hỏng code của người kia.
+
+## ADR-010. In vé và vé điện tử
+
+**Bối cảnh.** Đề yêu cầu "in vé" và "nhận mã vé qua email hoặc tin nhắn" nhưng không nói định dạng.
+
+**Quyết định.**
+- **In vé:** client dòng lệnh ghi file văn bản `ticket_<số vé>.txt`; client GTK dùng `GtkPrintOperation`, cho in ra máy in hoặc lưu thành PDF qua hộp thoại in có sẵn. Không cần thư viện PDF.
+- **Email:** văn bản thuần (không HTML, không file đính kèm), gồm mã đặt chỗ, số vé, hành khách, chuyến, ghế, giờ bay.
+- **Tin nhắn:** hiểu là thông báo trong ứng dụng (`PUSH|TICKET` và hộp thư `notifications`). Không gửi SMS thật.
+
+**Hệ quả.** Dùng chức năng sẵn có của GTK; email đơn giản nên ít lỗi định dạng.
+
+## ADR-011. Máy chủ gửi email
+
+**Bối cảnh.** Cần một máy chủ SMTP để gửi vé điện tử; plan dùng OpenSSL cho SMTP.
+
+**Quyết định.**
+- Dùng **Gmail SMTP**, `smtp.gmail.com` cổng **465 (TLS ngay từ đầu)**, đăng nhập bằng **mật khẩu ứng dụng** (App Password, cần bật xác minh 2 bước cho tài khoản Gmail dùng riêng cho đồ án).
+- Chọn cổng 465 thay vì 587 (STARTTLS) vì 465 chỉ cần `connect` rồi `SSL_connect` ngay, giống hệt cách gọi HTTPS tới VNPAY; 587 phải nói chuyện văn bản trước rồi mới nâng cấp lên TLS.
+- Phương án dự phòng: một dịch vụ hộp thư thử nghiệm SMTP (ví dụ Mailtrap) nếu Gmail chặn.
+- Thông tin đăng nhập nằm trong `.env`, không vào Git.
+
+**Hệ quả.** Một đường TLS dùng chung cho cả SMTP và VNPAY. Phụ thuộc Gmail; nếu bị chặn khi demo thì hàng đợi `email_outbox` vẫn giữ email để gửi lại.
+
+## ADR-012. Tìm server trong LAN bằng UDP
+
+**Bối cảnh.** Plan có commit #30 (tìm server bằng UDP broadcast) là tính năng nâng cao; `SO_BROADCAST` chưa có trong lecture note hiện tại.
+
+**Quyết định.** Để **cuối cùng**, chỉ làm khi mọi yêu cầu chấm điểm chính đã xong và đã kiểm thử. Client luôn cho nhập địa chỉ server bằng tay.
+
+**Hệ quả.** Không rủi ro cho phần chính. Nếu bỏ, không mất điểm của các mục bắt buộc.
+
+## ADR-013. Dữ liệu mẫu
+
+**Quyết định.** Sân bay thật từ OurAirports; lịch bay sinh theo ngày tương đối (21 ngày từ lúc chạy `make db`); giá sinh theo công thức, chặn trên bằng giá trần của Thông tư 44/2024/TT-BGTVT. Chi tiết và lý do ở [sample-data.md](sample-data.md).
+
+---
+
+## Việc phụ thuộc bên ngoài
+
+Những việc này có thể chặn cả nhóm, nên làm ngay:
+
+| Việc | Ai | Hạn | Nếu chưa xong |
+|---|---|---|---|
+| Đăng ký merchant VNPAY Sandbox (`vnp_TmnCode`, `vnp_HashSecret`) | A | 11/12 | Làm mọi phần khác; báo giảng viên thanh toán chưa kiểm thử được; không giả kết quả (plan mục 9) |
+| Tên miền tĩnh ngrok cho IPN và Return URL | A | 11/12 | Dùng tên miền tạm, cập nhật `.env` mỗi lần chạy |
+| Tài khoản Gmail riêng cho đồ án + mật khẩu ứng dụng | B | 12/12 | Dùng hộp thư thử nghiệm SMTP (ADR-011) |
+| Cài `libsqlite3-dev`, `libssl-dev`, `libgtk-3-dev`, `sqlite3` trên máy cả hai người | A, B | 11/12 | Chưa build được; kiểm tra bằng `scripts/check-env.sh` |

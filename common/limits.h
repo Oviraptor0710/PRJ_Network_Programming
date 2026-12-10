@@ -1,0 +1,34 @@
+// include guard
+#ifndef COMMON_LIMITS_H
+#define COMMON_LIMITS_H
+
+// Mọi kích thước đã tính '\0'. Tên kết thúc bằng _SIZE để phân biệt
+// với độ dài tối đa của dữ liệu (_LEN).
+
+// Giao thức (docs/protocol.md mục 4)
+#define MAX_LINE_SIZE 4096         // một dòng giao thức
+#define MAX_FIELDS 64              // số trường tối đa trên một dòng
+#define RECV_BUFFER_SIZE 8192      // gấp đôi một dòng, chứa phần dư khi một lần recv nhận nhiều dòng
+
+// Tài khoản
+#define USERNAME_SIZE 33           // tối đa 32 byte
+#define EMAIL_SIZE 255             // email dài nhất 254 byte theo RFC 5321
+#define PASSWORD_SIZE 129          // tối đa 128 byte, chặn mật khẩu khổng lồ
+#define FULL_NAME_SIZE 151         // 150 byte, khoảng 50 chữ tiếng Việt có dấu
+#define ID_NUMBER_SIZE 21          // CCCD 12 số, hộ chiếu tối đa khoảng 9-20 ký tự
+#define PHONE_SIZE 21              // E.164 tối đa 15 chữ số, dư cho dấu '+'
+
+// Chuyến bay, đơn và vé
+#define IATA_AIRPORT_SIZE 4        // mã sân bay 3 ký tự
+#define IATA_AIRLINE_SIZE 3        // mã hãng bay 2 ký tự
+#define FLIGHT_NO_SIZE 9           // ví dụ VN1234
+#define SEAT_NO_SIZE 5             // ví dụ 12A
+#define BOOKING_CODE_SIZE 7        // mã đặt chỗ 6 ký tự
+#define TICKET_NO_SIZE 14          // số vé 13 chữ số
+
+// Phiên, thanh toán và phản hồi
+#define TOKEN_HEX_SIZE 33          // 128 bit = 32 ký tự hex
+#define PAYMENT_URL_SIZE 2048      // link VNPAY thường 600-1000 byte
+#define STATUS_TEXT_SIZE 256       // trường text trong phản hồi
+
+#endif

@@ -1,0 +1,434 @@
+# Đặc tả giao thức client–server, phiên bản 1
+
+Giao thức tầng ứng dụng giữa client (dòng lệnh, GTK) và server qua TCP. Không bao gồm hai địa chỉ HTTP mà VNPAY gọi vào (IPN, Return URL): chúng theo định dạng của VNPAY, xem [vnpay-readiness.md](vnpay-readiness.md).
+
+Liên quan: quy tắc nghiệp vụ ở [business-rules.md](business-rules.md), cách server xử lý song song ở mục 2 của [project-plan.md](project-plan.md), mã lỗi trong code C ở [c-conventions.md](c-conventions.md).
+
+## 0. Quy chuẩn và kiến thức được dùng
+
+Đặc tả này không tự đặt ra mọi thứ mà dựa trên các chuẩn đã có. Bảng dưới đây nói rõ mỗi phần lấy từ đâu và lấy đến mức nào.
+
+| Phần của đặc tả | Dựa trên | Lấy gì |
+|---|---|---|
+| Từ khóa mức bắt buộc | **RFC 2119** và **RFC 8174** (từ khóa chỉ mức yêu cầu trong đặc tả) | Bốn mức: **PHẢI** (MUST), **KHÔNG ĐƯỢC** (MUST NOT), **NÊN** (SHOULD), **CÓ THỂ** (MAY). Chỉ khi viết in hoa mới mang nghĩa bắt buộc |
+| Ngữ pháp bản tin | **ABNF**, RFC 5234 (Augmented Backus–Naur Form, cách viết ngữ pháp chuẩn của các RFC) | Mục 2 viết cú pháp bằng ABNF để hai người hiểu giống nhau, không phải đoán từ ví dụ |
+| Kiểu giao thức văn bản theo dòng, lệnh rồi phản hồi | **SMTP** (RFC 5321), **POP3** (RFC 1939), giao thức chat ở **chương 4.3** lecture note IT4062 | Mỗi bản tin một dòng; tên lệnh chữ in hoa; mã phản hồi 3 chữ số, chữ số đầu cho biết loại kết quả |
+| Phân loại mã phản hồi | Chương 4.3 (1xx thành công, 2xx lỗi nghiệp vụ, 9xx lỗi hệ thống) và ý tưởng phân nhóm theo chữ số đầu của SMTP (RFC 5321 mục 4.2.1) | Giữ ba nhóm của chương 4.3, **thêm nhóm 3xx** cho lỗi cú pháp và quyền (mục 6) |
+| Khớp phản hồi với yêu cầu, tin đẩy | **IMAP4** (RFC 9051): lệnh có *tag*, phản hồi mang lại tag; phản hồi không có tag (`*`) là tin server tự gửi | `request id` đóng vai trò tag; tin `PUSH` là phản hồi không có tag |
+| Thoát ký tự đặc biệt | **Percent-encoding**, RFC 3986 mục 2.1 (cách mã hóa ký tự trong URL) | Chỉ mã hóa 4 nhóm ký tự gây nhầm (`%`, `\|`, CR, LF và ký tự điều khiển) thành `%XX` |
+| Bảng mã ký tự | **UTF-8**, RFC 3629 | Tên tiếng Việt có dấu; mọi giới hạn độ dài tính theo **byte**, không theo số chữ |
+| Ngày và giờ | **ISO 8601** / RFC 3339 cho ngày; **giờ Unix** cho thời điểm | Ngày dạng `YYYY-MM-DD`; thời điểm là số giây kể từ 1/1/1970 UTC |
+| Giới hạn độ dài dòng | SMTP giới hạn 1000 byte mỗi dòng (RFC 5321 mục 4.5.3.1.6) | Đặt giới hạn cứng để chống tràn bộ đệm và tấn công gửi dòng vô hạn |
+| Chuỗi phiên đăng nhập | **OWASP Session Management Cheat Sheet** | Token ngẫu nhiên ít nhất 128 bit từ nguồn ngẫu nhiên mật mã, không đoán được, có hạn dùng, không ghi vào log |
+| Thái độ khi gặp dữ liệu sai | **RFC 9413** (bàn về nguyên tắc "dễ dãi khi nhận" của Postel) | Server **nghiêm ngặt**: sai cú pháp thì từ chối rõ ràng, không đoán ý |
+| Thiết kế trạng thái phiên | Máy trạng thái của POP3 (AUTHORIZATION → TRANSACTION) | Ba trạng thái kết nối ở mục 5 |
+
+Ngoài ra dùng kiến thức lập trình mạng của môn: TCP là **dòng byte không có ranh giới bản tin**, nên phải tự tách bản tin (framing) bằng ký tự kết thúc; một lần `recv()` có thể chứa nửa bản tin hoặc nhiều bản tin; một lần `send()` có thể chỉ gửi được một phần.
+
+## 1. Tổng quan
+
+- Kết nối: TCP, cổng cấu hình được (mặc định `5500`).
+- Mỗi bản tin là **một dòng văn bản UTF-8** kết thúc bằng một byte LF (`\n`, mã 0x0A).
+- Các trường trong dòng ngăn cách bằng `|`.
+- Client gửi **yêu cầu**; server trả **phản hồi** mang lại đúng `request id` của yêu cầu. Server cũng có thể gửi **tin đẩy** (`PUSH`) bất cứ lúc nào.
+- Server xử lý yêu cầu của **một kết nối theo đúng thứ tự gửi** (mỗi kết nối một luồng), nên phản hồi cũng về theo thứ tự đó.
+
+```
+Client                                   Server
+  │  HELLO|1|1|cli-0.1                     │
+  │ ─────────────────────────────────────► │
+  │  RES|1|100|OK|1.0|1797300000|900        │
+  │ ◄───────────────────────────────────── │
+  │  LOGIN|2|hien|matkhau123                │
+  │ ─────────────────────────────────────► │
+  │  RES|2|100|OK|7|hien|0|9f2c...          │
+  │ ◄───────────────────────────────────── │
+  │  PUSH|FLIGHT|12|VN213|DELAY|...         │   ← có thể đến bất cứ lúc nào
+  │ ◄───────────────────────────────────── │
+```
+
+## 2. Cú pháp (ABNF)
+
+```abnf
+; Mọi bản tin
+message      = request / response / row / push
+
+; Client → server
+request      = command SEP request-id *(SEP field) LF
+command      = 1*(%x41-5A / "_")            ; chữ in hoa A-Z và dấu gạch dưới
+
+; Server → client
+response     = "RES" SEP request-id SEP code SEP text *(SEP field) LF
+row          = "ROW" SEP request-id *(SEP field) LF
+push         = "PUSH" SEP push-type *(SEP field) LF
+push-type    = 1*(%x41-5A / "_")
+
+request-id   = "0" / (%x31-39 *9DIGIT)      ; 0..2147483647; "0" chỉ server dùng (mục 4)
+code         = 3DIGIT
+text         = *(safe-octet / pct-encoded)  ; mô tả ngắn cho người đọc
+field        = *(safe-octet / pct-encoded)  ; trường rỗng nghĩa là "không có"
+
+safe-octet   = %x20-24 / %x26-7B / %x7D-7E / %x80-FF
+               ; mọi byte trừ ký tự điều khiển %x00-1F, "%" (%x25), "|" (%x7C), DEL (%x7F)
+pct-encoded  = "%" HEXDIG HEXDIG            ; HEXDIG theo RFC 5234: 0-9 A-F
+SEP          = "|"
+LF           = %x0A
+DIGIT        = %x30-39
+HEXDIG       = DIGIT / "A" / "B" / "C" / "D" / "E" / "F"
+```
+
+Quy tắc kèm theo:
+
+1. Bên gửi **PHẢI** kết thúc dòng bằng đúng một LF. Server **CÓ THỂ** bỏ qua một byte CR (`\r`) ngay trước LF, để client gõ tay bằng `telnet`/`nc` vẫn dùng được; server **KHÔNG ĐƯỢC** gửi CR.
+2. Tên lệnh phân biệt chữ hoa: `search` là lệnh không tồn tại.
+3. Số trường của mỗi lệnh là cố định (mục 7). Sai số trường thì trả `302`.
+4. Bên nhận **PHẢI** bỏ qua các trường **thừa ở cuối** của phản hồi và tin đẩy mà nó không biết. Nhờ vậy có thể thêm trường mới trong phiên bản 1.x mà client cũ vẫn chạy. Quy tắc này **không** áp dụng cho yêu cầu: server kiểm tra số trường chính xác.
+
+## 3. Thoát ký tự (escaping)
+
+Dữ liệu người dùng có thể chứa `|` hoặc xuống dòng (ví dụ lý do hủy chuyến). Nếu không thoát, một dòng sẽ bị hiểu sai thành nhiều trường hoặc nhiều bản tin.
+
+Bên gửi **PHẢI** mã hóa các byte sau thành `%` + 2 chữ số hex in hoa; mọi byte khác giữ nguyên:
+
+| Byte | Ký tự | Mã hóa |
+|---|---|---|
+| 0x25 | `%` | `%25` |
+| 0x7C | `\|` | `%7C` |
+| 0x0A | LF (xuống dòng) | `%0A` |
+| 0x0D | CR | `%0D` |
+| 0x00–0x1F khác, 0x7F | ký tự điều khiển | `%00` … `%1F`, `%7F` |
+
+- Mã hóa **từng trường** trước khi ghép bằng `|`; giải mã **sau khi** tách trường.
+- Byte UTF-8 (≥ 0x80) giữ nguyên: `Nguyễn Văn An` gửi đi đúng như vậy.
+- Bên nhận gặp `%` không theo sau bởi 2 chữ số hex hợp lệ **PHẢI** coi là lỗi cú pháp `300`.
+- Tên lệnh, `request id`, mã phản hồi, số, ngày và giá trị liệt kê (`ECONOMY`...) không bao giờ chứa ký tự cần thoát.
+
+Ví dụ: lý do `Thời tiết xấu | bão số 9` gửi thành `Thời tiết xấu %7C bão số 9`. Link thanh toán VNPAY có dấu `%` nên `...vnp_OrderInfo=Thanh%20toan...` gửi thành `...vnp_OrderInfo=Thanh%2520toan...`.
+
+## 4. Giới hạn
+
+| Giới hạn | Giá trị | Khi vượt |
+|---|---|---|
+| Độ dài một dòng, **sau khi** thoát ký tự, tính cả LF | 4096 byte | Server trả `RES\|0\|303\|...`, bỏ dữ liệu đến LF tiếp theo rồi đọc tiếp |
+| Số trường trong một dòng (tính cả tên lệnh và `request id`) | 64 | `302` |
+| Số dòng `ROW` trong một phản hồi | 200 | Server cắt bớt và báo trong `text` |
+| `request id` | 1 … 2147483647 (vừa kiểu `int32_t`) | `300` |
+| Số yêu cầu đang chờ phản hồi trên một kết nối | 16 | Client **KHÔNG ĐƯỢC** gửi thêm khi đã có 16 yêu cầu chưa được trả lời |
+
+Khi server không đọc được `request id` (dòng quá dài, sai cú pháp ngay ở đầu), phản hồi dùng `request id` = `0`.
+
+Độ dài từng trường dữ liệu (tên đăng nhập, email, họ tên...) nằm ở mục 3 của [c-conventions.md](c-conventions.md).
+
+## 5. Phiên kết nối
+
+### 5.1. Trạng thái
+
+```
+            HELLO đúng phiên bản              LOGIN / RESUME thành công
+CONNECTED ───────────────────────► READY ─────────────────────────────► AUTHENTICATED
+                                     ▲                                         │
+                                     └──────────────── LOGOUT ─────────────────┘
+mọi trạng thái ── QUIT, hoặc bị đẩy ra (PUSH|SESSION|KICKED) ──► đóng kết nối
+```
+
+| Trạng thái | Lệnh được phép | Gửi lệnh khác thì |
+|---|---|---|
+| `CONNECTED` | `HELLO`, `QUIT` | `304` |
+| `READY` | `PING`, `REGISTER`, `LOGIN`, `RESUME`, `SEARCH`, `COMPARE`, `SEATMAP`, `QUIT` | `305` |
+| `AUTHENTICATED` | Mọi lệnh trừ `HELLO`, `REGISTER`, `LOGIN`, `RESUME` | `307` |
+
+Lệnh bắt đầu bằng `ADMIN_` còn yêu cầu tài khoản quản trị; người thường gửi thì nhận `306`.
+
+### 5.2. Phiên đăng nhập gắn với kết nối
+
+Sau `LOGIN`, server nhớ "kết nối này là của người dùng X". Các lệnh sau **không** gửi kèm token, giống cách FTP, POP3, IMAP làm. Lý do: token nằm trong mọi dòng sẽ dễ lộ qua log và tốn băng thông.
+
+Token chỉ dùng cho `RESUME`, để client kết nối lại sau khi rớt mạng mà không phải nhập lại mật khẩu:
+
+- 128 bit sinh bằng `RAND_bytes` (OpenSSL), gửi dạng 32 ký tự hex chữ thường.
+- Hết hạn sau 24 giờ hoặc khi `LOGOUT`. Server chỉ giữ token trong bộ nhớ; khởi động lại server thì phải đăng nhập lại.
+- Mỗi tài khoản chỉ có một phiên (quy tắc ở business-rules). `LOGIN` hoặc `RESUME` ở kết nối mới thì kết nối cũ nhận `PUSH|SESSION|KICKED|...`, token cũ mất hiệu lực, rồi server đóng kết nối cũ.
+
+### 5.3. Gửi nhiều yêu cầu liên tiếp (pipelining)
+
+Client **CÓ THỂ** gửi yêu cầu tiếp theo khi chưa nhận phản hồi (tối đa 16 yêu cầu chờ). Server trả lời theo thứ tự. Client **PHẢI** khớp phản hồi theo `request id`, không giả định thứ tự, để sau này server có xử lý song song cũng không phải sửa client.
+
+Client **NÊN** tăng `request id` thêm 1 sau mỗi yêu cầu, bắt đầu từ 1, và **KHÔNG ĐƯỢC** dùng lại một `request id` đang chờ phản hồi.
+
+## 6. Phản hồi và mã phản hồi
+
+### 6.1. Dạng phản hồi
+
+**Một dòng:**
+
+```
+RES|<request id>|<mã>|<text>|<trường 1>|<trường 2>|...
+```
+
+**Nhiều dòng (mã 101):** dòng đầu có số dòng dữ liệu `n` ở **trường đầu tiên sau `text`**, theo sau là các trường tiêu đề (nếu có), rồi đúng `n` dòng `ROW`:
+
+```
+RES|<request id>|101|<text>|<n>|<trường tiêu đề...>
+ROW|<request id>|<trường...>
+... (n dòng)
+```
+
+Server **PHẢI** gửi toàn bộ phản hồi nhiều dòng trong **một lần gọi `conn_send()`** (giữ `send_mutex` trong suốt). Nhờ vậy tin `PUSH` không bao giờ chen vào giữa các dòng `ROW` của cùng một phản hồi. `n` = 0 là hợp lệ (không có kết quả).
+
+`text` là mô tả ngắn cho người đọc, tiếng Việt có dấu, đã thoát ký tự. Client **KHÔNG ĐƯỢC** dựa vào nội dung `text` để quyết định; chỉ dựa vào mã.
+
+### 6.2. Nhóm mã
+
+| Nhóm | Ý nghĩa | Trạng thái server sau lỗi |
+|---|---|---|
+| **1xx** | Thành công | Đã thay đổi theo yêu cầu |
+| **2xx** | Lỗi nghiệp vụ: cú pháp đúng nhưng vi phạm quy tắc (ghế đã có người, quá hạn hủy...) | **Không đổi gì** |
+| **3xx** | Lỗi yêu cầu: sai cú pháp, sai trạng thái phiên, thiếu quyền. **Nhóm thêm mới** so với chương 4.3, để tách lỗi do client viết sai khỏi lỗi do người dùng vi phạm quy tắc | **Không đổi gì** |
+| **9xx** | Lỗi hệ thống: database, VNPAY, quá tải. Thử lại sau có thể thành công | **Không đổi gì** (mọi thay đổi nằm trong transaction đã rollback) |
+
+Server **KHÔNG ĐƯỢC** đóng kết nối vì lỗi 2xx, 3xx hay 9xx; client vẫn gửi lệnh tiếp được.
+
+### 6.3. Danh sách mã
+
+| Mã | Tên (dùng làm hằng số trong C) | Khi nào |
+|---|---|---|
+| 100 | `OK` | Thành công, một dòng |
+| 101 | `OK_LIST` | Thành công, có `n` dòng `ROW` theo sau |
+| **Tài khoản** | | |
+| 200 | `INVALID_VALUE` | Giá trị sai định dạng hoặc ngoài phạm vi (ngày quá khứ, số khách 0...) |
+| 201 | `USERNAME_TAKEN` | Tên đăng nhập đã có |
+| 202 | `EMAIL_TAKEN` | Email đã có |
+| 203 | `BAD_CREDENTIALS` | Sai tên đăng nhập hoặc mật khẩu (không nói rõ sai cái nào) |
+| 204 | `WEAK_PASSWORD` | Mật khẩu dưới 8 ký tự |
+| 205 | `SESSION_INVALID` | Token `RESUME` sai hoặc hết hạn |
+| **Chuyến bay** | | |
+| 210 | `FLIGHT_NOT_FOUND` | Không có chuyến |
+| 211 | `FLIGHT_NOT_BOOKABLE` | Chuyến đã hủy, đã bay hoặc còn dưới 3 giờ |
+| **Giữ ghế và đơn** | | |
+| 220 | `SEAT_UNAVAILABLE` | Ghế được chọn đã có người giữ hoặc đã bán |
+| 221 | `NOT_ENOUGH_SEATS` | Không đủ ghế trống ở hạng đã chọn |
+| 222 | `TOO_MANY_PENDING` | Đã có 2 đơn đang chờ thanh toán |
+| 223 | `ORDER_NOT_FOUND` | Không có đơn, hoặc đơn của người khác |
+| 224 | `ORDER_EXPIRED` | Đơn đã hết hạn giữ ghế |
+| 225 | `ORDER_STATE_INVALID` | Thao tác không hợp với trạng thái đơn (ví dụ thanh toán đơn đã `PAID`) |
+| **Vé** | | |
+| 240 | `TICKET_NOT_FOUND` | Không có vé, hoặc vé của người khác |
+| 241 | `CANCEL_NOT_ALLOWED` | Hết hạn hủy hoặc hạng vé không được hủy |
+| 242 | `CHANGE_NOT_ALLOWED` | Hết hạn đổi |
+| 243 | `CHANGE_ROUTE_MISMATCH` | Chuyến mới khác tuyến |
+| 244 | `CHANGE_CLASS_DOWNGRADE` | Hạng mới thấp hơn hạng cũ |
+| 245 | `TICKET_STATE_INVALID` | Vé không ở trạng thái `ISSUED` |
+| **Lỗi yêu cầu** | | |
+| 300 | `BAD_SYNTAX` | Sai cú pháp ABNF, `%` sai, `request id` sai |
+| 301 | `UNKNOWN_COMMAND` | Lệnh không tồn tại |
+| 302 | `WRONG_FIELD_COUNT` | Sai số trường của lệnh |
+| 303 | `LINE_TOO_LONG` | Dòng quá 4096 byte |
+| 304 | `NEED_HELLO` | Chưa `HELLO`, hoặc phiên bản giao thức không hỗ trợ |
+| 305 | `NOT_AUTHENTICATED` | Lệnh cần đăng nhập |
+| 306 | `FORBIDDEN` | Cần quyền quản trị |
+| 307 | `ALREADY_AUTHENTICATED` | Đã đăng nhập rồi |
+| **Lỗi hệ thống** | | |
+| 900 | `INTERNAL_ERROR` | Lỗi không lường trước (chi tiết chỉ ghi vào log server) |
+| 901 | `DATABASE_BUSY` | SQLite bận quá `busy_timeout` |
+| 902 | `GATEWAY_UNAVAILABLE` | Không gọi được VNPAY hoặc SMTP |
+| 903 | `SERVER_FULL` | Đã đủ số client tối đa; server gửi mã này rồi đóng kết nối |
+
+Một lỗi chỉ có một mã. Nếu một yêu cầu sai nhiều chỗ, server báo lỗi đầu tiên theo thứ tự: 3xx (cú pháp, phiên, quyền) → 2xx (nghiệp vụ).
+
+## 7. Danh sách lệnh
+
+Quy ước trong bảng: `<id>` là `request id`; trường trong `[...]` được để **rỗng** (vẫn giữ dấu `|`); "**Phiên**" là trạng thái tối thiểu (mục 5.1).
+
+### 7.1. Kết nối và tài khoản
+
+| Lệnh | Phiên | Phản hồi thành công |
+|---|---|---|
+| `HELLO\|<id>\|<phiên bản giao thức>\|<tên client>` | CONNECTED | `RES\|<id>\|100\|OK\|<phiên bản server>\|<giờ server>\|<số giây giữ ghế>` |
+| `PING\|<id>` | READY | `RES\|<id>\|100\|PONG\|<giờ server>` |
+| `REGISTER\|<id>\|<username>\|<email>\|<password>\|[phone]` | READY | `RES\|<id>\|100\|OK\|<user id>` |
+| `LOGIN\|<id>\|<username>\|<password>` | READY | `RES\|<id>\|100\|OK\|<user id>\|<username>\|<is admin 0/1>\|<token>` |
+| `RESUME\|<id>\|<token>` | READY | Như `LOGIN` (token mới) |
+| `LOGOUT\|<id>` | AUTHENTICATED | `RES\|<id>\|100\|OK` |
+| `QUIT\|<id>` | mọi trạng thái | `RES\|<id>\|100\|BYE`, rồi server đóng kết nối |
+
+Phiên bản giao thức hiện tại là `1`. Server trả `304` nếu client gửi giá trị khác.
+
+### 7.2. Tìm kiếm và so sánh
+
+**`SEARCH|<id>|<from>|<to>|<ngày đi>|[ngày về]|<số khách>|<hạng>|[sắp xếp]|[hãng]`** — phiên READY.
+
+- `from`, `to`: mã sân bay IATA 3 chữ (`HAN`). Ngày: `YYYY-MM-DD` theo giờ Việt Nam. Số khách 1–9. Hạng: `ECONOMY` hoặc `BUSINESS`.
+- Sắp xếp: `PRICE` (mặc định), `DURATION`, `DEPART`. Hãng: mã 2 chữ (`VN`), rỗng là mọi hãng.
+- Thứ tự trường đầu giữ đúng như ví dụ trong plan.
+
+```
+RES|<id>|101|OK|<n>
+ROW|<id>|<chiều OUT/RET>|<flight id>|<mã hãng>|<tên hãng>|<số hiệu>|<from>|<to>|<giờ đi>|<giờ đến>|<số phút bay>|<hạng>|<giá 1 khách>|<số ghế trống>|<trạng thái chuyến>
+```
+
+**`COMPARE|<id>|<from>|<to>|<ngày đi>|<số khách>|<hạng>`** — phiên READY. So sánh các hãng trên một tuyến trong một ngày.
+
+```
+RES|<id>|101|OK|<n>
+ROW|<id>|<mã hãng>|<tên hãng>|<số chuyến>|<giá thấp nhất>|<giá trung bình>|<số phút bay ngắn nhất>|<giờ đi sớm nhất>
+```
+
+**`SEATMAP|<id>|<flight id>|<hạng>`** — phiên READY.
+
+```
+RES|<id>|101|OK|<n>
+ROW|<id>|<số ghế, ví dụ 12A>|<FREE hoặc TAKEN>
+```
+
+Server không phân biệt "đang giữ" với "đã bán" trong sơ đồ ghế, để không lộ thông tin đơn của người khác.
+
+### 7.3. Đặt vé và thanh toán
+
+**`BOOK|<id>|<hạng>|<email liên hệ>|<flight id đi>|[flight id về]|<n>|` + `n` nhóm 5 trường hành khách** — phiên AUTHENTICATED.
+
+Mỗi nhóm hành khách: `<họ tên>|[ngày sinh]|[số giấy tờ]|[ghế chiều đi]|[ghế chiều về]`. Ghế để rỗng thì server tự chọn ghế trống đầu tiên. Không có chiều về thì để rỗng `flight id về` và các `ghế chiều về`. Tổng số trường phải đúng `7 + 5 × n` (n tối đa 9 → 52 trường).
+
+```
+RES|<id>|101|OK|<số dòng>|<mã đặt chỗ>|<order id>|<tổng tiền>|<hạn giữ ghế>
+ROW|<id>|<thứ tự khách, từ 1>|<OUT/RET>|<flight id>|<số ghế>|<giá>
+```
+
+Lỗi hay gặp: `220`, `221`, `222`, `211`.
+
+**`PAY|<id>|<order id>`** — tạo link thanh toán VNPAY. Đơn `HOLD` → `PENDING_PAYMENT`. Gọi lại khi đơn đang `PENDING_PAYMENT` thì trả lại đúng link cũ.
+
+```
+RES|<id>|100|OK|<link thanh toán, đã thoát ký tự>|<hạn của link>
+```
+
+**`ORDER|<id>|<order id>`** — xem trạng thái đơn.
+
+```
+RES|<id>|100|OK|<order id>|<BOOKING/CHANGE>|<trạng thái>|<số tiền>|<hạn giữ ghế>|<mã đặt chỗ>
+```
+
+### 7.4. Quản lý vé
+
+| Lệnh | Phản hồi thành công |
+|---|---|
+| `BOOKINGS\|<id>` | `101`, mỗi `ROW`: `<mã đặt chỗ>\|<ONE_WAY/ROUND_TRIP>\|<ngày tạo>\|<from>\|<to>\|<giờ đi chặng đầu>\|<trạng thái đơn gần nhất>` |
+| `TICKETS\|<id>\|<mã đặt chỗ>` | `101`, mỗi `ROW`: `<số vé>\|<họ tên>\|<số hiệu chuyến>\|<from>\|<to>\|<giờ đi>\|<ghế>\|<hạng>\|<trạng thái vé>\|<giá>` |
+| `TICKET\|<id>\|<số vé>` | `100\|OK\|<số vé>\|<mã đặt chỗ>\|<họ tên>\|<số giấy tờ>\|<tên hãng>\|<số hiệu>\|<from>\|<to>\|<giờ đi>\|<giờ đến>\|<ghế>\|<hạng>\|<giá>\|<trạng thái>\|<giờ cấp>`. Đủ thông tin để in vé |
+| `CANCEL_QUOTE\|<id>\|<số vé>` | `100\|OK\|<phí hoàn>\|<số tiền được hoàn>`. Chỉ báo giá, không đổi gì |
+| `CANCEL\|<id>\|<số vé>` | `100\|OK\|<trạng thái vé mới>\|<số tiền hoàn>` |
+| `CHANGE_QUOTE\|<id>\|<số vé>\|<flight id mới>\|<hạng mới>` | `100\|OK\|<phí đổi>\|<chênh lệch>\|<tổng phải trả>` |
+| `CHANGE\|<id>\|<số vé>\|<flight id mới>\|<hạng mới>\|[ghế]` | Tổng = 0: `100\|DONE\|<số vé mới>`. Tổng > 0: `100\|PAYMENT_REQUIRED\|<order id>\|<số tiền>\|<hạn giữ ghế>`, sau đó client gọi `PAY` |
+
+Hủy vé có thể kéo theo gọi API hoàn tiền của VNPAY, việc này chậm. Server trả lời `CANCEL` **ngay sau khi** ghi trạng thái `CANCEL_REQUESTED` vào database, rồi gọi VNPAY trong cùng luồng; kết quả hoàn tiền đến sau bằng `PUSH|REFUND`.
+
+Trường hợp hãng hủy hoặc đổi lịch chuyến, `CANCEL_QUOTE`/`CHANGE_QUOTE` tự trả phí 0 theo business-rules; client không cần lệnh riêng.
+
+### 7.5. Thông báo
+
+| Lệnh | Phản hồi thành công |
+|---|---|
+| `NOTIFICATIONS\|<id>\|<chỉ chưa đọc 0/1>` | `101`, mỗi `ROW`: `<notification id>\|<ORDER/TICKET/FLIGHT/REFUND/ACCOUNT>\|<giờ tạo>\|<đã đọc 0/1>\|<nội dung>` |
+| `NOTIFY_READ\|<id>\|<notification id>` | `100\|OK` |
+
+Sau khi đăng nhập, client **NÊN** gọi `NOTIFICATIONS|<id>|1` để nhận các thông báo phát sinh lúc offline.
+
+### 7.6. Quản trị
+
+**`ADMIN_FLIGHT|<id>|<flight id>|<DELAY/RESCHEDULE/CANCEL>|[giờ đi mới]|<lý do>`** — phiên AUTHENTICATED, tài khoản quản trị. `giờ đi mới` bắt buộc với `DELAY`, `RESCHEDULE`; để rỗng với `CANCEL`.
+
+```
+RES|<id>|100|OK|<số vé bị ảnh hưởng>
+```
+
+Server ghi `flight_events`, cập nhật chuyến, rồi gửi `PUSH|FLIGHT` cho mọi người có vé đang online, lưu thông báo và email cho tất cả (kể cả người offline).
+
+## 8. Tin đẩy (PUSH)
+
+Tin đẩy không có `request id` và không cần trả lời. Client **PHẢI** bỏ qua loại tin đẩy không biết. Mỗi tin (trừ `SESSION`) có `notification id` để client gọi `NOTIFY_READ`.
+
+| Tin | Khi nào |
+|---|---|
+| `PUSH\|ORDER\|<order id>\|<trạng thái mới>\|<notification id>\|<nội dung>` | Đơn đổi trạng thái (`PAID`, `FAILED`, `EXPIRED`) |
+| `PUSH\|TICKET\|<mã đặt chỗ>\|<order id>\|<số vé được cấp>\|<notification id>` | Đã cấp vé sau thanh toán |
+| `PUSH\|FLIGHT\|<flight id>\|<số hiệu>\|<DELAY/RESCHEDULE/CANCEL>\|<giờ đi cũ>\|[giờ đi mới]\|<notification id>\|<lý do>` | Chuyến có vé của người này bị thay đổi |
+| `PUSH\|REFUND\|<số vé>\|<REFUNDED/REFUND_REJECTED>\|<số tiền>\|<notification id>` | Có kết quả hoàn tiền |
+| `PUSH\|SESSION\|KICKED\|<lý do>` | Tài khoản đăng nhập ở nơi khác; server đóng kết nối ngay sau tin này |
+
+Tin đẩy chỉ mang thông tin tóm tắt. Muốn xem chi tiết, client gửi yêu cầu (`TICKETS`, `ORDER`...). Cách này giữ dòng ngắn và để database là nơi duy nhất có dữ liệu đầy đủ.
+
+## 9. Kiểu dữ liệu
+
+| Kiểu | Định dạng | Ví dụ |
+|---|---|---|
+| Số nguyên | Thập phân, không dấu `+`, không số 0 đứng đầu | `42` |
+| Tiền | Số nguyên VND, có thể tới hàng chục tỷ (C dùng `int64_t`) | `1850000` |
+| Ngày | `YYYY-MM-DD`, giờ Việt Nam | `2026-12-20` |
+| Thời điểm | Giờ Unix, giây, UTC | `1797300000` |
+| Đúng/sai | `0` hoặc `1` | `1` |
+| Giá trị liệt kê | Chữ in hoa ASCII, đúng như database | `ECONOMY`, `PAID` |
+| Mã sân bay / hãng | IATA, 3 / 2 ký tự in hoa | `SGN`, `VJ` |
+| Văn bản | UTF-8, đã thoát ký tự theo mục 3 | `Nguyễn Văn An` |
+| Trường rỗng | Không có ký tự nào giữa hai dấu `\|` | `\|\|` |
+
+## 10. Ví dụ đầy đủ
+
+`C:` là client gửi, `S:` là server gửi. Thời điểm và giá chỉ để minh họa.
+
+```
+C: HELLO|1|1|cli-0.1
+S: RES|1|100|OK|1.0|1797300000|900
+C: LOGIN|2|hien|matkhau123
+S: RES|2|100|OK|7|hien|0|9f2c4e1a7b3d5c6e8f0a1b2c3d4e5f60
+C: SEARCH|3|HAN|SGN|2026-12-16||2|ECONOMY|PRICE|
+S: RES|3|101|OK|2
+S: ROW|3|OUT|101|VJ|Vietjet Air|VJ123|HAN|SGN|1797382800|1797390600|130|ECONOMY|1250000|96|SCHEDULED
+S: ROW|3|OUT|87|VN|Vietnam Airlines|VN213|HAN|SGN|1797390000|1797397800|130|ECONOMY|2100000|110|SCHEDULED
+C: BOOK|4|ECONOMY|hien@example.com|101||2|Nguyễn Văn An|2004-03-15|001204000123|12A||Trần Thị Bình|||12B|
+S: RES|4|101|OK|2|K7Q2MX|55|2500000|1797301000
+S: ROW|4|1|OUT|101|12A|1250000
+S: ROW|4|2|OUT|101|12B|1250000
+C: PAY|5|55
+S: RES|5|100|OK|https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_Amount=250000000&vnp_OrderInfo=Thanh%2520toan%2520don%252055&vnp_TxnRef=55-1797300100|1797301000
+S: PUSH|ORDER|55|PAID|301|Đơn 55 đã thanh toán
+S: PUSH|TICKET|K7Q2MX|55|2|302
+C: TICKETS|6|K7Q2MX
+S: RES|6|101|OK|2
+S: ROW|6|7380000000001|Nguyễn Văn An|VJ123|HAN|SGN|1797382800|12A|ECONOMY|ISSUED|1250000
+S: ROW|6|7380000000002|Trần Thị Bình|VJ123|HAN|SGN|1797382800|12B|ECONOMY|ISSUED|1250000
+C: CANCEL|7|7380000000002
+S: RES|7|241|Vé phổ thông chỉ được hủy trước giờ bay ít nhất 24 giờ
+C: SEARCH|8|HAN|HAN|2026-12-16||1|ECONOMY||
+S: RES|8|200|Điểm đi và điểm đến phải khác nhau
+C: search|9
+S: RES|9|301|Lệnh không tồn tại
+C: QUIT|10
+S: RES|10|100|BYE
+```
+
+## 11. Ghi log
+
+Server ghi mọi dòng gửi và nhận (yêu cầu của đề, 1 điểm), dạng:
+
+```
+2026-12-10T14:03:22+07:00 fd=5 127.0.0.1:53412 RECV LOGIN|2|hien|***
+2026-12-10T14:03:22+07:00 fd=5 127.0.0.1:53412 SEND RES|2|100|OK|7|hien|0|***
+```
+
+Các trường **PHẢI** được thay bằng `***` trước khi ghi:
+
+| Bản tin | Vị trí trường (đếm từ 0, tên lệnh là 0) |
+|---|---|
+| `REGISTER` | 4 (password) |
+| `LOGIN` | 3 (password) |
+| `RESUME` | 2 (token) |
+| Phản hồi `100` của `LOGIN`/`RESUME` | 7 (token) |
+
+## 12. Giới hạn bảo mật đã biết
+
+Kết nối client–server là TCP **không mã hóa**, nên mật khẩu đi trên mạng dưới dạng rõ. Mã hóa kênh (TLS) cho socket này nằm ngoài phạm vi các hàm mạng được dùng trong môn. Biện pháp: demo trên `localhost` hoặc mạng LAN tin cậy; mật khẩu vẫn được băm khi lưu; kênh ra ngoài Internet (VNPAY, SMTP) đều dùng TLS. Giới hạn này cần được nói rõ khi bảo vệ.
+
+## 13. Thay đổi phiên bản
+
+- Thêm trường ở **cuối** phản hồi hoặc tin đẩy, thêm lệnh mới, thêm mã lỗi mới: vẫn là phiên bản 1 (client cũ bỏ qua theo quy tắc ở mục 2).
+- Đổi thứ tự trường, đổi ý nghĩa mã, bỏ lệnh: tăng lên phiên bản 2; `HELLO` dùng để từ chối client cũ.
+- Mọi thay đổi đặc tả phải được người còn lại xem trước khi merge (quy định ở mục 5 của plan).
