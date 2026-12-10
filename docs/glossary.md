@@ -28,6 +28,17 @@ Một đơn vị thông tin trong giao thức tự định nghĩa: một lệnh,
 **Ghép bản tin**
 TCP có thể cắt một bản tin làm hai lần `recv`, hoặc gộp hai bản tin vào một lần. Vì vậy mỗi kết nối có bộ đệm nhận: dữ liệu nhận được cứ nối vào đó, chỉ khi thấy đủ một bản tin hoàn chỉnh (ví dụ gặp ký tự kết thúc) mới lấy ra xử lý.
 
+**LF (Line Feed, ký tự xuống dòng)**
+Một byte có mã 0x0A, viết trong C là `'\n'`. Trong giao thức của project, LF đánh dấu **hết một bản tin**: gặp LF là biết đã nhận đủ một dòng. Linux và macOS dùng một mình LF để xuống dòng.
+
+**CR (Carriage Return, ký tự về đầu dòng)**
+Một byte có mã 0x0D, viết trong C là `'\r'`. Tên gọi từ máy chữ: CR đẩy đầu in về lề trái, LF cuộn giấy lên một dòng. Windows, `telnet` và nhiều giao thức Internet (HTTP, SMTP) xuống dòng bằng **hai byte CR rồi LF** (viết tắt CRLF, `\r\n`).
+
+*Vì sao project nhắc đến CR:* server chỉ gửi LF, nhưng khi bạn gõ tay bằng `telnet` hay `nc` thì dòng gửi đi có thể kết thúc bằng CRLF. Nếu không bỏ CR thì `PING|1\r` bị hiểu là có thêm ký tự lạ ở cuối. Vì vậy server **CÓ THỂ** bỏ một CR đứng ngay trước LF (protocol.md mục 2), còn client không cần vì server không bao giờ gửi CR. Trong `framer`, việc này do cờ `strip_cr` quyết định.
+
+**Framer (bộ ghép dòng)**
+Module `common/framer` nhận các mảng byte vụn từ `recv` và trả ra từng dòng trọn vẹn (kết thúc bằng LF). Là phần cài đặt của "Ghép bản tin". Xem common-modules.md mục 3.
+
 **`recv()` / `send()`**
 Hàm đọc và ghi dữ liệu trên socket. `send()` có thể chỉ gửi được một phần nên phải lặp đến hết dữ liệu.
 
