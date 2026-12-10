@@ -17,7 +17,7 @@
 #include <unistd.h>
 
 #define DEFAULT_PORT 8080
-#define REQUEST_MAX 8192
+#define MAX_REQUEST_SIZE 8192
 #define IPN_PATH "/vnpay/ipn"
 
 /* send() có thể chỉ gửi một phần, nên lặp đến khi hết. */
@@ -37,12 +37,12 @@ static int send_all(int fd, const char *data, size_t length)
 }
 
 /* Đọc đến hết phần header (\r\n\r\n); TCP có thể chia request thành nhiều gói. */
-static int read_request(int fd, char *buffer, size_t size)
+static int read_request_headers(int client_fd, char *buffer, size_t buffer_size)
 {
     size_t used = 0;
 
-    while (used < size - 1) {
-        ssize_t received = recv(fd, buffer + used, size - 1 - used, 0);
+    while (used < buffer_size - 1) {
+        ssize_t received = recv(client_fd, buffer + used, buffer_size - 1 - used, 0);
         if (received < 0 && errno == EINTR)
             continue;
         if (received <= 0)
@@ -55,32 +55,32 @@ static int read_request(int fd, char *buffer, size_t size)
     return -1;
 }
 
-static void respond(int fd, const char *status, const char *body)
+static void send_json_response(int client_fd, const char *status_line, const char *body)
 {
     char response[512];
-    int length = snprintf(response, sizeof response,
+    int response_length = snprintf(response, sizeof response,
                           "HTTP/1.1 %s\r\n"
                           "Content-Type: application/json\r\n"
                           "Content-Length: %zu\r\n"
                           "Connection: close\r\n"
                           "\r\n"
                           "%s",
-                          status, strlen(body), body);
+                          status_line, strlen(body), body);
 
-    if (length > 0 && (size_t)length < sizeof response)
-        send_all(fd, response, (size_t)length);
+    if (response_length > 0 && (size_t)response_length < sizeof response)
+        send_all(client_fd, response, (size_t)response_length);
 }
 
-static void handle_client(int fd)
+static void handle_client(int client_fd)
 {
-    char request[REQUEST_MAX];
+    char request[MAX_REQUEST_SIZE];
     char method[8];
-    char target[REQUEST_MAX];
-    char stamp[32];
-    const char *status;
+    char target[MAX_REQUEST_SIZE];
+    char timestamp[32];
+    const char *status_line;
     time_t now = time(NULL);
 
-    if (read_request(fd, request, sizeof request) != 0 ||
+    if (read_request_headers(client_fd, request, sizeof request) != 0 ||
         sscanf(request, "%7s %8191s", method, target) != 2)
         return;
 
@@ -88,21 +88,21 @@ static void handle_client(int fd)
     target[strcspn(target, "?")] = '\0';
 
     if (strcmp(target, IPN_PATH) != 0) {
-        status = "404 Not Found";
-        respond(fd, status, "{\"status\":\"not-found\"}");
+        status_line = "404 Not Found";
+        send_json_response(client_fd, status_line, "{\"status\":\"not-found\"}");
     } else if (strcmp(method, "GET") != 0) {
-        status = "405 Method Not Allowed";
-        respond(fd, status, "{\"status\":\"method-not-allowed\"}");
+        status_line = "405 Method Not Allowed";
+        send_json_response(client_fd, status_line, "{\"status\":\"method-not-allowed\"}");
     } else {
-        status = "200 OK";
-        respond(fd, status, "{\"status\":\"spike-ok\"}");
+        status_line = "200 OK";
+        send_json_response(client_fd, status_line, "{\"status\":\"spike-ok\"}");
     }
 
-    strftime(stamp, sizeof stamp, "%Y-%m-%dT%H:%M:%SZ", gmtime(&now));
+    strftime(timestamp, sizeof timestamp, "%Y-%m-%dT%H:%M:%SZ", gmtime(&now));
     /* Không in đường dẫn lạ: nội dung do bên ngoài gửi vào. */
-    printf("%s %s %s -> %s\n", stamp,
+    printf("%s %s %s -> %s\n", timestamp,
            strcmp(method, "GET") == 0 ? "GET" : "OTHER",
-           strcmp(target, IPN_PATH) == 0 ? IPN_PATH : "(other)", status);
+           strcmp(target, IPN_PATH) == 0 ? IPN_PATH : "(other)", status_line);
     fflush(stdout);
 }
 
@@ -112,12 +112,12 @@ int main(int argc, char *argv[])
     int listener;
     int reuse = 1;
     struct sockaddr_in address;
-    struct timeval timeout = { .tv_sec = 5, .tv_usec = 0 };
+    struct timeval receive_timeout = { .tv_sec = 5, .tv_usec = 0 };
 
     if (argc > 1) {
-        char *end;
-        port = strtol(argv[1], &end, 10);
-        if (*argv[1] == '\0' || *end != '\0' || port < 1 || port > 65535) {
+        char *end_ptr;
+        port = strtol(argv[1], &end_ptr, 10);
+        if (*argv[1] == '\0' || *end_ptr != '\0' || port < 1 || port > 65535) {
             fprintf(stderr, "Usage: %s [port]\n", argv[0]);
             return EXIT_FAILURE;
         }
@@ -148,15 +148,15 @@ int main(int argc, char *argv[])
     fflush(stdout);
 
     for (;;) {
-        int client = accept(listener, NULL, NULL);
-        if (client < 0) {
+        int client_fd = accept(listener, NULL, NULL);
+        if (client_fd < 0) {
             if (errno != EINTR)
                 perror("accept");
             continue;
         }
         /* Một kết nối treo không được chặn server mãi. */
-        setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof timeout);
-        handle_client(client);
-        close(client);
+        setsockopt(client_fd, SOL_SOCKET, SO_RCVTIMEO, &receive_timeout, sizeof receive_timeout);
+        handle_client(client_fd);
+        close(client_fd);
     }
 }
