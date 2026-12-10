@@ -26,7 +26,7 @@ handler  →  service  →  repo
 server/
   core/
     net.c        socket, luồng accept, mỗi client một luồng, bộ đệm ghép bản tin, conn_send()
-    http.c       luồng accept HTTP, bảng route (/ipn, /return)
+    http.c       luồng accept HTTP, bảng route (/vnpay/ipn, /vnpay/return)
     dispatch.c   bảng lệnh: tên lệnh → hàm xử lý; module tự đăng ký
     scheduler.c  luồng nền 1 giây/lần, chạy các công việc do module đăng ký
     log.c        ghi bản tin gửi/nhận, che mật khẩu và token
@@ -41,13 +41,19 @@ server/
     notify/      notifications, bảng client online, PUSH|
     mailer/      email_outbox, gửi SMTP, nội dung vé điện tử
   main.c         khởi động core, gọi hàm đăng ký của từng module
+common/          dùng chung server và client (decisions.md ADR-002)
+  status          status_t, mã lỗi trùng mã giao thức
+  limits.h        kích thước buffer
+  str             chép chuỗi an toàn, đổi chuỗi sang số
+  codec           thoát ký tự, tách trường theo protocol.md
+  framer          ghép bản tin từ dòng byte TCP
 client/
   client_core/   kết nối TCP, luồng nhận, ghép bản tin, bảng request id đang chờ
   cli/           giao diện dòng lệnh
   gtk/           giao diện GTK
 ```
 
-Mỗi module có một file `.h` công khai (những hàm module khác được gọi) và các file `.c` bên trong.
+Mỗi module có một file `.h` công khai (những hàm module khác được gọi) và các file `.c` bên trong. `common/` không phụ thuộc `server/` hay `client/`; cả hai phía dùng chung nó nên định dạng bản tin không thể lệch nhau.
 
 ## 3. Mỗi module làm gì
 
@@ -92,7 +98,7 @@ Kiểu này gọi là **observer** (người quan sát): bên phát không cần
 | Móc nối | Cách làm |
 |---|---|
 | Lệnh từ client | Mỗi module có hàm `<tên>_register()` gọi `dispatch_register("BOOK", booking_handle_book)`. `core` tra bảng khi nhận bản tin |
-| Route HTTP | `payment` đăng ký `http_register("/ipn", payment_handle_ipn)` và `/return` |
+| Route HTTP | `payment` đăng ký `http_register("/vnpay/ipn", payment_handle_ipn)` và `/vnpay/return` (đường dẫn khớp `.env.example`) |
 | Việc chạy nền | Module đăng ký `scheduler_register(booking_expire_orders, 1s)`; `payment` và `booking` cùng lo đơn `VERIFYING`: `booking` đăng ký công việc, gọi `payment_query()` rồi áp kết quả |
 | Đẩy tin cho client | `notify` tra bảng online rồi gọi `conn_send()` của `core/net`; nghiệp vụ không bao giờ gọi `send()` trực tiếp |
 | Giao dịch xuyên module | `booking` mở transaction qua `core/db`, truyền handle xuống `flight_hold_seats(db, ...)`. Cùng một transaction nên giữ ghế và ghi đơn là nguyên tử |
