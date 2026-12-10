@@ -259,6 +259,31 @@ Bổ sung cho 5 quy tắc đồng bộ của plan:
 - Tham số con trỏ chỉ đọc khai báo `const` (CERT **DCL00-C**, **EXP05-C**).
 - Comment trên mỗi hàm công khai ghi: làm gì, trả lỗi gì, ai sở hữu bộ nhớ trả về (M3).
 
+### 6.1. Đặt tên theo ý nghĩa
+
+Kiểu chữ là `snake_case` cho hàm và biến, `UPPER_SNAKE_CASE` cho hằng và macro (STYLE.md mục 2). Bảng dưới quy định tên **phải nói lên điều gì**.
+
+| Thành phần | Tên phải nói | Ví dụ đúng | Ví dụ sai |
+|---|---|---|---|
+| Hàm làm việc | Động từ + đối tượng | `framer_next_line`, `send_json_response` | `framer_line`, `response` |
+| Hàm kiểm tra `bool` | `is_`, `has_`, `can_` | `is_valid_utf8` | `check_utf8` |
+| Biến, trường struct | Danh từ: nó chứa gì | `client_fd`, `status_line` | `status`, `data`, `tmp` |
+| Biến `bool` | Câu khẳng định đúng/sai | `is_discarding_long_line` | `skipping`, `flag` |
+| Kích thước vùng nhớ | `_size` (byte, đã tính `'\0'`) | `buffer_size`, `MAX_LINE_SIZE` | `buffer_len` cho dung lượng |
+| Độ dài dữ liệu đang có | `_length` (không tính `'\0'`) | `line_length`, `buffered_length` | `len` lúc `length`, lúc `size` |
+| Số lượng phần tử | `_count` | `MAX_FIELD_COUNT` | `MAX_FIELDS` |
+| Hằng, macro | Tên **vật được đo** + đơn vị | `FLIGHT_NUMBER_SIZE` | `FLIGHT_NO_SIZE`, `K1024` |
+| Giá trị enum | Tiền tố là tên enum đầy đủ + **kết quả hoặc lý do** | `STATUS_LINE_TOO_LONG`, `FRAMER_NEED_MORE_DATA` | `ST_OK`, `FRAMER_LINE` |
+| Hàm `static` phụ | Nói việc làm, kèm đối tượng | `remove_leading_bytes` | `remove_front` |
+| Tên file | Không trùng header của thư viện chuẩn | `size_limits.h` | `limits.h` (che `<limits.h>` khi có `-Icommon`) |
+
+Quy tắc kèm theo:
+
+- **Một khái niệm, một từ.** Không lẫn `size`/`len`/`length`; không lẫn `get`/`fetch`/`retrieve`.
+- **Không viết tắt khó đoán.** Viết `number` thay `no`, `database` thay `db`, `error` thay `err`. Chỉ giữ từ viết tắt có trong giao thức hoặc đã quen thuộc: `fd`, `url`, `ipn`, `iata`, `cr`, `lf`.
+- **Tên mã lỗi (`STATUS_*`) lấy đúng từ `docs/protocol.md` mục 6.3**, thêm tiền tố `STATUS_`. Muốn đổi tên mã thì sửa `protocol.md` trước.
+- **Tên mô tả hành vi thật.** Hàm đã có tác dụng phụ (ghi file, mở kết nối, đổi trạng thái) thì không đặt tên `get_` hay `is_`.
+
 ## 7. Công cụ kiểm tra
 
 | Công cụ | Lệnh (xem decisions.md, ADR-001) | Bắt được |
