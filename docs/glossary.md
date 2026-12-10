@@ -31,8 +31,8 @@ TCP có thể cắt một bản tin làm hai lần `recv`, hoặc gộp hai bả
 **`recv()` / `send()`**
 Hàm đọc và ghi dữ liệu trên socket. `send()` có thể chỉ gửi được một phần nên phải lặp đến hết dữ liệu.
 
-**`reqid`**
-Mã định danh của một yêu cầu. Client gửi lệnh kèm `reqid`, server trả lời kèm đúng `reqid` đó, nhờ vậy client biết phản hồi nào ứng với lệnh nào.
+**Request id (mã yêu cầu)**
+Số định danh của một yêu cầu. Client gửi lệnh kèm request id, server trả lời kèm đúng request id đó, nhờ vậy client biết phản hồi nào ứng với lệnh nào.
 
 **`PUSH|`**
 Tiền tố của tin do server *chủ động* gửi, không phải trả lời một lệnh. *Ví dụ:* "chuyến bay VN123 bị hủy", "mã vé của bạn là ...".
@@ -180,7 +180,7 @@ Thư viện C làm giao diện đồ họa.
 Module mạng dùng chung cho cả client dòng lệnh và GTK.
 
 **Luồng chính / luồng nhận (client)**
-Luồng chính đọc bàn phím và gửi lệnh. Luồng nhận chỉ `recv()`, khớp phản hồi theo `reqid` và in ngay tin `PUSH|`.
+Luồng chính đọc bàn phím và gửi lệnh. Luồng nhận chỉ `recv()`, khớp phản hồi theo request id và in ngay tin `PUSH|`.
 
 **`g_idle_add()`**
 Hàm của GTK để luồng khác nhờ luồng giao diện làm việc. GTK chỉ an toàn khi giao diện do một luồng điều khiển, nên luồng nhận không được tự vẽ.
@@ -229,7 +229,7 @@ Hệ thống không do bạn viết nhưng bạn phụ thuộc vào. *Ví dụ:*
 Đồng bộ: gửi yêu cầu rồi chờ kết quả ngay. Bất đồng bộ: kết quả đến sau, bằng một đường khác. *Ví dụ:* thanh toán là bất đồng bộ, bạn gửi link rồi VNPAY báo kết quả sau qua IPN.
 
 **Request–response**
-Mẫu "hỏi một câu, trả lời một câu": client gửi lệnh, server trả lời, khớp bằng `reqid`.
+Mẫu "hỏi một câu, trả lời một câu": client gửi lệnh, server trả lời, khớp bằng request id.
 
 **Server push**
 Server chủ động gửi tin cho client mà client không hỏi. *Ví dụ:* `PUSH|` thông báo hủy chuyến.
@@ -296,3 +296,51 @@ Bảng ánh xạ tên lệnh sang hàm xử lý. Mỗi module tự đăng ký l�
 
 **Sở hữu dữ liệu (data ownership)**
 Mỗi bảng thuộc một module; chỉ module đó được viết SQL vào bảng. Module khác muốn dữ liệu thì gọi hàm công khai của module chủ.
+
+## 9. Đặc tả và quy chuẩn
+
+**RFC (Request for Comments)**
+Tài liệu chuẩn của Internet do IETF công bố, mỗi tài liệu có số hiệu. Ví dụ RFC 5321 là SMTP, RFC 3629 là UTF-8. Đặc tả giao thức của project dựa trên một số RFC (protocol.md mục 0).
+
+**RFC 2119 (từ khóa mức yêu cầu)**
+Quy ước dùng các từ MUST, SHOULD, MAY với nghĩa chính xác. Tài liệu của project dịch thành PHẢI, NÊN, CÓ THỂ, viết in hoa khi mang nghĩa bắt buộc.
+
+**ABNF (Augmented Backus–Naur Form)**
+Cách viết ngữ pháp chuẩn của các RFC (RFC 5234). Mô tả chính xác một bản tin hợp lệ trông thế nào, thay vì để người đọc đoán từ ví dụ.
+
+**Percent-encoding (mã hóa phần trăm)**
+Thay một byte đặc biệt bằng `%` và hai chữ số hex, ví dụ `|` thành `%7C`. Lấy từ cách mã hóa URL (RFC 3986). Dùng để dữ liệu chứa `|` hay xuống dòng không làm vỡ bản tin.
+
+**Pipelining (gửi liên tiếp)**
+Client gửi yêu cầu mới khi chưa nhận phản hồi của yêu cầu trước. Phản hồi được khớp lại bằng request id.
+
+**Mã phản hồi (reply code)**
+Số 3 chữ số server trả về cho mỗi yêu cầu; chữ số đầu cho biết loại kết quả (1 thành công, 2 lỗi nghiệp vụ, 3 lỗi yêu cầu, 9 lỗi hệ thống).
+
+**SEI CERT C Coding Standard**
+Bộ quy tắc lập trình C an toàn của Đại học Carnegie Mellon. Mỗi quy tắc có mã như `STR31-C` (bảo đảm buffer đủ chỗ cho chuỗi và ký tự kết thúc). Là nguồn chính của c-conventions.md.
+
+**CWE (Common Weakness Enumeration)**
+Danh mục các loại lỗ hổng phần mềm của tổ chức MITRE, ví dụ CWE-120 tràn bộ đệm, CWE-416 dùng vùng nhớ sau khi giải phóng.
+
+**Quyền sở hữu bộ nhớ (memory ownership)**
+Quy ước ai chịu trách nhiệm giải phóng một vùng nhớ. "Mượn" (transfer none): chỉ đọc, không giải phóng. "Nhận sở hữu" (transfer full): phải giải phóng bằng hàm đã ghi trong comment.
+
+**Bộ đếm tham chiếu (reference count)**
+Số nơi đang giữ một đối tượng dùng chung; chỉ giải phóng khi về 0. Dùng cho struct kết nối mà nhiều luồng cùng giữ.
+
+**Sanitizer**
+Công cụ của trình biên dịch chèn thêm kiểm tra khi chạy: AddressSanitizer bắt lỗi bộ nhớ, ThreadSanitizer bắt tranh chấp giữa luồng, UndefinedBehaviorSanitizer bắt hành vi không xác định như tràn số.
+
+**ADR (Architecture Decision Record)**
+Cách ghi một quyết định kỹ thuật gồm bối cảnh, quyết định và hệ quả, để sau này biết vì sao đã chọn như vậy. Xem decisions.md.
+
+**Giờ Unix (Unix time)**
+Số giây tính từ 0 giờ ngày 1/1/1970 theo giờ UTC. Dùng trong giao thức và database vì so sánh, cộng trừ dễ, không phụ thuộc múi giờ.
+
+**Giá trần vé máy bay**
+Mức giá tối đa Nhà nước cho phép thu với vé hạng phổ thông nội địa, theo cự ly (Thông tư 44/2024/TT-BGTVT). Dữ liệu mẫu dùng để giá sinh ra không vượt mức thật.
+
+**Haversine**
+Công thức tính khoảng cách giữa hai điểm trên mặt cầu từ vĩ độ và kinh độ. Dùng để tính cự ly đường bay trong dữ liệu mẫu.
+
