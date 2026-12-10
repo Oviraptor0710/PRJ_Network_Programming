@@ -326,30 +326,109 @@ int main(int argc, char *argv[]) {
 Kỹ thuật: một buffer cố định + `buffered_len`, `recv` nối vào cuối, `strchr` tìm `'\n'`, `memmove` giữ phần dư.
 
 ```c
-char buffer[MAX_BUFFER];
-int buffered_len = 0;
-
-while (1) {
-    int bytes_recv = recv(client_socket, buffer + buffered_len, sizeof(buffer) - buffered_len - 1, 0);
-    if (bytes_recv <= 0) break;
-    buffered_len += bytes_recv;
-    buffer[buffered_len] = '\0';
-
-    char *line_start = buffer;
-    char *line_end;
-    while ((line_end = strchr(line_start, '\n')) != NULL) {
-        if (line_end > line_start && line_end[-1] == '\r') line_end[-1] = '\0';
-        *line_end = '\0';
-        // xử lý một dòng ở line_start
-        line_start = line_end + 1;
+static bool process_line(int client_socket, char *line, int *mine) {
+    char cmd[64] = "", a1[64] = "", a2[64] = "";
+    int n = sscanf(line, "%63s %63s %63s", cmd, a1, a2);
+    if (strcmp(cmd, "BUY") == 0) {
+        if (n != 2) {
+            send_str(client_socket, "400 BAD REQUEST\n");
+            return true;
+        }
+        if (!is_valid_qty(a1)) return true;
+        pthread_mutex_lock(&lock);
+        bool can_buy = buy(atoi(a1));
+        pthread_mutex_unlock(&lock);
+        if (can_buy) {
+            char mes[64] = "";
+            sprintf(mes, "OK %d\n", stock);
+            send_str(client_socket, mes);
+            *mine = *mine + atoi(a1);
+        }
+        else send_str(client_socket, "SOULDOUT\n");
+        pthread_mutex_unlock(&lock);
     }
-    buffered_len -= (line_start - buffer);
-    memmove(buffer, line_start, buffered_len);
-
-    if (buffered_len >= MAX_BUFFER - 1) {      // dòng quá dài: bỏ, tránh tràn buffer
-        fprintf(stderr, "line too long\n");
-        buffered_len = 0;
+    else if (strcmp(cmd, "MINE") == 0) {
+        if (n != 1) {
+            send_str(client_socket, "400 BAD REQUEST\n");
+            return true;
+        }
+        char mes[64] = "";
+        sprintf(mes, "MINE %d\n", *mine);
+        send_str(client_socket, mes);
     }
+    else if (strcmp(cmd, "LEFT") == 0) {
+        if (n != 1) {
+            send_str(client_socket, "400 BAD REQUEST\n");
+            return true;
+        }
+        char mes[64] = "";
+        sprintf(mes, "LEFT %d\n", stock);
+        send_str(client_socket, mes);
+    }
+    else if (strcmp(cmd, "QUIT") == 0) {
+        if (n != 1) {
+            send_str(client_socket, "400 BAD REQUEST\n");
+            return true;
+        }
+        send_str(client_socket, "BYE\n");
+        return false;
+    }
+    else send_str(client_socket, "400 BAD REQUEST\n");
+    return true;
+}
+
+void *handle_client_thread(void *arg) {
+    int client_socket = *(int*)arg;
+    free(arg);
+
+    char buffer[BUF_SIZE];
+    int buffered_len = 0;
+    bool client_quit = false;
+    bool skipping = false;
+    int mine = 0;
+
+    while (1) {
+        int bytes_recv = recv(client_socket, buffer, sizeof(buffer) - buffered_len - 1, 0);
+        if (bytes_recv <= 0) break;
+        buffered_len += bytes_recv;
+        buffer[buffered_len] = '\0';
+
+        char *line_start = buffer;
+        char *line_end;
+
+        if (skipping) {
+            char *nl = strchr(line_start, '\n');
+            if (nl == NULL) {
+                buffered_len = 0;
+                continue;
+            }
+            line_start = nl + 1;
+            skipping = false;
+        }
+
+        while (1) {
+            line_end = strchr(line_start, '\n');
+            if (line_end == NULL) break;
+            *line_end = '\0';
+            if (line_end > line_start && line_end[-1] == '\r') line_end[-1] = '\r';
+            client_quit = !process_line(client_socket, line_start, &mine);
+            line_start = line_end + 1;
+        }
+
+        if (client_quit) break;
+        buffered_len -= (line_start - buffer);
+        memmove(buffer, line_start, buffered_len);
+        if (buffered_len >= BUF_SIZE - 1) {
+            perror("Line too lone\n");
+            skipping = true;
+            buffered_len = 0;
+        }
+    }
+    pthread_mutex_lock(&lock);
+    number_of_client--;
+    pthread_mutex_unlock(&lock);
+    
+    return NULL;
 }
 ```
 
