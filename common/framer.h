@@ -28,7 +28,7 @@ void framer_init(framer_t *framer, bool strip_cr);
 size_t framer_free_size(const framer_t *framer);
 
 // Nối `data_size` byte vào bộ đệm.
-// Lỗi: ST_TRUNCATED nếu data_size > framer_free_size() (lỗi của người gọi, không phải của client mạng).
+// Lỗi: STATUS_TRUNCATED nếu data_size > framer_free_size() (lỗi của người gọi, không phải của client mạng).
 status_t framer_feed(framer_t *framer, const char *data, size_t data_size);
 
 // Lấy dòng kế tiếp. `line_size` phải >= MAX_LINE_SIZE.

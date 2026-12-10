@@ -34,12 +34,12 @@ size_t framer_free_size(const framer_t *framer) {
 }
 
 status_t framer_feed(framer_t *framer, const char *data, size_t data_size) {
-    if (data_size > framer_free_size(framer)) return ST_TRUNCATED;
-    if (data_size == 0) return ST_OK;
+    if (data_size > framer_free_size(framer)) return STATUS_TRUNCATED;
+    if (data_size == 0) return STATUS_OK;
 
     memcpy(framer->buffer + framer->buffered_len, data, data_size);
     framer->buffered_len += data_size;
-    return ST_OK;
+    return STATUS_OK;
 }
 
 framer_result_t framer_next_line(framer_t *framer, char *line, size_t line_size, size_t *line_length) {

@@ -23,34 +23,34 @@ File `common/status.h` dùng chung cho server và client:
 
 ```c
 typedef enum {
-    ST_OK = 0,
+    STATUS_OK = 0,
 
     // 2xx: lỗi nghiệp vụ, trùng với mã phản hồi trong docs/protocol.md
-    ST_INVALID_VALUE = 200,
-    ST_USERNAME_TAKEN = 201,
-    ST_SEAT_UNAVAILABLE = 220,
+    STATUS_INVALID_VALUE = 200,
+    STATUS_USERNAME_TAKEN = 201,
+    STATUS_SEAT_UNAVAILABLE = 220,
     // ... đủ danh sách ở mục 6.3 của protocol.md
 
     // 3xx: lỗi yêu cầu
-    ST_BAD_SYNTAX = 300,
-    ST_LINE_TOO_LONG = 303,
+    STATUS_BAD_SYNTAX = 300,
+    STATUS_LINE_TOO_LONG = 303,
 
     // 9xx: lỗi hệ thống
-    ST_INTERNAL = 900,
-    ST_DB_BUSY = 901,
-    ST_GATEWAY = 902,
+    STATUS_INTERNAL_ERROR = 900,
+    STATUS_DATABASE_BUSY = 901,
+    STATUS_GATEWAY_UNAVAILABLE = 902,
 
     // Lỗi nội bộ, không bao giờ gửi cho client (handler đổi thành 900)
-    ST_NO_MEMORY = 1000,
-    ST_IO = 1001,          // recv/send/file lỗi
-    ST_TRUNCATED = 1002,   // chuỗi không vừa buffer
-    ST_NOT_FOUND = 1003    // không có dòng trong database; service đổi thành 2xx phù hợp
+    STATUS_OUT_OF_MEMORY = 1000,
+    STATUS_IO_ERROR = 1001,  // recv/send/file lỗi
+    STATUS_TRUNCATED = 1002, // chuỗi không vừa buffer
+    STATUS_NOT_FOUND = 1003  // không có dòng trong database; service đổi thành 2xx phù hợp
 } status_t;
 
 const char *status_text(status_t status);   // mô tả tiếng Việt, dùng làm trường text của phản hồi
 ```
 
-**Vì sao giá trị enum trùng mã giao thức?** Để chỉ có **một nguồn sự thật**: service trả `ST_SEAT_UNAVAILABLE`, handler gửi luôn `220` mà không cần bảng chuyển đổi dễ lệch. Thành công nội bộ là `0` (theo quy ước C), handler đổi thành `100`/`101`.
+**Vì sao giá trị enum trùng mã giao thức?** Để chỉ có **một nguồn sự thật**: service trả `STATUS_SEAT_UNAVAILABLE`, handler gửi luôn `220` mà không cần bảng chuyển đổi dễ lệch. Thành công nội bộ là `0` (theo quy ước C), handler đổi thành `100`/`101`.
 
 ### 1.2. Quy tắc
 
@@ -73,7 +73,7 @@ Khi hàm giữ nhiều tài nguyên (buffer, câu lệnh SQLite, khóa), dùng *
 ```c
 // Lấy chi tiết một vé để in. Thành công: *out_ticket do người gọi sở hữu, giải phóng bằng ticket_free().
 status_t booking_get_ticket(sqlite3 *db, int64_t user_id, const char *ticket_no, ticket_t **out_ticket) {
-    status_t status = ST_INTERNAL;
+    status_t status = STATUS_INTERNAL_ERROR;
     sqlite3_stmt *stmt = NULL;
     ticket_t *ticket = NULL;
 
@@ -88,28 +88,28 @@ status_t booking_get_ticket(sqlite3 *db, int64_t user_id, const char *ticket_no,
 
     int rc = sqlite3_step(stmt);
     if (rc == SQLITE_DONE) {
-        status = ST_TICKET_NOT_FOUND;
+        status = STATUS_TICKET_NOT_FOUND;
         goto cleanup;
     }
     else if (rc != SQLITE_ROW) {
-        status = (rc == SQLITE_BUSY) ? ST_DB_BUSY : ST_INTERNAL;
+        status = (rc == SQLITE_BUSY) ? STATUS_DATABASE_BUSY : STATUS_INTERNAL_ERROR;
         log_db_error(db, "step get_ticket");
         goto cleanup;
     }
 
     ticket = calloc(1, sizeof(*ticket));
     if (ticket == NULL) {
-        status = ST_NO_MEMORY;
+        status = STATUS_OUT_OF_MEMORY;
         goto cleanup;
     }
     // sqlite3_column_text chỉ sống đến lần step/finalize tiếp theo -> phải chép ra
     status = copy_column_text(stmt, 0, ticket->passenger_name, sizeof(ticket->passenger_name));
-    if (status != ST_OK) goto cleanup;
+    if (status != STATUS_OK) goto cleanup;
     // ... các cột khác
 
     *out_ticket = ticket;                            // chuyển quyền sở hữu cho người gọi
     ticket = NULL;
-    status = ST_OK;
+    status = STATUS_OK;
 
 cleanup:
     free(ticket);                                    // free(NULL) không làm gì
@@ -164,8 +164,8 @@ const char *format_price(int64_t price) {
 // ĐÚNG: người gọi đưa buffer và kích thước, hàm báo nếu không vừa
 status_t format_price(int64_t price, char *out, size_t out_size) {
     int written = snprintf(out, out_size, "%lld", (long long)price);
-    if (written < 0 || (size_t)written >= out_size) return ST_TRUNCATED;
-    return ST_OK;
+    if (written < 0 || (size_t)written >= out_size) return STATUS_TRUNCATED;
+    return STATUS_OK;
 }
 ```
 
@@ -185,7 +185,7 @@ status_t format_price(int64_t price, char *out, size_t out_size) {
 |---|---|---|
 | S1 | **Mọi chuỗi đều kết thúc bằng `'\0'`.** Mọi kích thước buffer trong code **bao gồm** chỗ cho `'\0'` | CERT **STR32-C**; quyết định của nhóm |
 | S2 | Mọi hàm nhận buffer để ghi **PHẢI** nhận kèm kích thước (`char *out, size_t out_size`) và không ghi quá | CERT **STR31-C**, **ARR38-C**; tránh CWE-120 |
-| S3 | Chép và ghép chuỗi bằng `snprintf(dst, sizeof(dst), "%s", src)`, rồi kiểm tra kết quả: `< 0` là lỗi, `>= sizeof(dst)` là bị cắt → trả `ST_TRUNCATED`, không âm thầm dùng chuỗi bị cắt | CERT **STR31-C** |
+| S3 | Chép và ghép chuỗi bằng `snprintf(dst, sizeof(dst), "%s", src)`, rồi kiểm tra kết quả: `< 0` là lỗi, `>= sizeof(dst)` là bị cắt → trả `STATUS_TRUNCATED`, không âm thầm dùng chuỗi bị cắt | CERT **STR31-C** |
 | S4 | **Cấm** `gets`, `strcpy`, `strcat`, `sprintf`, `vsprintf`. **Không dùng** `strncpy` (không bảo đảm `'\0'`) và `strncat` (dễ tính sai kích thước) | CERT **STR31-C**, **MSC24-C** |
 | S5 | Chuỗi định dạng của `printf`/`snprintf`/log **luôn là hằng chuỗi**: viết `log_info("%s", message)`, không viết `log_info(message)` | CERT **FIO30-C**; tránh CWE-134 |
 | S6 | Độ dài dùng kiểu `size_t`; so sánh và trừ kích thước cẩn thận để không bị âm thành số rất lớn | CERT **INT30-C** |
@@ -198,7 +198,7 @@ status_t format_price(int64_t price, char *out, size_t out_size) {
 Viết một lần, mọi module dùng chung, để không ai phải tự viết lại vòng lặp chép chuỗi:
 
 ```c
-status_t str_copy(char *dst, size_t dst_size, const char *src);         // S3, báo ST_TRUNCATED
+status_t str_copy(char *dst, size_t dst_size, const char *src);         // S3, báo STATUS_TRUNCATED
 status_t str_append(char *dst, size_t dst_size, const char *src);
 bool is_valid_utf8(const char *text);
 status_t parse_int64(const char *text, int64_t min, int64_t max, int64_t *out);   // E9
@@ -228,7 +228,7 @@ Mọi kích thước **đã tính `'\0'`** (S1). Tên hằng kết thúc bằng 
 | `PAYMENT_URL_SIZE` | 2048 | Link VNPAY thường 600–1000 byte; dư gấp đôi |
 | `STATUS_TEXT_SIZE` | 256 | Trường `text` trong phản hồi |
 
-Kiểm tra độ dài dữ liệu đầu vào **ở handler** (ngay khi tách bản tin), trả `ST_INVALID_VALUE` nếu quá dài, trước khi chép vào struct.
+Kiểm tra độ dài dữ liệu đầu vào **ở handler** (ngay khi tách bản tin), trả `STATUS_INVALID_VALUE` nếu quá dài, trước khi chép vào struct.
 
 ## 4. Số nguyên, tiền và thời gian
 
