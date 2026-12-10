@@ -47,6 +47,7 @@ common/          dùng chung server và client (decisions.md ADR-002)
   str             chép chuỗi an toàn, đổi chuỗi sang số
   codec           thoát ký tự, tách trường theo protocol.md
   framer          ghép bản tin từ dòng byte TCP
+                  (đầu vào/ra và liên kết từng file: common-modules.md)
 client/
   client_core/   kết nối TCP, luồng nhận, ghép bản tin, bảng request id đang chờ
   cli/           giao diện dòng lệnh
