@@ -4,7 +4,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
-#include "limits.h"
+#include "size_limits.h"
 #include "status.h"
 
 // Kết quả của framer_next_line. Không dùng status_t vì "cần thêm dữ liệu" không phải lỗi.

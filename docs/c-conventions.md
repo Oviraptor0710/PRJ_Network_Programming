@@ -132,7 +132,7 @@ Mỗi vùng nhớ cấp phát động có **đúng một chủ sở hữu** tạ
 | M4 | Thất bại thì `*out = NULL` và hàm tự dọn những gì nó đã cấp phát; người gọi không phải dọn gì | Tránh rò bộ nhớ ở đường lỗi |
 | M5 | Hàm `get_` trả `const T *` là **mượn**: con trỏ chỉ hợp lệ đến khi đối tượng chủ còn sống, và comment ghi rõ đến khi nào | |
 | M6 | Sau `free(p)` mà biến `p` còn dùng tiếp (biến toàn cục, trường của struct), gán `p = NULL` | CERT **MEM01-C**; tránh CWE-416 |
-| M7 | Ưu tiên buffer **cố định trên stack** với kích thước từ `common/limits.h` (mục 3.3). Chỉ cấp phát động khi kích thước thật sự thay đổi (danh sách kết quả, đối tượng sống qua nhiều hàm) | Ít `malloc` thì ít lỗi |
+| M7 | Ưu tiên buffer **cố định trên stack** với kích thước từ `common/size_limits.h` (mục 3.3). Chỉ cấp phát động khi kích thước thật sự thay đổi (danh sách kết quả, đối tượng sống qua nhiều hàm) | Ít `malloc` thì ít lỗi |
 | M8 | Không dùng mảng độ dài thay đổi (VLA, `char buf[n]` với `n` lúc chạy): kích thước lấy từ mạng có thể làm tràn stack | CERT **ARR32-C** |
 | M9 | Dùng `calloc` cho struct (mọi trường bắt đầu bằng 0 và `NULL`); kiểm tra kết quả theo E3 | |
 
@@ -189,7 +189,7 @@ status_t format_price(int64_t price, char *out, size_t out_size) {
 | S4 | **Cấm** `gets`, `strcpy`, `strcat`, `sprintf`, `vsprintf`. **Không dùng** `strncpy` (không bảo đảm `'\0'`) và `strncat` (dễ tính sai kích thước) | CERT **STR31-C**, **MSC24-C** |
 | S5 | Chuỗi định dạng của `printf`/`snprintf`/log **luôn là hằng chuỗi**: viết `log_info("%s", message)`, không viết `log_info(message)` | CERT **FIO30-C**; tránh CWE-134 |
 | S6 | Độ dài dùng kiểu `size_t`; so sánh và trừ kích thước cẩn thận để không bị âm thành số rất lớn | CERT **INT30-C** |
-| S7 | Dữ liệu nhận qua `recv` **không** có `'\0'`: luôn `recv(fd, buffer + len, MAX_LINE - len - 1, 0)` để chừa chỗ, rồi tự đặt `buffer[len] = '\0'` | STYLE.md mục 3.5 |
+| S7 | Dữ liệu nhận qua `recv` **không** có `'\0'`: luôn `recv(fd, buffer + len, MAX_LINE_SIZE - len - 1, 0)` để chừa chỗ, rồi tự đặt `buffer[len] = '\0'` | STYLE.md mục 3.5 |
 | S8 | Chuỗi UTF-8 (tên tiếng Việt): mọi giới hạn tính theo **byte**. Một chữ tiếng Việt có dấu chiếm 2–3 byte. Khi cắt chuỗi, không cắt giữa một ký tự nhiều byte (hoặc từ chối thay vì cắt) | RFC 3629 |
 | S9 | Không dùng các hàm có trạng thái ẩn dùng chung giữa các luồng: dùng `strtok_r`, `strerror_r`, `localtime_r`, `gmtime_r`; ngẫu nhiên dùng `RAND_bytes` thay cho `rand` | CERT **CON33-C** "Avoid race conditions when using library functions" |
 
@@ -204,26 +204,26 @@ bool is_valid_utf8(const char *text);
 status_t parse_int64(const char *text, int64_t min, int64_t max, int64_t *out);   // E9
 ```
 
-### 3.3. Kích thước buffer (`common/limits.h`)
+### 3.3. Kích thước buffer (`common/size_limits.h`)
 
 Mọi kích thước **đã tính `'\0'`** (S1). Tên hằng kết thúc bằng `_SIZE` để phân biệt với độ dài tối đa của dữ liệu (`_LEN`).
 
 | Hằng | Giá trị | Lý do |
 |---|---|---|
 | `MAX_LINE_SIZE` | 4096 | Giới hạn một dòng giao thức (protocol.md mục 4); bằng `MAX_BUFFER` 4096 mà STYLE.md đã dùng |
-| `MAX_FIELDS` | 64 | protocol.md mục 4 |
+| `MAX_FIELD_COUNT` | 64 | protocol.md mục 4 |
 | `RECV_BUFFER_SIZE` | 8192 | Gấp đôi một dòng, để chứa phần dư của dòng sau khi một lần `recv` nhận nhiều dòng |
 | `USERNAME_SIZE` | 33 | Tối đa 32 byte (business-rules) + `'\0'` |
 | `EMAIL_SIZE` | 255 | Email dài nhất 254 byte theo giới hạn đường dẫn của RFC 5321 |
 | `PASSWORD_SIZE` | 129 | Tối đa 128 byte; PBKDF2 không giới hạn nhưng chặn để chống gửi mật khẩu khổng lồ |
 | `FULL_NAME_SIZE` | 151 | 150 byte ≈ 50 chữ tiếng Việt có dấu |
-| `ID_NUMBER_SIZE` | 21 | CCCD 12 số, hộ chiếu tối đa khoảng 9–20 ký tự |
-| `PHONE_SIZE` | 21 | Chuẩn E.164 tối đa 15 chữ số, có dư cho dấu `+` |
-| `IATA_AIRPORT_SIZE` / `IATA_AIRLINE_SIZE` | 4 / 3 | Mã 3 và 2 ký tự |
-| `FLIGHT_NO_SIZE` | 9 | Ví dụ `VN1234` |
-| `SEAT_NO_SIZE` | 5 | Ví dụ `12A` |
+| `IDENTITY_NUMBER_SIZE` | 21 | CCCD 12 số, hộ chiếu tối đa khoảng 9–20 ký tự |
+| `PHONE_NUMBER_SIZE` | 21 | Chuẩn E.164 tối đa 15 chữ số, có dư cho dấu `+` |
+| `AIRPORT_CODE_SIZE` / `AIRLINE_CODE_SIZE` | 4 / 3 | Mã 3 và 2 ký tự |
+| `FLIGHT_NUMBER_SIZE` | 9 | Ví dụ `VN1234` |
+| `SEAT_NUMBER_SIZE` | 5 | Ví dụ `12A` |
 | `BOOKING_CODE_SIZE` | 7 | Mã đặt chỗ 6 ký tự |
-| `TICKET_NO_SIZE` | 14 | Số vé 13 chữ số |
+| `TICKET_NUMBER_SIZE` | 14 | Số vé 13 chữ số |
 | `TOKEN_HEX_SIZE` | 33 | 128 bit = 32 ký tự hex |
 | `PAYMENT_URL_SIZE` | 2048 | Link VNPAY thường 600–1000 byte; dư gấp đôi |
 | `STATUS_TEXT_SIZE` | 256 | Trường `text` trong phản hồi |
