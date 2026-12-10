@@ -23,34 +23,34 @@ File `common/status.h` dùng chung cho server và client:
 
 ```c
 typedef enum {
-    ST_OK = 0,
+    STATUS_OK = 0,
 
     // 2xx: lỗi nghiệp vụ, trùng với mã phản hồi trong docs/protocol.md
-    ST_INVALID_VALUE = 200,
-    ST_USERNAME_TAKEN = 201,
-    ST_SEAT_UNAVAILABLE = 220,
+    STATUS_INVALID_VALUE = 200,
+    STATUS_USERNAME_TAKEN = 201,
+    STATUS_SEAT_UNAVAILABLE = 220,
     // ... đủ danh sách ở mục 6.3 của protocol.md
 
     // 3xx: lỗi yêu cầu
-    ST_BAD_SYNTAX = 300,
-    ST_LINE_TOO_LONG = 303,
+    STATUS_BAD_SYNTAX = 300,
+    STATUS_LINE_TOO_LONG = 303,
 
     // 9xx: lỗi hệ thống
-    ST_INTERNAL = 900,
-    ST_DB_BUSY = 901,
-    ST_GATEWAY = 902,
+    STATUS_INTERNAL_ERROR = 900,
+    STATUS_DATABASE_BUSY = 901,
+    STATUS_GATEWAY_UNAVAILABLE = 902,
 
     // Lỗi nội bộ, không bao giờ gửi cho client (handler đổi thành 900)
-    ST_NO_MEMORY = 1000,
-    ST_IO = 1001,          // recv/send/file lỗi
-    ST_TRUNCATED = 1002,   // chuỗi không vừa buffer
-    ST_NOT_FOUND = 1003    // không có dòng trong database; service đổi thành 2xx phù hợp
+    STATUS_OUT_OF_MEMORY = 1000,
+    STATUS_IO_ERROR = 1001,  // recv/send/file lỗi
+    STATUS_TRUNCATED = 1002, // chuỗi không vừa buffer
+    STATUS_NOT_FOUND = 1003  // không có dòng trong database; service đổi thành 2xx phù hợp
 } status_t;
 
 const char *status_text(status_t status);   // mô tả tiếng Việt, dùng làm trường text của phản hồi
 ```
 
-**Vì sao giá trị enum trùng mã giao thức?** Để chỉ có **một nguồn sự thật**: service trả `ST_SEAT_UNAVAILABLE`, handler gửi luôn `220` mà không cần bảng chuyển đổi dễ lệch. Thành công nội bộ là `0` (theo quy ước C), handler đổi thành `100`/`101`.
+**Vì sao giá trị enum trùng mã giao thức?** Để chỉ có **một nguồn sự thật**: service trả `STATUS_SEAT_UNAVAILABLE`, handler gửi luôn `220` mà không cần bảng chuyển đổi dễ lệch. Thành công nội bộ là `0` (theo quy ước C), handler đổi thành `100`/`101`.
 
 ### 1.2. Quy tắc
 
@@ -73,7 +73,7 @@ Khi hàm giữ nhiều tài nguyên (buffer, câu lệnh SQLite, khóa), dùng *
 ```c
 // Lấy chi tiết một vé để in. Thành công: *out_ticket do người gọi sở hữu, giải phóng bằng ticket_free().
 status_t booking_get_ticket(sqlite3 *db, int64_t user_id, const char *ticket_no, ticket_t **out_ticket) {
-    status_t status = ST_INTERNAL;
+    status_t status = STATUS_INTERNAL_ERROR;
     sqlite3_stmt *stmt = NULL;
     ticket_t *ticket = NULL;
 
@@ -88,28 +88,28 @@ status_t booking_get_ticket(sqlite3 *db, int64_t user_id, const char *ticket_no,
 
     int rc = sqlite3_step(stmt);
     if (rc == SQLITE_DONE) {
-        status = ST_TICKET_NOT_FOUND;
+        status = STATUS_TICKET_NOT_FOUND;
         goto cleanup;
     }
     else if (rc != SQLITE_ROW) {
-        status = (rc == SQLITE_BUSY) ? ST_DB_BUSY : ST_INTERNAL;
+        status = (rc == SQLITE_BUSY) ? STATUS_DATABASE_BUSY : STATUS_INTERNAL_ERROR;
         log_db_error(db, "step get_ticket");
         goto cleanup;
     }
 
     ticket = calloc(1, sizeof(*ticket));
     if (ticket == NULL) {
-        status = ST_NO_MEMORY;
+        status = STATUS_OUT_OF_MEMORY;
         goto cleanup;
     }
     // sqlite3_column_text chỉ sống đến lần step/finalize tiếp theo -> phải chép ra
     status = copy_column_text(stmt, 0, ticket->passenger_name, sizeof(ticket->passenger_name));
-    if (status != ST_OK) goto cleanup;
+    if (status != STATUS_OK) goto cleanup;
     // ... các cột khác
 
     *out_ticket = ticket;                            // chuyển quyền sở hữu cho người gọi
     ticket = NULL;
-    status = ST_OK;
+    status = STATUS_OK;
 
 cleanup:
     free(ticket);                                    // free(NULL) không làm gì
@@ -132,7 +132,7 @@ Mỗi vùng nhớ cấp phát động có **đúng một chủ sở hữu** tạ
 | M4 | Thất bại thì `*out = NULL` và hàm tự dọn những gì nó đã cấp phát; người gọi không phải dọn gì | Tránh rò bộ nhớ ở đường lỗi |
 | M5 | Hàm `get_` trả `const T *` là **mượn**: con trỏ chỉ hợp lệ đến khi đối tượng chủ còn sống, và comment ghi rõ đến khi nào | |
 | M6 | Sau `free(p)` mà biến `p` còn dùng tiếp (biến toàn cục, trường của struct), gán `p = NULL` | CERT **MEM01-C**; tránh CWE-416 |
-| M7 | Ưu tiên buffer **cố định trên stack** với kích thước từ `common/limits.h` (mục 3.3). Chỉ cấp phát động khi kích thước thật sự thay đổi (danh sách kết quả, đối tượng sống qua nhiều hàm) | Ít `malloc` thì ít lỗi |
+| M7 | Ưu tiên buffer **cố định trên stack** với kích thước từ `common/size_limits.h` (mục 3.3). Chỉ cấp phát động khi kích thước thật sự thay đổi (danh sách kết quả, đối tượng sống qua nhiều hàm) | Ít `malloc` thì ít lỗi |
 | M8 | Không dùng mảng độ dài thay đổi (VLA, `char buf[n]` với `n` lúc chạy): kích thước lấy từ mạng có thể làm tràn stack | CERT **ARR32-C** |
 | M9 | Dùng `calloc` cho struct (mọi trường bắt đầu bằng 0 và `NULL`); kiểm tra kết quả theo E3 | |
 
@@ -164,8 +164,8 @@ const char *format_price(int64_t price) {
 // ĐÚNG: người gọi đưa buffer và kích thước, hàm báo nếu không vừa
 status_t format_price(int64_t price, char *out, size_t out_size) {
     int written = snprintf(out, out_size, "%lld", (long long)price);
-    if (written < 0 || (size_t)written >= out_size) return ST_TRUNCATED;
-    return ST_OK;
+    if (written < 0 || (size_t)written >= out_size) return STATUS_TRUNCATED;
+    return STATUS_OK;
 }
 ```
 
@@ -185,11 +185,11 @@ status_t format_price(int64_t price, char *out, size_t out_size) {
 |---|---|---|
 | S1 | **Mọi chuỗi đều kết thúc bằng `'\0'`.** Mọi kích thước buffer trong code **bao gồm** chỗ cho `'\0'` | CERT **STR32-C**; quyết định của nhóm |
 | S2 | Mọi hàm nhận buffer để ghi **PHẢI** nhận kèm kích thước (`char *out, size_t out_size`) và không ghi quá | CERT **STR31-C**, **ARR38-C**; tránh CWE-120 |
-| S3 | Chép và ghép chuỗi bằng `snprintf(dst, sizeof(dst), "%s", src)`, rồi kiểm tra kết quả: `< 0` là lỗi, `>= sizeof(dst)` là bị cắt → trả `ST_TRUNCATED`, không âm thầm dùng chuỗi bị cắt | CERT **STR31-C** |
+| S3 | Chép và ghép chuỗi bằng `snprintf(dst, sizeof(dst), "%s", src)`, rồi kiểm tra kết quả: `< 0` là lỗi, `>= sizeof(dst)` là bị cắt → trả `STATUS_TRUNCATED`, không âm thầm dùng chuỗi bị cắt | CERT **STR31-C** |
 | S4 | **Cấm** `gets`, `strcpy`, `strcat`, `sprintf`, `vsprintf`. **Không dùng** `strncpy` (không bảo đảm `'\0'`) và `strncat` (dễ tính sai kích thước) | CERT **STR31-C**, **MSC24-C** |
 | S5 | Chuỗi định dạng của `printf`/`snprintf`/log **luôn là hằng chuỗi**: viết `log_info("%s", message)`, không viết `log_info(message)` | CERT **FIO30-C**; tránh CWE-134 |
 | S6 | Độ dài dùng kiểu `size_t`; so sánh và trừ kích thước cẩn thận để không bị âm thành số rất lớn | CERT **INT30-C** |
-| S7 | Dữ liệu nhận qua `recv` **không** có `'\0'`: luôn `recv(fd, buffer + len, MAX_LINE - len - 1, 0)` để chừa chỗ, rồi tự đặt `buffer[len] = '\0'` | STYLE.md mục 3.5 |
+| S7 | Dữ liệu nhận qua `recv` **không** có `'\0'`: luôn `recv(fd, buffer + len, MAX_LINE_SIZE - len - 1, 0)` để chừa chỗ, rồi tự đặt `buffer[len] = '\0'` | STYLE.md mục 3.5 |
 | S8 | Chuỗi UTF-8 (tên tiếng Việt): mọi giới hạn tính theo **byte**. Một chữ tiếng Việt có dấu chiếm 2–3 byte. Khi cắt chuỗi, không cắt giữa một ký tự nhiều byte (hoặc từ chối thay vì cắt) | RFC 3629 |
 | S9 | Không dùng các hàm có trạng thái ẩn dùng chung giữa các luồng: dùng `strtok_r`, `strerror_r`, `localtime_r`, `gmtime_r`; ngẫu nhiên dùng `RAND_bytes` thay cho `rand` | CERT **CON33-C** "Avoid race conditions when using library functions" |
 
@@ -198,37 +198,37 @@ status_t format_price(int64_t price, char *out, size_t out_size) {
 Viết một lần, mọi module dùng chung, để không ai phải tự viết lại vòng lặp chép chuỗi:
 
 ```c
-status_t str_copy(char *dst, size_t dst_size, const char *src);         // S3, báo ST_TRUNCATED
+status_t str_copy(char *dst, size_t dst_size, const char *src);         // S3, báo STATUS_TRUNCATED
 status_t str_append(char *dst, size_t dst_size, const char *src);
 bool is_valid_utf8(const char *text);
 status_t parse_int64(const char *text, int64_t min, int64_t max, int64_t *out);   // E9
 ```
 
-### 3.3. Kích thước buffer (`common/limits.h`)
+### 3.3. Kích thước buffer (`common/size_limits.h`)
 
 Mọi kích thước **đã tính `'\0'`** (S1). Tên hằng kết thúc bằng `_SIZE` để phân biệt với độ dài tối đa của dữ liệu (`_LEN`).
 
 | Hằng | Giá trị | Lý do |
 |---|---|---|
 | `MAX_LINE_SIZE` | 4096 | Giới hạn một dòng giao thức (protocol.md mục 4); bằng `MAX_BUFFER` 4096 mà STYLE.md đã dùng |
-| `MAX_FIELDS` | 64 | protocol.md mục 4 |
+| `MAX_FIELD_COUNT` | 64 | protocol.md mục 4 |
 | `RECV_BUFFER_SIZE` | 8192 | Gấp đôi một dòng, để chứa phần dư của dòng sau khi một lần `recv` nhận nhiều dòng |
 | `USERNAME_SIZE` | 33 | Tối đa 32 byte (business-rules) + `'\0'` |
 | `EMAIL_SIZE` | 255 | Email dài nhất 254 byte theo giới hạn đường dẫn của RFC 5321 |
 | `PASSWORD_SIZE` | 129 | Tối đa 128 byte; PBKDF2 không giới hạn nhưng chặn để chống gửi mật khẩu khổng lồ |
 | `FULL_NAME_SIZE` | 151 | 150 byte ≈ 50 chữ tiếng Việt có dấu |
-| `ID_NUMBER_SIZE` | 21 | CCCD 12 số, hộ chiếu tối đa khoảng 9–20 ký tự |
-| `PHONE_SIZE` | 21 | Chuẩn E.164 tối đa 15 chữ số, có dư cho dấu `+` |
-| `IATA_AIRPORT_SIZE` / `IATA_AIRLINE_SIZE` | 4 / 3 | Mã 3 và 2 ký tự |
-| `FLIGHT_NO_SIZE` | 9 | Ví dụ `VN1234` |
-| `SEAT_NO_SIZE` | 5 | Ví dụ `12A` |
+| `IDENTITY_NUMBER_SIZE` | 21 | CCCD 12 số, hộ chiếu tối đa khoảng 9–20 ký tự |
+| `PHONE_NUMBER_SIZE` | 21 | Chuẩn E.164 tối đa 15 chữ số, có dư cho dấu `+` |
+| `AIRPORT_CODE_SIZE` / `AIRLINE_CODE_SIZE` | 4 / 3 | Mã 3 và 2 ký tự |
+| `FLIGHT_NUMBER_SIZE` | 9 | Ví dụ `VN1234` |
+| `SEAT_NUMBER_SIZE` | 5 | Ví dụ `12A` |
 | `BOOKING_CODE_SIZE` | 7 | Mã đặt chỗ 6 ký tự |
-| `TICKET_NO_SIZE` | 14 | Số vé 13 chữ số |
+| `TICKET_NUMBER_SIZE` | 14 | Số vé 13 chữ số |
 | `TOKEN_HEX_SIZE` | 33 | 128 bit = 32 ký tự hex |
 | `PAYMENT_URL_SIZE` | 2048 | Link VNPAY thường 600–1000 byte; dư gấp đôi |
 | `STATUS_TEXT_SIZE` | 256 | Trường `text` trong phản hồi |
 
-Kiểm tra độ dài dữ liệu đầu vào **ở handler** (ngay khi tách bản tin), trả `ST_INVALID_VALUE` nếu quá dài, trước khi chép vào struct.
+Kiểm tra độ dài dữ liệu đầu vào **ở handler** (ngay khi tách bản tin), trả `STATUS_INVALID_VALUE` nếu quá dài, trước khi chép vào struct.
 
 ## 4. Số nguyên, tiền và thời gian
 
@@ -258,6 +258,31 @@ Bổ sung cho 5 quy tắc đồng bộ của plan:
 - Hàm và biến chỉ dùng trong một file khai báo `static` (CERT **DCL15-C**).
 - Tham số con trỏ chỉ đọc khai báo `const` (CERT **DCL00-C**, **EXP05-C**).
 - Comment trên mỗi hàm công khai ghi: làm gì, trả lỗi gì, ai sở hữu bộ nhớ trả về (M3).
+
+### 6.1. Đặt tên theo ý nghĩa
+
+Kiểu chữ là `snake_case` cho hàm và biến, `UPPER_SNAKE_CASE` cho hằng và macro (STYLE.md mục 2). Bảng dưới quy định tên **phải nói lên điều gì**.
+
+| Thành phần | Tên phải nói | Ví dụ đúng | Ví dụ sai |
+|---|---|---|---|
+| Hàm làm việc | Động từ + đối tượng | `framer_next_line`, `send_json_response` | `framer_line`, `response` |
+| Hàm kiểm tra `bool` | `is_`, `has_`, `can_` | `is_valid_utf8` | `check_utf8` |
+| Biến, trường struct | Danh từ: nó chứa gì | `client_fd`, `status_line` | `status`, `data`, `tmp` |
+| Biến `bool` | Câu khẳng định đúng/sai | `is_discarding_long_line` | `skipping`, `flag` |
+| Kích thước vùng nhớ | `_size` (byte, đã tính `'\0'`) | `buffer_size`, `MAX_LINE_SIZE` | `buffer_len` cho dung lượng |
+| Độ dài dữ liệu đang có | `_length` (không tính `'\0'`) | `line_length`, `buffered_length` | `len` lúc `length`, lúc `size` |
+| Số lượng phần tử | `_count` | `MAX_FIELD_COUNT` | `MAX_FIELDS` |
+| Hằng, macro | Tên **vật được đo** + đơn vị | `FLIGHT_NUMBER_SIZE` | `FLIGHT_NO_SIZE`, `K1024` |
+| Giá trị enum | Tiền tố là tên enum đầy đủ + **kết quả hoặc lý do** | `STATUS_LINE_TOO_LONG`, `FRAMER_NEED_MORE_DATA` | `ST_OK`, `FRAMER_LINE` |
+| Hàm `static` phụ | Nói việc làm, kèm đối tượng | `remove_leading_bytes` | `remove_front` |
+| Tên file | Không trùng header của thư viện chuẩn | `size_limits.h` | `limits.h` (che `<limits.h>` khi có `-Icommon`) |
+
+Quy tắc kèm theo:
+
+- **Một khái niệm, một từ.** Không lẫn `size`/`len`/`length`; không lẫn `get`/`fetch`/`retrieve`.
+- **Không viết tắt khó đoán.** Viết `number` thay `no`, `database` thay `db`, `error` thay `err`. Chỉ giữ từ viết tắt có trong giao thức hoặc đã quen thuộc: `fd`, `url`, `ipn`, `iata`, `cr`, `lf`.
+- **Tên mã lỗi (`STATUS_*`) lấy đúng từ `docs/protocol.md` mục 6.3**, thêm tiền tố `STATUS_`. Muốn đổi tên mã thì sửa `protocol.md` trước.
+- **Tên mô tả hành vi thật.** Hàm đã có tác dụng phụ (ghi file, mở kết nối, đổi trạng thái) thì không đặt tên `get_` hay `is_`.
 
 ## 7. Công cụ kiểm tra
 

@@ -37,7 +37,7 @@ Trạng thái mọi ADR dưới đây: **Đề xuất, ngày 10/12/2026**. Chuy�
 ```
 common/
   status.h/.c    status_t và status_text() (c-conventions mục 1)
-  limits.h       kích thước buffer (c-conventions mục 3.3)
+  size_limits.h  kích thước buffer (c-conventions mục 3.3)
   str.h/.c       chép chuỗi an toàn, đổi chuỗi sang số
   codec.h/.c     thoát ký tự, tách trường, ghép dòng theo protocol.md
   framer.h/.c    bộ đệm ghép bản tin từ dòng byte TCP

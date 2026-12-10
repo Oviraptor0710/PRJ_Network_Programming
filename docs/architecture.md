@@ -43,7 +43,7 @@ server/
   main.c         khởi động core, gọi hàm đăng ký của từng module
 common/          dùng chung server và client (decisions.md ADR-002)
   status          status_t, mã lỗi trùng mã giao thức
-  limits.h        kích thước buffer
+  size_limits     kích thước buffer
   str             chép chuỗi an toàn, đổi chuỗi sang số
   codec           thoát ký tự, tách trường theo protocol.md
   framer          ghép bản tin từ dòng byte TCP
