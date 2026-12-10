@@ -198,8 +198,8 @@ Hàm của GTK để luồng khác nhờ luồng giao diện làm việc. GTK ch
 
 ## 7. Khác
 
-**SMTP**
-Giao thức gửi email. Dùng để gửi mã vé điện tử.
+**SMTP (RFC 5321)**
+Giao thức gửi email (Simple Mail Transfer Protocol), ra đời từ đầu thập niên 1980 để máy chủ thư chuyển thư cho nhau qua TCP; bản hiện hành là RFC 5321. *Bài toán:* các máy chủ thư của nhiều nhà cung cấp khác nhau cần một cách chung để chuyển thư. *Công dụng trong project:* server gửi mã vé điện tử qua email cho khách. *Ví dụ:* như bưu điện: bạn đưa thư cho bưu cục (máy chủ SMTP), bưu cục lo chuyển đến hộp thư người nhận. Ngoài ra project mượn từ SMTP kiểu giao thức văn bản theo dòng, mã phản hồi 3 chữ số phân nhóm theo chữ số đầu, và giới hạn độ dài dòng (xem mục 9).
 
 **Log**
 Ghi lại các bản tin server nhận và gửi (yêu cầu của đề, 1 điểm).
@@ -313,26 +313,50 @@ Mỗi bảng thuộc một module; chỉ module đó được viết SQL vào b�
 **RFC (Request for Comments)**
 Tài liệu chuẩn của Internet do IETF công bố, mỗi tài liệu có số hiệu. Ví dụ RFC 5321 là SMTP, RFC 3629 là UTF-8. Đặc tả giao thức của project dựa trên một số RFC (protocol.md mục 0).
 
-**RFC 2119 (từ khóa mức yêu cầu)**
-Quy ước dùng các từ MUST, SHOULD, MAY với nghĩa chính xác. Tài liệu của project dịch thành PHẢI, NÊN, CÓ THỂ, viết in hoa khi mang nghĩa bắt buộc.
+**RFC 2119 và RFC 8174 (từ khóa mức yêu cầu)**
+Quy ước dùng các từ MUST, MUST NOT, SHOULD, MAY với nghĩa chính xác. Tài liệu của project dịch thành **PHẢI**, **KHÔNG ĐƯỢC**, **NÊN**, **CÓ THỂ**. RFC 8174 bổ sung: chỉ khi viết in hoa mới mang nghĩa bắt buộc, còn "phải" viết thường chỉ là lời văn thường. *Công dụng:* hai người đọc cùng một câu "server PHẢI..." sẽ hiểu cùng một mức bắt buộc, khi kiểm tra code biết điều nào là lỗi, điều nào chỉ là khuyến nghị. *Ví dụ:* "PHẢI gửi trọn phản hồi nhiều dòng trong một lần `conn_send()`" là bắt buộc; "NÊN" thì làm khác được nếu có lý do.
 
 **ABNF (Augmented Backus–Naur Form)**
-Cách viết ngữ pháp chuẩn của các RFC (RFC 5234). Mô tả chính xác một bản tin hợp lệ trông thế nào, thay vì để người đọc đoán từ ví dụ.
+Cách viết ngữ pháp chuẩn của các RFC (RFC 5234), dùng trong đặc tả HTTP, SMTP, URI và nhiều giao thức khác. Mỗi quy tắc có dạng `tên = định nghĩa`; `/` là "hoặc", `*` là "lặp 0 lần trở lên", `1*` là "lặp ít nhất 1 lần", `%x41-5A` là dải ký tự theo mã hex (`A` đến `Z`). *Bài toán:* mô tả bằng lời thì mỗi người hiểu một kiểu (có cho phép trường rỗng không? tối thiểu mấy trường?), còn ví dụ chỉ cho thấy vài trường hợp chứ không phủ hết. *Công dụng:* hai người viết client và server từ cùng một đặc tả sẽ kiểm tra bản tin giống hệt nhau, và có thể đối chiếu từng dòng code với từng quy tắc. *Ví dụ:* trong protocol.md mục 2, `request = command SEP request-id *(SEP field) LF` đọc là "một yêu cầu gồm tên lệnh, dấu `|`, request id, rồi 0 hoặc nhiều cặp dấu `|` kèm trường, kết thúc bằng LF"; còn `command = 1*(%x41-5A / "_")` là tên lệnh gồm ít nhất một chữ in hoa hoặc dấu gạch dưới.
 
 **Percent-encoding (mã hóa phần trăm)**
-Thay một byte đặc biệt bằng `%` và hai chữ số hex, ví dụ `|` thành `%7C`. Lấy từ cách mã hóa URL (RFC 3986). Dùng để dữ liệu chứa `|` hay xuống dòng không làm vỡ bản tin.
+Thay một byte bằng `%` và hai chữ số hex của byte đó, ví dụ `|` (0x7C) thành `%7C`. Xuất phát từ web: RFC 3986 mục 2.1 (chuẩn cú pháp URI) dùng nó để đưa ký tự tùy ý vào địa chỉ URL. *Bài toán:* một URL có ký tự mang nghĩa riêng (`/` ngăn đường dẫn, `?` mở truy vấn, `&` ngăn tham số). Nếu dữ liệu cũng chứa đúng các ký tự đó (tìm `Tom & Jerry`) thì bên nhận không biết đâu là dấu hiệu, đâu là dữ liệu; ngoài ra khoảng trắng và ký tự điều khiển có thể bị hệ thống trung gian làm hỏng. Cách giải: thoát ký tự thay vì cấm nó, và bên nhận đổi `%XX` về byte gốc nên không mất thông tin. *Dùng ở đâu:* địa chỉ URL, tham số truy vấn, form HTML, gọi API (ví dụ link VNPAY có `vnp_OrderInfo=Thanh%20toan`). *Trong project:* giao thức chỉ mã hóa 4 nhóm ký tự (`%`, `|`, CR/LF, ký tự điều khiển) để dữ liệu người dùng không làm vỡ ranh giới trường (`|`) hay ranh giới dòng (LF). Bên gửi thoát **từng trường trước khi** ghép bằng `|`, nên `|` thật và `|` dữ liệu không lẫn nhau; `%` cũng phải thoát (thành `%25`) vì nó là ký tự mở đầu của dạng thoát. Bên nhận **tách theo `|` trước, giải mã `%XX` sau**; làm ngược lại thì `%7C` biến thành `|` rồi bị tách nhầm. *Ví dụ:* lý do `Thời tiết xấu | bão số 9` gửi thành `Thời tiết xấu %7C bão số 9`.
+
+**POP3 (Post Office Protocol, RFC 1939)**
+Giao thức đọc thư, chạy trên TCP, mỗi bản tin một dòng văn bản: client gửi lệnh chữ in hoa, server trả `+OK` hoặc `-ERR`. Có máy trạng thái AUTHORIZATION (chưa đăng nhập) rồi TRANSACTION (đã đăng nhập). Project lấy hai ý: kiểu giao thức văn bản theo dòng, và ba trạng thái kết nối `CONNECTED`, `READY`, `AUTHENTICATED` (protocol.md mục 5). *Công dụng:* có thể tự gõ thử bằng `telnet`/`nc` và đọc log bằng mắt. *Ví dụ:* trong nhà hàng, khách chưa vào bàn thì chỉ được hỏi chỗ, vào bàn rồi mới được gọi món.
+
+**IMAP4 (RFC 9051) và tag (nhãn lệnh)**
+Giao thức đọc thư hiện đại hơn POP3. Mỗi lệnh client gửi mang một *tag*; phản hồi mang lại đúng tag đó, nên client gửi nhiều lệnh liền nhau vẫn biết phản hồi nào của lệnh nào. Phản hồi không có tag (bắt đầu bằng `*`) là tin server tự gửi. Project lấy nguyên ý này: **request id đóng vai trò tag**, còn tin `PUSH|` là phản hồi không có tag. *Công dụng:* phản hồi không bị nhầm với tin đẩy, và client gửi liên tiếp (pipelining) vẫn ghép đúng. *Ví dụ:* phiếu gọi món có số, bếp trả món kèm số phiếu; còn tiếng chuông "bàn 5 sắp đóng cửa" là tin không kèm số phiếu.
+
+**Chương 4.3 lecture note IT4062 (giao thức chat)**
+Ví dụ giao thức văn bản của chính môn học: mỗi bản tin một dòng, mã phản hồi 3 chữ số với ba nhóm 1xx thành công, 2xx lỗi nghiệp vụ, 9xx lỗi hệ thống. Project giữ ba nhóm này và thêm nhóm 3xx cho lỗi cú pháp và quyền. *Công dụng:* làm khuôn mẫu cho bài tập, để thiết kế của nhóm khớp với điều được dạy.
+
+**UTF-8 (RFC 3629)**
+Cách mã hóa chữ Unicode thành byte: chữ Latin không dấu chiếm 1 byte, chữ có dấu tiếng Việt thường 2 đến 3 byte. Trong giao thức, byte từ 0x80 trở lên giữ nguyên, **mọi giới hạn độ dài tính theo byte**, không theo số chữ. *Công dụng:* tên `Nguyễn Văn An` gửi đi đúng như viết; và buffer C đo bằng byte, nên tính theo chữ sẽ gây tràn. *Ví dụ:* ô ghi tên rộng 20 byte chỉ chứa được khoảng 10 chữ có dấu.
+
+**ISO 8601 / RFC 3339 (định dạng ngày giờ)**
+Chuẩn viết ngày giờ theo thứ tự từ lớn đến nhỏ: `2026-12-10` (năm-tháng-ngày). Project dùng cho ngày bay `YYYY-MM-DD` (theo giờ Việt Nam). Thời điểm chính xác thì dùng giờ Unix. *Công dụng:* không nhầm ngày/tháng (03/04 là 3 tháng 4 hay 4 tháng 3), và sắp xếp theo chữ cái cũng ra đúng thứ tự thời gian.
+
+**Giới hạn độ dài dòng (RFC 5321 mục 4.5.3.1.6)**
+SMTP quy định mỗi dòng tối đa 1000 byte. Project cũng đặt giới hạn cứng, tối đa 4096 byte mỗi dòng sau khi thoát ký tự, tính cả LF (`MAX_LINE_SIZE` trong `common/size_limits.h`). Dòng quá dài bị từ chối bằng mã 303. *Công dụng:* chống tràn bộ đệm, và chống kẻ gửi dòng vô tận không có LF làm server cạn bộ nhớ. *Ví dụ:* nhà hàng chỉ nhận phiếu gọi món dài tối đa một tờ giấy, phiếu dài hơn thì trả lại.
+
+**OWASP Session Management Cheat Sheet**
+Hướng dẫn của OWASP (tổ chức về bảo mật web) về quản lý phiên đăng nhập. Project áp dụng cho token `RESUME`: ngẫu nhiên ít nhất 128 bit lấy từ nguồn ngẫu nhiên mật mã (`RAND_bytes`), không đoán được, có hạn dùng (24 giờ), mất hiệu lực khi `LOGOUT`, và **không ghi vào log**. *Công dụng:* kẻ khác không đoán hay đánh cắp được phiên của người dùng. *Ví dụ:* token như thẻ gửi xe: số phải khó đoán, quá hạn thì vô hiệu, và không in ra bảng thông báo.
+
+**RFC 9413 (nguyên tắc Postel và nghiêm ngặt khi nhận)**
+Nguyên tắc cũ của Postel: "chặt khi gửi, dễ dãi khi nhận". RFC 9413 chỉ ra dễ dãi lâu ngày làm mỗi bên hiểu một kiểu, sinh lỗi và lỗ hổng bảo mật. Project theo hướng **server nghiêm ngặt**: sai cú pháp thì trả lỗi rõ ràng (nhóm 3xx), không đoán ý. Ngoại lệ có chủ đích duy nhất: server bỏ qua một CR đứng trước LF để gõ tay bằng `telnet` vẫn dùng được. *Công dụng:* lỗi lộ ra sớm ở chỗ gây ra nó, và dữ liệu mơ hồ không lọt vào nghiệp vụ.
 
 **Pipelining (gửi liên tiếp)**
-Client gửi yêu cầu mới khi chưa nhận phản hồi của yêu cầu trước. Phản hồi được khớp lại bằng request id.
+Client gửi yêu cầu mới khi chưa nhận phản hồi của yêu cầu trước. Phản hồi được khớp lại bằng request id. Kỹ thuật này có từ các giao thức văn bản như SMTP và IMAP4. *Bài toán:* mỗi cặp gửi rồi chờ tốn một vòng đi về trên mạng; gửi 10 lệnh thì chờ 10 vòng. *Công dụng:* gửi liền 10 lệnh rồi nhận 10 phản hồi, nhanh hơn nhiều khi mạng chậm; phản hồi không bị nhầm vì mang đúng request id. Hệ quả: framer phải xử lý một lần `recv` chứa nhiều dòng. *Ví dụ:* gọi 10 món liên tiếp mà không đứng chờ từng món ra.
 
 **Mã phản hồi (reply code)**
-Số 3 chữ số server trả về cho mỗi yêu cầu; chữ số đầu cho biết loại kết quả (1 thành công, 2 lỗi nghiệp vụ, 3 lỗi yêu cầu, 9 lỗi hệ thống).
+Số 3 chữ số server trả về cho mỗi yêu cầu; chữ số đầu cho biết loại kết quả (1 thành công, 2 lỗi nghiệp vụ, 3 lỗi yêu cầu, 9 lỗi hệ thống). Xuất phát từ SMTP, FTP và HTTP, nơi cách này đã dùng từ lâu. *Bài toán:* câu chữ mô tả thay đổi theo ngôn ngữ hay cách viết, nên client không thể dựa vào đó để quyết định; còn máy cần một giá trị cố định để rẽ nhánh. *Công dụng:* client chỉ cần nhìn chữ số đầu để biết nên làm gì (3xx là sửa lại cách gửi, 9xx là báo lỗi tạm thời và thử lại sau), và dùng cả mã để hiện thông báo phù hợp. Trường `text` chỉ để người đọc. *Ví dụ:* `RES|5|203|Sai tên đăng nhập hoặc mật khẩu`: client xử lý theo `203`, không đọc chữ.
 
 **SEI CERT C Coding Standard**
-Bộ quy tắc lập trình C an toàn của Đại học Carnegie Mellon. Mỗi quy tắc có mã như `STR31-C` (bảo đảm buffer đủ chỗ cho chuỗi và ký tự kết thúc). Là nguồn chính của c-conventions.md.
+Bộ quy tắc lập trình C an toàn của Đại học Carnegie Mellon (viện SEI). Mỗi quy tắc có mã như `STR31-C` (bảo đảm buffer đủ chỗ cho chuỗi và ký tự kết thúc). Là nguồn chính của c-conventions.md. *Bài toán:* C không tự kiểm tra biên mảng hay giá trị trả về, nên lỗi nhỏ dễ thành lỗ hổng bảo mật; bộ quy tắc gom những kinh nghiệm đó thành danh sách có mã để tra cứu. *Công dụng:* khi review hoặc bị trình biên dịch/công cụ phân tích cảnh báo, dùng mã quy tắc để biết vì sao một cách viết bị coi là sai. *Ví dụ:* `ERR33-C` đòi kiểm tra giá trị trả về của `malloc`, `recv`, `send`; quên kiểm tra thì lỗi mạng bị bỏ qua và dữ liệu hỏng im lặng.
 
 **CWE (Common Weakness Enumeration)**
-Danh mục các loại lỗ hổng phần mềm của tổ chức MITRE, ví dụ CWE-120 tràn bộ đệm, CWE-416 dùng vùng nhớ sau khi giải phóng.
+Danh mục các loại lỗ hổng phần mềm của tổ chức MITRE, ví dụ CWE-120 tràn bộ đệm, CWE-416 dùng vùng nhớ sau khi giải phóng. *Bài toán:* mỗi nơi gọi cùng một loại lỗi bằng tên khác nhau nên khó trao đổi và tra cứu; CWE gán cho mỗi loại lỗi một số hiệu chung. *Công dụng:* báo cáo lỗi, kết quả công cụ quét (cppcheck, Valgrind, sanitizer) và c-conventions.md đều trích số CWE, nên nhìn số là biết loại lỗi và cách tránh. *Ví dụ:* CWE-209 là lộ thông tin qua thông báo lỗi, nên câu SQL hay `errno` chỉ ghi vào log server, không gửi cho client.
 
 **Quyền sở hữu bộ nhớ (memory ownership)**
 Quy ước ai chịu trách nhiệm giải phóng một vùng nhớ. "Mượn" (transfer none): chỉ đọc, không giải phóng. "Nhận sở hữu" (transfer full): phải giải phóng bằng hàm đã ghi trong comment.
@@ -347,7 +371,7 @@ Công cụ của trình biên dịch chèn thêm kiểm tra khi chạy: AddressS
 Cách ghi một quyết định kỹ thuật gồm bối cảnh, quyết định và hệ quả, để sau này biết vì sao đã chọn như vậy. Xem decisions.md.
 
 **Giờ Unix (Unix time)**
-Số giây tính từ 0 giờ ngày 1/1/1970 theo giờ UTC. Dùng trong giao thức và database vì so sánh, cộng trừ dễ, không phụ thuộc múi giờ.
+Số giây tính từ 0 giờ ngày 1/1/1970 theo giờ UTC. Dùng trong giao thức và database vì so sánh, cộng trừ dễ, không phụ thuộc múi giờ. Ngày (không kèm giờ) dùng định dạng ISO 8601 như mục trên.
 
 **Giá trần vé máy bay**
 Mức giá tối đa Nhà nước cho phép thu với vé hạng phổ thông nội địa, theo cự ly (Thông tư 44/2024/TT-BGTVT). Dữ liệu mẫu dùng để giá sinh ra không vượt mức thật.
