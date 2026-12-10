@@ -213,6 +213,9 @@ Mọi kích thước **đã tính `'\0'`** (S1). Tên hằng kết thúc bằng 
 | `MAX_LINE_SIZE` | 4096 | Giới hạn một dòng giao thức (protocol.md mục 4); bằng `MAX_BUFFER` 4096 mà STYLE.md đã dùng |
 | `MAX_FIELD_COUNT` | 64 | protocol.md mục 4 |
 | `RECV_BUFFER_SIZE` | 8192 | Gấp đôi một dòng, để chứa phần dư của dòng sau khi một lần `recv` nhận nhiều dòng |
+| `COMMAND_NAME_SIZE` | 16 | Tên lệnh tối đa 15 byte (protocol.md mục 4); lệnh dài nhất hiện có là `NOTIFICATIONS` (13) |
+| `REQUEST_ID_SIZE` | 11 | `request id` tối đa 2147483647, 10 chữ số + `'\0'` |
+| `RESPONSE_CODE_SIZE` | 4 | Mã phản hồi 3 chữ số + `'\0'` |
 | `USERNAME_SIZE` | 33 | Tối đa 32 byte (business-rules) + `'\0'` |
 | `EMAIL_SIZE` | 255 | Email dài nhất 254 byte theo giới hạn đường dẫn của RFC 5321 |
 | `PASSWORD_SIZE` | 129 | Tối đa 128 byte; PBKDF2 không giới hạn nhưng chặn để chống gửi mật khẩu khổng lồ |

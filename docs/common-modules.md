@@ -7,32 +7,32 @@ Tài liệu này trả lời ba câu hỏi cho từng file trong `common/` trư�
 ## 1. Bản đồ phụ thuộc
 
 ```
-limits.h      (chỉ #define, không include gì)
+size_limits.h (chỉ #define, không include gì)
 status.h/.c   (không include gì của dự án)
      ▲
 str.h/.c   ──► status.h
      ▲
-codec.h/.c ──► status.h, limits.h, str.h
-framer.h/.c ─► status.h, limits.h        (KHÔNG dùng codec)
+codec.h/.c ──► status.h, size_limits.h, str.h
+framer.h/.c ─► status.h, size_limits.h        (KHÔNG dùng codec)
 ```
 
 | File | Include | Được dùng bởi |
 |---|---|---|
-| `limits.h` | không | mọi file bên dưới, server, client |
+| `size_limits.h` | không | mọi file bên dưới, server, client |
 | `status.h/.c` | không | mọi hàm có thể lỗi |
 | `str.h/.c` | `status.h` | `codec`, handler của server, client |
-| `codec.h/.c` | `status.h`, `limits.h`, `str.h` | server `core/dispatch`, handler, `client_core` |
-| `framer.h/.c` | `status.h`, `limits.h` | server `core/net`, `client_core` (luồng nhận) |
+| `codec.h/.c` | `status.h`, `size_limits.h`, `str.h` | server `core/dispatch`, handler, `client_core` |
+| `framer.h/.c` | `status.h`, `size_limits.h` | server `core/net`, `client_core` (luồng nhận) |
 
 Quy tắc: `common/` chỉ include thư viện chuẩn C và POSIX. Không include gì của `server/` hay `client/`. `framer` và `codec` **độc lập nhau**: `framer` chỉ cắt dòng, không hiểu dấu `|`; `codec` chỉ xử lý một dòng đã cắt sẵn, không biết dòng đến từ đâu. Nhờ vậy test được từng cái riêng.
 
-Thứ tự nên viết (mỗi file xong thì `make test` được ngay): `limits.h` → `status.c` → `str` → **`framer`** → `codec`.
+Thứ tự nên viết (mỗi file xong thì `make test` được ngay): `size_limits.h` → `status.c` → `str` → **`framer`** → `codec`.
 
 ## 2. Từng file làm gì
 
 | File | Đầu vào | Đầu ra | Ghi chú |
 |---|---|---|---|
-| `limits.h` | không | các hằng `MAX_LINE_SIZE` (4096), `MAX_FIELDS` (64), `RECV_BUFFER_SIZE` (8192) và các hằng `_SIZE` khác | Chỉ `#define`, không có `.c` |
+| `size_limits.h` | không | các hằng `MAX_LINE_SIZE` (4096), `MAX_FIELD_COUNT` (64), `RECV_BUFFER_SIZE` (8192), `COMMAND_NAME_SIZE` (16), `REQUEST_ID_SIZE` (11), `RESPONSE_CODE_SIZE` (4) và các hằng `_SIZE` khác | Chỉ `#define`, không có `.c` |
 | `status.c` | `status_t` | `const char *` mô tả tiếng Việt (`status_text`) | `status.h` đã xong; còn thiếu `status.c` |
 | `str` | chuỗi nguồn, buffer đích kèm kích thước | `status_t` (`ST_OK` hoặc `ST_TRUNCATED`); số qua tham số ra | Chữ ký ở c-conventions mục 3.2 |
 | `codec` (đề xuất) | **một dòng** đã bỏ LF, hoặc các trường cần ghép | trường đã tách và đã giải mã `%XX`; hoặc dòng đã ghép, thoát ký tự, có LF | Xem 2.1 |
@@ -43,7 +43,7 @@ Thứ tự nên viết (mỗi file xong thì `make test` được ngay): `limits
 ```c
 // Tách một dòng (không có LF) thành các trường, rồi giải mã %XX từng trường.
 // Sửa trực tiếp trong `line`: thay '|' bằng '\0', fields[i] trỏ vào `line`.
-// Lỗi: ST_BAD_SYNTAX (% sai), ST_WRONG_FIELD_COUNT (quá MAX_FIELDS).
+// Lỗi: ST_BAD_SYNTAX (% sai), ST_WRONG_FIELD_COUNT (quá MAX_FIELD_COUNT).
 status_t codec_split(char *line, char *fields[], size_t max_fields, size_t *field_count);
 
 // Thoát ký tự một trường: % | CR LF và ký tự điều khiển -> %XX. Ghi vào `out`.
@@ -94,7 +94,7 @@ Nhiệm vụ của `framer`: **nhận byte vụn, nhả ra từng dòng trọn v
 
 #include <stdbool.h>
 #include <stddef.h>
-#include "limits.h"
+#include "size_limits.h"
 #include "status.h"
 
 // Kết quả của framer_next_line. Không dùng status_t vì "cần thêm dữ liệu" không phải lỗi.
