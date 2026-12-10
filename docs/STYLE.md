@@ -530,3 +530,27 @@ while (fgets(line, sizeof line, stdin)) {
 6. Truyền dữ liệu cho luồng bằng bản sao cấp phát riêng, `free` trong luồng.
 7. Dữ liệu nhập luôn được kiểm tra: giá trị trả về của `sscanf`, `end` của `strtod`.
 8. Xóa code comment dư và `// TODO` mẫu.
+9. Đọc lại theo mục 7: có chỗ nào "vẽ vời" hơn mức code mẫu của thầy không.
+
+---
+
+## 7. Giữ code đơn giản (không "vẽ vời")
+
+Thước đo: **người chỉ mới đọc code mẫu trong `IT4062/` vẫn đọc hiểu được**. Code mẫu của thầy viết thẳng ký tự,
+dùng hàm thư viện chuẩn, không có lớp bọc thừa. Code BTL được chặt chẽ hơn (kiểm tra lỗi, chặn tràn buffer
+theo c-conventions.md), nhưng không được rắc rối hơn mức cần.
+
+| # | Quy tắc | Không nên | Nên |
+|---|---|---|---|
+| G1 | Ký tự của giao thức viết thẳng. Chỉ `#define` cho kích thước và giới hạn (đặt trong `size_limits.h`) | `#define FIELD_SEPARATOR '\|'` | `strchr(field, '\|')` |
+| G2 | Chỉ tách hàm phụ khi nó được gọi từ 2 chỗ trở lên, hoặc làm hàm chính dễ đọc hơn rõ rệt. Không tạo hàm phụ chỉ để trả thêm một giá trị | `escape_into(..., &length)` cộng `codec_escape` bọc nó | Gọi `codec_escape` rồi `length += strlen(out + length)` |
+| G3 | Một tình huống, một mã lỗi. Không chọn mã lỗi theo hoàn cảnh nếu người gọi xử lý như nhau | Cờ `limited_by_protocol` để chọn `TRUNCATED` hay `LINE_TOO_LONG` | Không vừa là `STATUS_LINE_TOO_LONG` |
+| G4 | Có hàm thư viện chuẩn thì dùng, không tự viết bảng tra hay tự chuyển đổi | Bảng `"0123456789ABCDEF"`, hàm `hex_digit_value` tự viết | `snprintf(out, 4, "%%%02X", c)`, `isxdigit`, `strtol(hex, NULL, 16)` |
+| G5 | Không dùng mẹo hay toán tử ba ngôi để né trường hợp biên; viết `if` rõ ràng, comment vì sao | `int low = (high < 0) ? -1 : ...` | `if (!isxdigit(s[1]) \|\| !isxdigit(s[2])) return ...;` (`\|\|` tự dừng khi gặp `'\0'`) |
+| G6 | Chỉ kiểm tra dữ liệu từ bên ngoài (mạng, người dùng, file) và những gì đặc tả đòi. Không kiểm tra lại tham số mà code của chính mình truyền vào | Chặn `field_count > MAX_FIELD_COUNT` trong `codec_join` | Bỏ; người gọi là code của mình |
+| G7 | Không đặt tên biến trùng hàm hệ thống | `read`, `write`, `send`, `close`, `index` | `src`, `dst`, `bytes_send` |
+| G8 | Định dạng theo mục 1 cả trong code BTL | `} else {`, `if (p) *p = '\0';` | `}` rồi `else {` dòng sau; phép gán trong `if` luôn có `{}` |
+
+Những chỗ **trông dài nhưng phải giữ** vì đặc tả hoặc vì an toàn: kiểm tra chỗ trống trước mỗi lần ghi vào
+buffer, kiểm tra giá trị trả về của hàm có thể lỗi, và các quy tắc trong `protocol.md` (ví dụ giải mã `%XX`
+đầy đủ chứ không chỉ `%20` như `http_server.c` của thầy).
