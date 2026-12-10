@@ -1,0 +1,298 @@
+# Từ điển thuật ngữ
+
+Giải thích các thuật ngữ trong [project-plan.md](project-plan.md). Mỗi mục có ví dụ nhà hàng để dễ hình dung: server là nhà hàng, client là khách, luồng là nhân viên.
+
+## 1. Mạng và giao thức
+
+**Socket**
+Đầu nối để hai chương trình nói chuyện qua mạng. Mỗi bên có một socket, dữ liệu gửi vào socket này sẽ đến socket kia. *Ví dụ:* đường dây điện thoại giữa khách và nhà hàng.
+
+**Client / Server**
+Server là chương trình chờ và phục vụ. Client là chương trình chủ động kết nối và yêu cầu. Trong project: server C giữ dữ liệu vé, client C (dòng lệnh hoặc GTK) là ứng dụng người dùng.
+
+**TCP**
+Giao thức truyền dữ liệu tin cậy: dữ liệu đến đủ, đúng thứ tự. Nhưng TCP là *dòng byte liên tục*, không giữ ranh giới bản tin (xem "Ghép bản tin").
+
+**HTTP / HTTPS**
+Giao thức của web. HTTPS là HTTP có mã hóa. Server dùng HTTP để nhận tin từ VNPAY và HTTPS để gọi API VNPAY.
+
+**Cổng (port)**
+Số hiệu để phân biệt các dịch vụ trên cùng một máy. Server có hai cổng: một cho TCP của client, một cho HTTP của VNPAY.
+
+**Giao thức tự định nghĩa**
+Quy ước riêng giữa client và server về dạng bản tin, ví dụ `LOGIN|user|pass`. TCP chỉ chở byte, ý nghĩa do giao thức này quy định.
+
+**Bản tin (message)**
+Một đơn vị thông tin trong giao thức tự định nghĩa: một lệnh, một phản hồi hoặc một thông báo.
+
+**Ghép bản tin**
+TCP có thể cắt một bản tin làm hai lần `recv`, hoặc gộp hai bản tin vào một lần. Vì vậy mỗi kết nối có bộ đệm nhận: dữ liệu nhận được cứ nối vào đó, chỉ khi thấy đủ một bản tin hoàn chỉnh (ví dụ gặp ký tự kết thúc) mới lấy ra xử lý.
+
+**`recv()` / `send()`**
+Hàm đọc và ghi dữ liệu trên socket. `send()` có thể chỉ gửi được một phần nên phải lặp đến hết dữ liệu.
+
+**`reqid`**
+Mã định danh của một yêu cầu. Client gửi lệnh kèm `reqid`, server trả lời kèm đúng `reqid` đó, nhờ vậy client biết phản hồi nào ứng với lệnh nào.
+
+**`PUSH|`**
+Tiền tố của tin do server *chủ động* gửi, không phải trả lời một lệnh. *Ví dụ:* "chuyến bay VN123 bị hủy", "mã vé của bạn là ...".
+
+**ngrok**
+Dịch vụ tạo đường hầm từ một địa chỉ công khai trên Internet về máy của bạn. VNPAY ở ngoài Internet không thể gọi thẳng vào máy cá nhân, nên cần ngrok.
+
+## 2. Thanh toán VNPAY
+
+**VNPAY Sandbox**
+Môi trường thử nghiệm của VNPAY: thanh toán thật về luồng nhưng chỉ dùng thẻ test, không mất tiền thật.
+
+**IPN (Instant Payment Notification)**
+Lời gọi VNPAY *tự động gửi vào server của bạn* để báo kết quả thanh toán. Đây là nguồn đáng tin nhất để xác nhận đơn đã trả tiền. *Ví dụ:* ngân hàng gọi điện báo nhà hàng "bàn 5 đã chuyển khoản".
+
+**Return URL (địa chỉ trả về)**
+Địa chỉ trên server của bạn mà VNPAY bảo *trình duyệt của người dùng* tự chuyển về sau khi thanh toán xong. Mục đích duy nhất là hiện trang "Thanh toán xong" cho người dùng thấy. *Ví dụ:* ngân hàng nói với khách "xong rồi, mời bạn quay lại shop", còn ngân hàng gọi điện cho chủ shop mới là IPN.
+
+Vì sao không đáng tin bằng IPN: tin này đi qua người dùng, nên server không kiểm soát được.
+- Người dùng có thể đóng trình duyệt hoặc mất mạng trước khi về, nên server không nhận được gì dù tiền đã bị trừ.
+- Địa chỉ nằm trên thanh địa chỉ nên người dùng có thể tự gõ giả một địa chỉ "thành công".
+
+Vì vậy server chỉ dùng Return URL để hiển thị. Việc cấp vé, giữ hay nhả ghế dựa vào IPN và `querydr`. IPN do máy chủ VNPAY gọi thẳng vào server, người dùng không can thiệp được, và VNPAY còn gọi lại nếu chưa được trả lời.
+
+**`querydr`**
+API của VNPAY để *hỏi lại* trạng thái một giao dịch. Dùng khi IPN không đến hoặc chưa rõ kết quả.
+
+**`VERIFYING`**
+Trạng thái đơn hàng: đã gửi sang VNPAY nhưng chưa biết kết quả. Luồng nền sẽ gọi `querydr` cho các đơn này.
+
+**`vnp_TmnCode`, `vnp_HashSecret`**
+Mã merchant và khóa bí mật do VNPAY cấp. Khóa bí mật dùng để ký (băm) dữ liệu, giúp xác nhận tin đúng do VNPAY gửi. Plan ghi hiện chưa có.
+
+**Merchant**
+Bên bán hàng đăng ký với VNPAY để nhận tiền, ở đây là ứng dụng đặt vé.
+
+## 3. Luồng và đồng thời
+
+**Tiến trình (process) / Luồng (thread)**
+Tiến trình là một chương trình đang chạy, có bộ nhớ riêng. Luồng là một "người làm việc" bên trong tiến trình, các luồng dùng chung bộ nhớ.
+
+**pthread**
+Thư viện luồng chuẩn trên Linux/C. `pthread_create` tạo luồng mới.
+
+**Đồng thời (concurrency)**
+Server phục vụ nhiều client cùng lúc. Với pthread, mỗi client một luồng nên chúng chạy xen kẽ hoặc song song.
+
+**Luồng accept TCP**
+Luồng chỉ làm một việc: đứng chờ ở cổng TCP, gọi `accept()` khi có client mới, rồi tạo luồng riêng cho client đó. *Ví dụ:* lễ tân ở cửa, đón khách rồi giao cho phục vụ bàn.
+
+**Luồng accept HTTP**
+Tương tự, nhưng chờ ở cổng HTTP để nhận lời gọi của VNPAY.
+
+**Luồng client**
+Luồng phục vụ đúng một client: lặp `recv` → xử lý → `conn_send`. Việc chậm (gửi email, gọi VNPAY) chạy ngay trong luồng này nên chỉ chặn client đó.
+
+**Luồng xử lý IPN/Return**
+Luồng ngắn do luồng accept HTTP tạo ra để xử lý một lời gọi từ VNPAY: kiểm tra chữ ký, cập nhật đơn, cấp vé, báo cho người dùng.
+
+**Luồng nền (background thread)**
+Luồng không gắn với client nào, chạy vòng lặp mỗi 1 giây để: nhả ghế giữ quá hạn, gọi `querydr` cho đơn `VERIFYING`, gửi lại email lỗi. *Ví dụ:* quản lý đi kiểm tra định kỳ.
+
+**`pthread_detach`**
+Cho luồng tự dọn dẹp khi kết thúc, không cần ai chờ nó (`join`).
+
+**Mô hình "mỗi kết nối một luồng"**
+Mỗi client được một luồng riêng. Dễ viết vì code tuần tự, nhưng phải khóa dữ liệu dùng chung.
+
+**`select()`**
+Cách khác: một luồng duy nhất theo dõi nhiều socket cùng lúc, socket nào có dữ liệu thì xử lý. Không cần khóa nhưng phải tự quản trạng thái từng kết nối.
+
+**`fork` / đa tiến trình**
+Mỗi client một tiến trình. Các tiến trình không dùng chung bộ nhớ nên khó đẩy thông báo cho client ở tiến trình khác.
+
+**Non-blocking**
+Chế độ socket không chờ: không có dữ liệu thì trả về ngay. Phải hỏi lặp đi lặp lại nên tốn CPU.
+
+**`pipe()`**
+Ống để các luồng/tiến trình gửi tin cho nhau, thường dùng để đánh thức vòng lặp `select()`.
+
+## 4. Đồng bộ và khóa
+
+**Race condition**
+Lỗi xảy ra khi kết quả phụ thuộc thứ tự chạy của các luồng. *Ví dụ:* hai người cùng kiểm tra ghế 12A thấy trống rồi cùng giữ, một ghế bán hai lần.
+
+**Mutex (khóa)**
+Cái chìa khóa: chỉ một luồng được giữ tại một thời điểm, luồng khác phải chờ. Dùng để bảo vệ dữ liệu chung.
+
+**Nguyên tử (atomic)**
+Một nhóm thao tác chạy trọn gói, không ai chen vào giữa. *Ví dụ:* "kiểm tra ghế trống rồi giữ ghế".
+
+**Deadlock**
+Hai luồng giữ khóa của nhau và chờ khóa kia mãi, chương trình đứng. Tránh bằng cách luôn lấy khóa theo cùng một thứ tự.
+
+**`send_mutex`**
+Khóa riêng của mỗi kết nối, giữ khi gửi dữ liệu để hai bản tin không chen nhau trên cùng một socket.
+
+**`online_mutex`**
+Khóa bảo vệ bảng "user nào đang dùng kết nối nào".
+
+**`booking_mutex`**
+Khóa bảo vệ thao tác đặt, giữ ghế, cấp vé, hủy, đổi vé.
+
+**Thứ tự khóa**
+Quy ước `booking_mutex` → `online_mutex` → `send_mutex`. Luôn lấy theo thứ tự này, không bao giờ ngược lại.
+
+**Bộ đếm tham chiếu (reference count)**
+Số nơi đang dùng một kết nối. Chỉ giải phóng khi về 0, để không gửi tin vào kết nối vừa bị đóng.
+
+**`conn_send()`**
+Hàm duy nhất được dùng để gửi tin đến một kết nối: lấy `send_mutex`, lặp `send()` đến hết, nhả khóa.
+
+**Bảng client online**
+Bảng ánh xạ `user_id` → kết nối. Dùng để tìm đúng người nhận khi server đẩy `PUSH|`.
+
+## 5. Dữ liệu
+
+**SQLite**
+Cơ sở dữ liệu lưu trong một file, không cần chạy server riêng. Dùng để lưu người dùng, chuyến bay, ghế, đơn, vé.
+
+**Transaction**
+Nhóm thao tác ghi dữ liệu: hoặc thành công hết, hoặc hủy hết.
+
+**`BEGIN IMMEDIATE`**
+Bắt đầu transaction và giành quyền ghi ngay, nên không ai ghi chen vào giữa lúc đang kiểm tra ghế và giữ ghế.
+
+**`busy_timeout`**
+Thời gian chờ tối đa khi database đang bị luồng khác ghi, thay vì báo lỗi ngay.
+
+**Mỗi luồng một connection**
+Mỗi luồng tự mở một kết nối SQLite của mình, không dùng chung một kết nối giữa các luồng.
+
+**Giữ ghế / nhả ghế**
+Giữ ghế là đánh dấu ghế tạm thời có chủ trong lúc chờ thanh toán. Nhả ghế là trả về trống nếu quá hạn mà chưa trả tiền.
+
+## 6. Client và giao diện
+
+**Client dòng lệnh (CLI)**
+Client chạy trong terminal, dùng để kiểm thử nghiệp vụ trước khi có giao diện.
+
+**GTK**
+Thư viện C làm giao diện đồ họa.
+
+**`client_core`**
+Module mạng dùng chung cho cả client dòng lệnh và GTK.
+
+**Luồng chính / luồng nhận (client)**
+Luồng chính đọc bàn phím và gửi lệnh. Luồng nhận chỉ `recv()`, khớp phản hồi theo `reqid` và in ngay tin `PUSH|`.
+
+**`g_idle_add()`**
+Hàm của GTK để luồng khác nhờ luồng giao diện làm việc. GTK chỉ an toàn khi giao diện do một luồng điều khiển, nên luồng nhận không được tự vẽ.
+
+## 7. Khác
+
+**SMTP**
+Giao thức gửi email. Dùng để gửi mã vé điện tử.
+
+**Log**
+Ghi lại các bản tin server nhận và gửi (yêu cầu của đề, 1 điểm).
+
+**Spike**
+Thử nghiệm ngắn để kiểm tra một ý tưởng có làm được không, trước khi làm thật. *Ví dụ:* spike đường HTTPS công khai qua ngrok.
+
+**Sandbox**
+Môi trường thử nghiệm tách biệt khỏi môi trường thật.
+
+## 8. Thiết kế hệ thống và kiến trúc
+
+**System design (thiết kế hệ thống)**
+Quyết định trước khi code: hệ thống gồm những phần nào, chúng nói chuyện với nhau ra sao, dữ liệu nằm ở đâu, xử lý nhiều người dùng cùng lúc thế nào. Trả lời câu hỏi "ghép các mảnh lại sao cho chạy đúng và ổn định".
+
+**System architecture (kiến trúc hệ thống)**
+Bản vẽ tổng thể kết quả của thiết kế: các thành phần, vai trò và đường đi dữ liệu giữa chúng. Mục 2 của project-plan chính là kiến trúc của project.
+
+**Thành phần (component)**
+Một khối có nhiệm vụ rõ ràng. *Ví dụ:* server TCP, listener HTTP, luồng nền, SQLite, client CLI, client GTK.
+
+**Kiến trúc client–server**
+Server giữ dữ liệu và luật nghiệp vụ, client chỉ gửi yêu cầu và hiển thị kết quả. Project dùng kiểu này.
+
+**P2P (peer-to-peer)**
+Các máy ngang hàng, không có server trung tâm. Project không dùng vì cần một nơi duy nhất quản lý ghế và đơn.
+
+**Tầng (layer)**
+Chia hệ thống thành các lớp, mỗi lớp chỉ biết lớp ngay dưới. *Ví dụ:* tầng mạng (socket, ghép bản tin) → tầng giao thức (`LOGIN|...`) → tầng nghiệp vụ (đặt vé, hủy vé) → tầng dữ liệu (SQLite). Sửa một tầng ít ảnh hưởng tầng khác.
+
+**Tách module**
+Chia code thành các phần độc lập. *Ví dụ:* `client_core` dùng chung cho CLI và GTK nên đổi giao diện không phải viết lại phần mạng.
+
+**Dịch vụ bên ngoài (external service)**
+Hệ thống không do bạn viết nhưng bạn phụ thuộc vào. *Ví dụ:* VNPAY, máy chủ email SMTP. Luôn phải tính trường hợp chúng chậm hoặc lỗi.
+
+**Đồng bộ / bất đồng bộ (sync / async)**
+Đồng bộ: gửi yêu cầu rồi chờ kết quả ngay. Bất đồng bộ: kết quả đến sau, bằng một đường khác. *Ví dụ:* thanh toán là bất đồng bộ, bạn gửi link rồi VNPAY báo kết quả sau qua IPN.
+
+**Request–response**
+Mẫu "hỏi một câu, trả lời một câu": client gửi lệnh, server trả lời, khớp bằng `reqid`.
+
+**Server push**
+Server chủ động gửi tin cho client mà client không hỏi. *Ví dụ:* `PUSH|` thông báo hủy chuyến.
+
+**Polling (hỏi liên tục)**
+Hỏi định kỳ "có gì mới không?". Lãng phí hơn push. Luồng nền hỏi `querydr` là polling dự phòng khi IPN không đến.
+
+**Trạng thái (state) / máy trạng thái**
+Một đơn hàng đi qua các trạng thái, ví dụ: đang giữ ghế → `VERIFYING` → đã thanh toán / hết hạn / thất bại. Thiết kế rõ trạng thái và quy tắc chuyển giúp tránh lỗi như phát vé hai lần.
+
+**Idempotent (lặp lại không gây hại)**
+Xử lý cùng một yêu cầu nhiều lần cho kết quả như một lần. *Ví dụ:* VNPAY có thể gửi IPN lặp, server phải nhận ra đơn đã cấp vé rồi và không cấp thêm.
+
+**Timeout / hết hạn**
+Giới hạn thời gian chờ. *Ví dụ:* ghế giữ quá hạn thì nhả lại.
+
+**Tính nhất quán (consistency)**
+Dữ liệu luôn đúng và không mâu thuẫn. *Ví dụ:* một ghế không bao giờ thuộc hai người. Đạt được nhờ khóa và transaction.
+
+**Xử lý lỗi và dự phòng (fault tolerance)**
+Tính trước các sự cố: client rớt mạng, IPN không đến, SMTP lỗi. Lời giải: `querydr`, gửi lại email, không cấp vé chỉ vì Return URL về.
+
+**Nguồn sự thật (source of truth)**
+Nơi duy nhất được tin về một thông tin. *Ví dụ:* trạng thái thanh toán dựa vào IPN (và `querydr`), không dựa vào việc trình duyệt về trang Return.
+
+**Khả năng mở rộng (scalability)**
+Chịu được số người dùng tăng. Mô hình mỗi client một luồng đủ cho đồ án, nhưng sẽ khó mở rộng đến hàng chục nghìn client (lúc đó người ta dùng `epoll` hoặc nhiều máy).
+
+**Đánh đổi (trade-off)**
+Mọi lựa chọn đều được cái này mất cái kia. *Ví dụ:* pthread dễ viết nhưng phải khóa; `select()` không cần khóa nhưng khó viết. Phần "Lý do chọn" trong plan ghi lại các đánh đổi này.
+
+**Sơ đồ kiến trúc / sơ đồ trình tự**
+Sơ đồ kiến trúc (component diagram) cho thấy các khối và đường nối. Sơ đồ trình tự (sequence diagram) cho thấy thứ tự các bản tin theo thời gian trong một tình huống, ví dụ đặt vé và thanh toán.
+
+**Bảo mật cơ bản**
+Không lưu thẻ (người dùng nhập trên trang VNPAY), kiểm tra chữ ký tin từ VNPAY, chỉ phơi ra Internet đúng cổng cần thiết, không lưu mật khẩu dạng thô.
+
+**Modular monolith (nguyên khối chia module)**
+Một chương trình duy nhất nhưng bên trong chia thành các module có ranh giới rõ. Khác với microservices (mỗi phần là một chương trình chạy riêng, nói chuyện qua mạng).
+
+**Module nền tảng (platform module, `core/`)**
+Module chứa hạ tầng mọi tính năng đều cần (mạng, log, database, mật mã, cấu hình), không có luật nghiệp vụ. Quy tắc: module tính năng được gọi `core`, `core` không gọi ngược lên module tính năng.
+
+**Module tính năng (feature module)**
+Một tính năng trọn vẹn gồm cả xử lý lệnh, nghiệp vụ và truy vấn dữ liệu. Ví dụ: `booking`, `payment`.
+
+**Handler / service / repo**
+Ba lớp bên trong một module. Handler tách bản tin và đóng gói phản hồi (tầng giao thức). Service chứa luật nghiệp vụ. Repo (repository, kho dữ liệu) chứa câu SQL của các bảng module sở hữu.
+
+**Tầng chứa module và module chứa tầng**
+Hai cách chia code. Tầng chứa module (layer-first): chia theo kỹ thuật (mạng, nghiệp vụ, dữ liệu), mỗi tầng có nhiều tính năng. Module chứa tầng (feature-first, vertical slice): chia theo tính năng, mỗi tính năng tự có đủ các tầng. Project dùng bản lai: `core/` chia theo tầng, các module tính năng chia theo tính năng.
+
+**Callback (hàm phản hồi)**
+Một hàm được đưa cho nơi khác để nơi đó gọi lại khi có việc. Dùng để phá vòng phụ thuộc: `payment` không cần biết `booking`, chỉ gọi hàm `booking` đã đăng ký khi có kết quả thanh toán.
+
+**Observer (người quan sát)**
+Mẫu thiết kế: bên phát sự kiện không biết ai đang nghe, bên nghe tự đăng ký. Dùng cho "kết quả thanh toán" và "chuyến bay đổi lịch".
+
+**Vòng phụ thuộc (circular dependency)**
+Module A gọi B và B cũng gọi A. Làm code khó hiểu, khó test và khó chia việc; phá vòng bằng callback hoặc sự kiện.
+
+**Bảng lệnh (dispatcher)**
+Bảng ánh xạ tên lệnh sang hàm xử lý. Mỗi module tự đăng ký lệnh của mình lúc khởi động nên `core` không cần biết module nào tồn tại.
+
+**Sở hữu dữ liệu (data ownership)**
+Mỗi bảng thuộc một module; chỉ module đó được viết SQL vào bảng. Module khác muốn dữ liệu thì gọi hàm công khai của module chủ.
