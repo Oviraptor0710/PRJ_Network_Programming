@@ -111,6 +111,7 @@ Ví dụ: lý do `Thời tiết xấu | bão số 9` gửi thành `Thời tiết
 |---|---|---|
 | Độ dài một dòng, **sau khi** thoát ký tự, tính cả LF | 4096 byte | Server trả `RES\|0\|303\|...`, bỏ dữ liệu đến LF tiếp theo rồi đọc tiếp |
 | Số trường trong một dòng (tính cả tên lệnh và `request id`) | 64 | `302` |
+| Tên lệnh (và loại tin đẩy) | 15 byte | `300` |
 | Số dòng `ROW` trong một phản hồi | 200 | Server cắt bớt và báo trong `text` |
 | `request id` | 1 … 2147483647 (vừa kiểu `int32_t`) | `300` |
 | Số yêu cầu đang chờ phản hồi trên một kết nối | 16 | Client **KHÔNG ĐƯỢC** gửi thêm khi đã có 16 yêu cầu chưa được trả lời |
