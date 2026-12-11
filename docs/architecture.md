@@ -27,7 +27,6 @@ server/
   core/
     net.c        socket, luồng accept, mỗi client một luồng, bộ đệm ghép bản tin, conn_send()
     http.c       luồng accept HTTP, bảng route (/vnpay/ipn, /vnpay/return)
-    dispatch.c   bảng lệnh: tên lệnh → hàm xử lý; module tự đăng ký
     scheduler.c  luồng nền 1 giây/lần, chạy các công việc do module đăng ký
     log.c        ghi bản tin gửi/nhận, che mật khẩu và token
     db.c         connection mỗi luồng, transaction, busy_timeout
@@ -40,6 +39,9 @@ server/
     payment/     payments, refunds, adapter VNPAY
     notify/      notifications, bảng client online, PUSH|
     mailer/      email_outbox, gửi SMTP, nội dung vé điện tử
+  client.c       handle_client: vòng recv → framer → codec_split → dispatch_command cho một kết nối
+  dispatch.c     chọn hàm xử lý theo tên lệnh bằng chuỗi if/else (xem mục 5);
+                 nằm ngoài core/ vì phải #include handler của các module
   main.c         khởi động core, gọi hàm đăng ký của từng module
 common/          dùng chung server và client (decisions.md ADR-002)
   status          status_t, mã lỗi trùng mã giao thức
@@ -98,7 +100,8 @@ Kiểu này gọi là **observer** (người quan sát): bên phát không cần
 
 | Móc nối | Cách làm |
 |---|---|
-| Lệnh từ client | Mỗi module có hàm `<tên>_register()` gọi `dispatch_register("BOOK", booking_handle_book)`. `core` tra bảng khi nhận bản tin |
+| Lệnh từ client | `server/dispatch.c` có một hàm `dispatch_command()` so tên lệnh bằng chuỗi `if / else if` (`strcmp(name, "BOOK") == 0` → `booking_handle_book(...)`). Hàm này `#include` handler của các module nên đặt ngoài `core/`, để `core` không gọi ngược module. Thêm lệnh mới = thêm một nhánh `else if`. Khi số lệnh nhiều, có thể đổi sang bảng tên lệnh → con trỏ hàm mà không đổi nơi gọi |
+| Loại kết nối | `net_serve(port, max_clients, kind)` nhận `kind` (`CONN_APP` hoặc `CONN_HTTP`), gán theo listener (cổng nào thì loại đó). Luồng của kết nối rẽ nhánh bằng `if`: `CONN_APP` → `handle_client`, `CONN_HTTP` → `handle_http` |
 | Route HTTP | `payment` đăng ký `http_register("/vnpay/ipn", payment_handle_ipn)` và `/vnpay/return` (đường dẫn khớp `.env.example`) |
 | Việc chạy nền | Module đăng ký `scheduler_register(booking_expire_orders, 1s)`; `payment` và `booking` cùng lo đơn `VERIFYING`: `booking` đăng ký công việc, gọi `payment_query()` rồi áp kết quả |
 | Đẩy tin cho client | `notify` tra bảng online rồi gọi `conn_send()` của `core/net`; nghiệp vụ không bao giờ gọi `send()` trực tiếp |
@@ -108,7 +111,7 @@ Kiểu này gọi là **observer** (người quan sát): bên phát không cần
 
 **Đặt vé:**
 1. `core/net` nhận bản tin `BOOK|...`, ghép đủ dòng, `core/log` ghi lại.
-2. `core/dispatch` tra bảng lệnh, gọi `booking/handler`.
+2. `dispatch_command()` (`server/dispatch.c`) so tên lệnh bằng `if / else if`, gọi `booking/handler`.
 3. `handler` tách tham số, gọi `booking/service`.
 4. `service` mở transaction (`core/db`), gọi `flight_hold_seats()` và `booking/repo`, rồi gọi `payment_create_url()`.
 5. `handler` đóng gói phản hồi và gọi `conn_send()`.
@@ -128,7 +131,7 @@ Plan chia hai người: A (server, thanh toán), B (client, dữ liệu). Theo m
 
 | Người | Module |
 |---|---|
-| A | `core/net`, `core/http`, `core/dispatch`, `core/scheduler`, `core/log`, `auth`, `payment`, `notify` |
+| A | `core/net`, `core/http`, `server/dispatch.c`, `core/scheduler`, `core/log`, `auth`, `payment`, `notify` |
 | B | `core/db`, `core/crypto`, `core/config`, `flight`, `mailer`, `client_core`, `cli`, `gtk` |
 | Cả hai | `booking` (A viết giữ ghế, đơn, hủy; B viết tìm kiếm tích hợp, xem vé, in vé), giao diện giữa các module |
 
