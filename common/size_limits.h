@@ -34,4 +34,6 @@
 #define PAYMENT_URL_SIZE 2048      // link VNPAY thường 600-1000 byte
 #define STATUS_TEXT_SIZE 256       // trường text trong phản hồi
 
+#define MAX_CLIENTS 64
+
 #endif
