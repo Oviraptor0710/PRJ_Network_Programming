@@ -4,6 +4,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include "size_limits.h"
 
 // Trạng thái phiên (docs/protocol.md mục 5.1). AUTHENTICATED sẽ thêm khi làm auth.
 typedef enum {
@@ -16,6 +17,7 @@ typedef struct {
     int socket;
     session_state_t state;
     bool should_close;   // đặt true khi QUIT hoặc gửi lỗi: vòng nhận dừng và đóng kết nối
+    char peer[PEER_ADDRESS_SIZE];      // "ip:cổng" của client, dùng cho log
 } client_t;
 
 // Yêu cầu đang được xử lý. Mọi handler nhận một request_t và truyền nó cho send_response,

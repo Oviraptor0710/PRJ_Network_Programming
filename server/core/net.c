@@ -7,6 +7,7 @@
 #include <arpa/inet.h>
 #include <sys/socket.h>
 #include <pthread.h>
+#include "log.h"
 #include "net.h"
 #include "size_limits.h"
 #include "status.h"
@@ -58,6 +59,7 @@ static void reject_full(int client_socket) {
     char message[STATUS_TEXT_SIZE + 32];
     int length = snprintf(message, sizeof(message), "RES|0|%d|%s\n",
                           STATUS_SERVER_FULL, "Server da du so client toi da");
+    log_info("fd=%d SEND RES|0|%d|%s (đủ số client tối đa, đóng kết nối)", client_socket, STATUS_SERVER_FULL, "Server da du so client toi da");
     net_send_all(client_socket, message, (size_t)length);
     close(client_socket);
 }

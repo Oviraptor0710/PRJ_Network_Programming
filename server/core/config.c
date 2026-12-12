@@ -3,6 +3,7 @@
 #include "config.h"
 
 #define DEFAULT_HOLD_SECONDS 900
+#define DEFAULT_LOG_PATH "server.log"
 
 int config_hold_seconds(void) {
     const char *text = getenv("HOLD_SECONDS");
@@ -15,4 +16,10 @@ int config_hold_seconds(void) {
         return DEFAULT_HOLD_SECONDS;
     }
     return (int)value;
+}
+
+const char *config_log_path(void) {
+    const char *path = getenv("LOG_FILE");
+    if (path == NULL || path[0] == '\0') return DEFAULT_LOG_PATH;
+    return path;
 }

@@ -423,6 +423,33 @@ Các trường **PHẢI** được thay bằng `***` trước khi ghi:
 | `LOGIN` | 3 (password) |
 | `RESUME` | 2 (token) |
 | Phản hồi `100` của `LOGIN`/`RESUME` | 7 (token) |
+| Phản hồi `100` của `PAY` | 4 (link thanh toán VNPAY) |
+| `BOOK` | `9 + 5k` với mỗi hành khách thứ `k` (đếm `k` từ 0): số giấy tờ |
+| Phản hồi `100` của `TICKET` | 7 (số giấy tờ) |
+
+Lý do che hai trường mới:
+
+- **Link thanh toán** chứa `vnp_TxnRef`, số tiền và thường cả chữ ký `vnp_SecureHash`; ai có link thì mở được trang thanh toán của đơn đó.
+- **Số giấy tờ** (CCCD hoặc hộ chiếu) là dữ liệu cá nhân, lộ rồi thì không thu hồi được.
+
+
+Phản hồi `RES` không mang tên lệnh (giao thức giữ nguyên dạng ở mục 6.1). Server biết dùng dòng nào của bảng nhờ `request_t` (request id và tên lệnh) mà mọi handler nhận và truyền cho `send_response` (ADR-014); không lưu "lệnh hiện tại" trong trạng thái kết nối.
+
+Tên lệnh khi tra bảng được giải mã `%XX` giống cách server giải mã (mục 3), và so không phân biệt hoa thường, nên `LOG%49N|3|hien|pw` vẫn bị che trường 3 dù server trả `301`.
+
+Nếu dòng sai cú pháp, không cắt được trường hoặc thiếu trường cần che, server che cả phần dữ liệu sau tên lệnh thay vì ghi nguyên văn.
+
+### 11.1. Những nơi khác cũng phải che
+
+Quy tắc che không chỉ áp dụng cho file log; mọi nơi in hoặc lưu dữ liệu đều phải theo:
+
+| Nơi | Cần che gì | Cách làm |
+|---|---|---|
+| In ra màn hình khi debug (`printf`, `fprintf(stderr)`) | Giống file log | Dùng chung một hàm che với phần ghi log, không in thẳng dòng thô |
+| Log hoặc màn hình của client | Mật khẩu khi người dùng gõ, token | Tắt hiển thị khi gõ mật khẩu (`termios` bỏ cờ `ECHO`, hoặc `gtk_entry_set_visibility(entry, FALSE)` ở giao diện GTK); không in lại dòng `LOGIN` đã gửi |
+| Bộ nhớ sau khi dùng xong | Mật khẩu, khóa bí mật | `OPENSSL_cleanse` (c-conventions.md mục 2.4) |
+| Thông báo lỗi gửi cho client | Câu SQL, `errno` | Chỉ ghi vào log server, không gửi cho client (CWE-209) |
+| File `.env` và Git | `ADMIN_PASSWORD`, mật khẩu ứng dụng SMTP, khóa VNPAY | Không đưa vào Git (project-plan.md) |
 
 ## 12. Giới hạn bảo mật đã biết
 
