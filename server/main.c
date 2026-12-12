@@ -1,5 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include "config.h"
+#include "log.h"
 #include "net.h"
 #include "size_limits.h"
 
@@ -15,6 +17,11 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
+    const char *log_path = config_log_path();
+    if (log_init(log_path) == -1) {
+        fprintf(stderr, "Khong mo duoc file log %s, ghi log ra stderr\n", log_path);
+    }
+    log_info("Server chạy ở cổng %d", port);
     printf("Server dang chay o cong %d\n", port);
     // Không bao giờ trả về khi chạy bình thường; trả -1 nghĩa là không mở được cổng
     if (net_serve(port, MAX_CLIENTS) == -1) {
