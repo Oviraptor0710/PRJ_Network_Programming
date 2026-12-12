@@ -16,6 +16,8 @@
 
 // Tài khoản
 #define USERNAME_SIZE 33           // tối đa 32 byte
+#define MIN_USERNAME_LEN 4         // khớp CHECK (length(username) BETWEEN 4 AND 32) trong db/schema.sql
+#define MIN_PASSWORD_LEN 8         // docs/business-rules.md
 #define EMAIL_SIZE 255             // email dài nhất 254 byte theo RFC 5321
 #define PASSWORD_SIZE 129          // tối đa 128 byte, chặn mật khẩu khổng lồ
 #define FULL_NAME_SIZE 151         // 150 byte, khoảng 50 chữ tiếng Việt có dấu
