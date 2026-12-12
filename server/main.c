@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "config.h"
+#include "db.h"
 #include "log.h"
 #include "net.h"
 #include "size_limits.h"
@@ -20,6 +21,11 @@ int main(int argc, char *argv[]) {
     const char *log_path = config_log_path();
     if (log_init(log_path) == -1) {
         fprintf(stderr, "Khong mo duoc file log %s, ghi log ra stderr\n", log_path);
+    }
+    const char *db_path = config_db_path();
+    if (db_init(db_path) == -1) {
+        fprintf(stderr, "Khong mo duoc database %s (da chay make db chua?)\n", db_path);
+        return 1;
     }
     log_info("Server chạy ở cổng %d", port);
     printf("Server dang chay o cong %d\n", port);
