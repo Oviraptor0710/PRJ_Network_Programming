@@ -12,6 +12,7 @@
 #define COMMAND_NAME_SIZE 16       // tên lệnh/loại tin đẩy tối đa 15 byte (dài nhất hiện có: NOTIFICATIONS, 13)
 #define REQUEST_ID_SIZE 11         // request id 1..2147483647, tối đa 10 chữ số
 #define RESPONSE_CODE_SIZE 4       // mã phản hồi 3 chữ số
+#define PEER_ADDRESS_SIZE 48       // "255.255.255.255:65535" là 21 byte; dư cho IPv6 sau này
 
 // Tài khoản
 #define USERNAME_SIZE 33           // tối đa 32 byte
