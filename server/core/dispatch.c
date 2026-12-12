@@ -4,6 +4,7 @@
 #include <string.h>
 #include <time.h>
 #include "dispatch.h"
+#include "auth.h"
 #include "codec.h"
 #include "config.h"
 #include "log.h"
@@ -54,16 +55,20 @@ static bool is_valid_request_id(const char *text) {
     return atoll(text) <= 2147483647LL;
 }
 
-// Trả false (và đã gửi lỗi) nếu lệnh không dùng được ở trạng thái hiện tại.
-static bool check_state(client_t *client, const request_t *request, session_state_t required_state) {
-    if (client->state == required_state) return true;
+// Trả false (và đã gửi lỗi) nếu trạng thái hiện tại nằm ngoài [min_state, max_state].
+// Mã lỗi chọn theo trạng thái hiện tại, đúng bảng ở protocol.md mục 5.1:
+// CONNECTED -> 304, READY -> 305, AUTHENTICATED -> 307.
+static bool check_state(client_t *client, const request_t *request, session_state_t min_state, session_state_t max_state) {
+    if (client->state >= min_state && client->state <= max_state) return true;
 
     if (client->state == STATE_CONNECTED) {
         send_error(client, request, STATUS_NEED_HELLO, "Cần gửi HELLO trước");
     }
+    else if (client->state == STATE_READY) {
+        send_error(client, request, STATUS_NOT_AUTHENTICATED, "Lệnh này cần đăng nhập");
+    }
     else {
-        // Theo bảng ở protocol.md mục 5.1: READY gửi lệnh không được phép thì nhận 305
-        send_error(client, request, STATUS_NOT_AUTHENTICATED, "Lệnh này không dùng được ở trạng thái hiện tại");
+        send_error(client, request, STATUS_ALREADY_AUTHENTICATED, "Lệnh này không dùng được khi đã đăng nhập");
     }
     return false;
 }
@@ -77,7 +82,7 @@ static bool check_field_count(client_t *client, const request_t *request, size_t
 
 // HELLO|<id>|<phiên bản giao thức>|<tên client>
 static void handle_hello(client_t *client, const request_t *request, char *fields[], size_t field_count) {
-    if (!check_state(client, request, STATE_CONNECTED)) return;
+    if (!check_state(client, request, STATE_CONNECTED, STATE_CONNECTED)) return;
     if (!check_field_count(client, request, field_count, 4)) return;
 
     if (strcmp(fields[2], PROTOCOL_VERSION) != 0) {
@@ -96,13 +101,76 @@ static void handle_hello(client_t *client, const request_t *request, char *field
 
 // PING|<id>
 static void handle_ping(client_t *client, const request_t *request, size_t field_count) {
-    if (!check_state(client, request, STATE_READY)) return;
+    if (!check_state(client, request, STATE_READY, STATE_AUTHENTICATED)) return;
     if (!check_field_count(client, request, field_count, 2)) return;
 
     char now[32];
     snprintf(now, sizeof(now), "%ld", (long)time(NULL));
     const char *extra[] = { now };
     send_response(client, request, REPLY_OK, "PONG", extra, 1);
+}
+
+// Chữ tiếng Việt cho mã lỗi của auth
+static const char *account_error_text(status_t status) {
+    switch (status) {
+        case STATUS_INVALID_VALUE: return "Giá trị sai định dạng";
+        case STATUS_USERNAME_TAKEN: return "Tên đăng nhập đã có";
+        case STATUS_EMAIL_TAKEN: return "Email đã có";
+        case STATUS_BAD_CREDENTIALS: return "Sai tên đăng nhập hoặc mật khẩu";
+        case STATUS_WEAK_PASSWORD: return "Mật khẩu phải có ít nhất 8 ký tự";
+        case STATUS_DATABASE_BUSY: return "Cơ sở dữ liệu đang bận, thử lại sau";
+        default: return "Lỗi hệ thống";
+    }
+}
+
+// REGISTER|<id>|<username>|<email>|<password>|[phone]
+static void handle_register(client_t *client, const request_t *request, char *fields[], size_t field_count) {
+    if (!check_state(client, request, STATE_READY, STATE_READY)) return;
+    if (!check_field_count(client, request, field_count, 6)) return;
+
+    int64_t user_id;
+    status_t status = auth_register(fields[2], fields[3], fields[4], fields[5], &user_id);
+    if (status != STATUS_OK) {
+        // Lỗi nội bộ (OpenSSL, SQLite) không lộ chi tiết: gửi 900
+        send_error(client, request, status < 300 || status == STATUS_DATABASE_BUSY ? status : STATUS_INTERNAL_ERROR,
+                   account_error_text(status));
+        return;
+    }
+    char user_id_text[24];
+    snprintf(user_id_text, sizeof(user_id_text), "%lld", (long long)user_id);
+    const char *extra[] = { user_id_text };
+    send_response(client, request, REPLY_OK, "OK", extra, 1);
+}
+
+// LOGIN|<id>|<username>|<password>
+static void handle_login(client_t *client, const request_t *request, char *fields[], size_t field_count) {
+    if (!check_state(client, request, STATE_READY, STATE_READY)) return;
+    if (!check_field_count(client, request, field_count, 4)) return;
+
+    auth_user_t user;
+    status_t status = auth_login(fields[2], fields[3], client->socket, &user);
+    if (status != STATUS_OK) {
+        send_error(client, request, status < 300 || status == STATUS_DATABASE_BUSY ? status : STATUS_INTERNAL_ERROR,
+                   account_error_text(status));
+        return;
+    }
+    client->state = STATE_AUTHENTICATED;
+    client->user_id = user.user_id;
+
+    char user_id_text[24];
+    snprintf(user_id_text, sizeof(user_id_text), "%lld", (long long)user.user_id);
+    const char *extra[] = { user_id_text, user.username, user.is_admin ? "1" : "0", user.token };
+    send_response(client, request, REPLY_OK, "OK", extra, 4);
+}
+
+// LOGOUT|<id>
+static void handle_logout(client_t *client, const request_t *request, size_t field_count) {
+    if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
+    if (!check_field_count(client, request, field_count, 2)) return;
+
+    auth_logout(client->user_id, client->socket);
+    client->state = STATE_READY;
+    send_response(client, request, REPLY_OK, "OK", NULL, 0);
 }
 
 // QUIT|<id>: dùng được ở mọi trạng thái
@@ -129,6 +197,15 @@ void dispatch_command(client_t *client, char *fields[], size_t field_count) {
     }
     else if (strcmp(command, "PING") == 0) {
         handle_ping(client, &request, field_count);
+    }
+    else if (strcmp(command, "REGISTER") == 0) {
+        handle_register(client, &request, fields, field_count);
+    }
+    else if (strcmp(command, "LOGIN") == 0) {
+        handle_login(client, &request, fields, field_count);
+    }
+    else if (strcmp(command, "LOGOUT") == 0) {
+        handle_logout(client, &request, field_count);
     }
     else if (strcmp(command, "QUIT") == 0) {
         handle_quit(client, &request, field_count);
