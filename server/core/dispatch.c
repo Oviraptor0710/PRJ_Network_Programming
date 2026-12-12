@@ -142,6 +142,37 @@ static void handle_register(client_t *client, const request_t *request, char *fi
     send_response(client, request, REPLY_OK, "OK", extra, 1);
 }
 
+// LOGIN|<id>|<username>|<password>
+static void handle_login(client_t *client, const request_t *request, char *fields[], size_t field_count) {
+    if (!check_state(client, request, STATE_READY, STATE_READY)) return;
+    if (!check_field_count(client, request, field_count, 4)) return;
+
+    auth_user_t user;
+    status_t status = auth_login(fields[2], fields[3], client->socket, &user);
+    if (status != STATUS_OK) {
+        send_error(client, request, status < 300 || status == STATUS_DATABASE_BUSY ? status : STATUS_INTERNAL_ERROR,
+                   account_error_text(status));
+        return;
+    }
+    client->state = STATE_AUTHENTICATED;
+    client->user_id = user.user_id;
+
+    char user_id_text[24];
+    snprintf(user_id_text, sizeof(user_id_text), "%lld", (long long)user.user_id);
+    const char *extra[] = { user_id_text, user.username, user.is_admin ? "1" : "0", user.token };
+    send_response(client, request, REPLY_OK, "OK", extra, 4);
+}
+
+// LOGOUT|<id>
+static void handle_logout(client_t *client, const request_t *request, size_t field_count) {
+    if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
+    if (!check_field_count(client, request, field_count, 2)) return;
+
+    auth_logout(client->user_id, client->socket);
+    client->state = STATE_READY;
+    send_response(client, request, REPLY_OK, "OK", NULL, 0);
+}
+
 // QUIT|<id>: dùng được ở mọi trạng thái
 static void handle_quit(client_t *client, const request_t *request, size_t field_count) {
     if (!check_field_count(client, request, field_count, 2)) return;
@@ -169,6 +200,12 @@ void dispatch_command(client_t *client, char *fields[], size_t field_count) {
     }
     else if (strcmp(command, "REGISTER") == 0) {
         handle_register(client, &request, fields, field_count);
+    }
+    else if (strcmp(command, "LOGIN") == 0) {
+        handle_login(client, &request, fields, field_count);
+    }
+    else if (strcmp(command, "LOGOUT") == 0) {
+        handle_logout(client, &request, field_count);
     }
     else if (strcmp(command, "QUIT") == 0) {
         handle_quit(client, &request, field_count);
