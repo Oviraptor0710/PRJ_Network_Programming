@@ -29,7 +29,7 @@ server/
     http.c       luồng accept HTTP, bảng route (/vnpay/ipn, /vnpay/return)
     dispatch.c   bảng lệnh: tên lệnh → hàm xử lý; module tự đăng ký
     scheduler.c  luồng nền 1 giây/lần, chạy các công việc do module đăng ký
-    log.c        ghi bản tin gửi/nhận, che mật khẩu và token
+    log.c        ghi bản tin gửi/nhận, che mật khẩu và token (bảng che ở protocol.md mục 11)
     db.c         connection mỗi luồng, transaction, busy_timeout
     crypto.c     HMAC (chữ ký VNPAY), PBKDF2 (mật khẩu), số ngẫu nhiên
     config.c     cổng, đường dẫn database, secret đọc từ biến môi trường (nạp từ file ngoài Git); hiện mới có config_hold_seconds()
