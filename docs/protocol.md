@@ -308,13 +308,13 @@ ROW|<id>|<thứ tự khách, từ 1>|<OUT/RET>|<flight id>|<số ghế>|<giá>
 
 Lỗi hay gặp: `220`, `221`, `222`, `211`.
 
-**`PAY|<id>|<order id>`** — tạo link thanh toán VNPAY. Đơn `HOLD` → `PENDING_PAYMENT`. Gọi lại khi đơn đang `PENDING_PAYMENT` thì trả lại đúng link cũ.
+**`PAY|<id>|<order id>`** — phiên AUTHENTICATED. Tạo link thanh toán VNPAY. Đơn `HOLD` → `PENDING_PAYMENT`. Gọi lại khi đơn đang `PENDING_PAYMENT` thì trả lại đúng link cũ.
 
 ```
 RES|<id>|100|OK|<link thanh toán, đã thoát ký tự>|<hạn của link>
 ```
 
-**`ORDER|<id>|<order id>`** — xem trạng thái đơn.
+**`ORDER|<id>|<order id>`** — phiên AUTHENTICATED. Xem trạng thái hiện tại của một đơn (đặt mới `BOOKING` hoặc đổi vé `CHANGE`). Client dùng để hỏi lại sau khi người dùng quay về từ trang VNPAY, hoặc khi nghi đơn đã hết hạn giữ ghế. `hạn giữ ghế` là mốc đơn chuyển `EXPIRED` nếu chưa trả tiền. Lỗi: `223` không có đơn hoặc đơn của người khác.
 
 ```
 RES|<id>|100|OK|<order id>|<BOOKING/CHANGE>|<trạng thái>|<số tiền>|<hạn giữ ghế>|<mã đặt chỗ>
