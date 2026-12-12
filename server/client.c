@@ -29,8 +29,13 @@ static void process_line(client_t *client, char *line) {
     char *fields[MAX_FIELD_COUNT];
     size_t field_count;
 
+    // Ghi log trước khi tách: codec_split sửa trực tiếp trong `line` (thay '|' bằng '\0', giải %XX)
+    char command[COMMAND_NAME_SIZE];
+    log_extract_command(line, command, sizeof(command));
+    log_message(client->socket, client->peer, LOG_RECV, command, line);
+
     // Lỗi trước khi đọc được request id thì phản hồi dùng request id 0 (protocol.md mục 4)
-    request_t unreadable_request = { .id = "0", .command = "" };
+    request_t unreadable_request = { .id = "0", .command = command };
 
     status_t status = codec_split(line, fields, MAX_FIELD_COUNT, &field_count);
     if (status == STATUS_WRONG_FIELD_COUNT) {
@@ -70,6 +75,8 @@ void handle_client(int client_socket) {
             if (result == FRAMER_NEED_MORE_DATA) break;
 
             if (result == FRAMER_LINE_TOO_LONG) {
+                // Dòng quá dài không được lưu nên không có nội dung để ghi và không biết lệnh nào
+                log_info("fd=%d %s RECV (dòng quá dài, bỏ qua)", client_socket, client.peer);
                 request_t too_long_request = { .id = "0", .command = "" };
                 send_response(&client, &too_long_request, STATUS_LINE_TOO_LONG, "Dòng quá dài", NULL, 0);
                 continue;

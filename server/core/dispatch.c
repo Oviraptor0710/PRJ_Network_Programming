@@ -6,6 +6,7 @@
 #include "dispatch.h"
 #include "codec.h"
 #include "config.h"
+#include "log.h"
 #include "net.h"
 #include "protocol.h"
 #include "size_limits.h"
@@ -30,9 +31,10 @@ void send_response(client_t *client, const request_t *request, int code, const c
     size_t line_length;
     if (codec_join(parts, 4 + extra_count, line, sizeof(line), &line_length) != STATUS_OK) {
         // Phản hồi của server luôn ngắn; vào đây là lỗi lập trình
-        fprintf(stderr, "send_response: khong ghep duoc phan hoi ma %d\n", code);
+        log_info("send_response: không ghép được phản hồi mã %d", code);
         return;
     }
+    log_message(client->socket, client->peer, LOG_SEND, request->command, line);
     if (net_send_all(client->socket, line, line_length) == -1) {
         client->should_close = true;
     }
