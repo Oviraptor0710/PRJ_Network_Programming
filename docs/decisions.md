@@ -173,6 +173,24 @@ Kiểm thử thanh toán dùng VNPAY Sandbox thật theo danh sách tình huốn
 
 **Quyết định.** Sân bay thật từ OurAirports; lịch bay sinh theo ngày tương đối (21 ngày từ lúc chạy `make db`); giá sinh theo công thức, chặn trên bằng giá trần của Thông tư 44/2024/TT-BGTVT. Chi tiết và lý do ở [sample-data.md](sample-data.md).
 
+## ADR-014. Đối tượng yêu cầu `request_t` truyền cho handler
+
+**Bối cảnh.** Phản hồi `RES|<id>|<code>|...` không mang tên lệnh, nhưng log phải che trường nhạy cảm theo lệnh (protocol.md mục 11): token ở `LOGIN`, link ở `PAY`, số giấy tờ ở `TICKET`. Cần cách để chỗ gửi phản hồi và chỗ ghi log biết phản hồi này thuộc lệnh nào.
+
+**Các phương án.**
+1. Lưu "tên lệnh đang xử lý" trong `client_t`. Gọn, nhưng là trạng thái ngầm: chỉ đúng khi mọi phản hồi gửi đồng bộ trong lúc xử lý đúng dòng đó, và quên cập nhật thì sai âm thầm.
+2. Cho `RES` mang tên lệnh. Phải sửa giao thức, mọi ví dụ, bảng chỉ số trường, `codec` và client, chỉ để phục vụ log.
+3. Bảng "request id → tên lệnh". Cần khi một kết nối xử lý song song nhiều yêu cầu; hiện không có.
+4. **Gom thành `request_t` truyền tường minh.**
+
+**Quyết định.** Phương án 4: `typedef struct { const char *id; const char *command; } request_t;`. `dispatch_command` tạo `request_t` từ `fields[1]` và `fields[0]`, mọi handler và `send_response(client, request, ...)` nhận nó. Lỗi xảy ra trước khi đọc được request id dùng `{ "0", <tên lệnh nếu có> }`. `client_t` không còn trường `command`.
+
+**Hệ quả.**
+- Không có trạng thái ngầm; quên truyền `request` là lỗi biên dịch, không phải lỗi lộ dữ liệu trong log.
+- Giao thức không đổi. Chữ ký handler đổi một lần, rẻ vì mới có `HELLO`, `PING`, `QUIT`.
+- Thêm thông tin về yêu cầu (thời điểm nhận, người dùng) chỉ cần thêm vào `request_t`.
+- Con trỏ trong `request_t` trỏ vào dòng đang xử lý nên chỉ sống đến khi handler trả về. Việc gửi phản hồi từ luồng khác phải chép ra trước.
+
 ---
 
 ## Việc phụ thuộc bên ngoài
