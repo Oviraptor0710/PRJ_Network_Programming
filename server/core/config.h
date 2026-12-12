@@ -9,4 +9,7 @@ int config_hold_seconds(void);
 // Đường dẫn file log, đọc từ biến môi trường LOG_FILE. Mặc định "server.log" nếu biến không có hoặc rỗng.
 const char *config_log_path(void);
 
+// Đường dẫn file SQLite, đọc từ biến môi trường DB_PATH. Mặc định "build/flight.db".
+const char *config_db_path(void);
+
 #endif
