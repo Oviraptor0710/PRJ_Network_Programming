@@ -4,6 +4,7 @@
 #include <string.h>
 #include <time.h>
 #include "dispatch.h"
+#include "auth.h"
 #include "codec.h"
 #include "config.h"
 #include "log.h"
@@ -109,6 +110,38 @@ static void handle_ping(client_t *client, const request_t *request, size_t field
     send_response(client, request, REPLY_OK, "PONG", extra, 1);
 }
 
+// Chữ tiếng Việt cho mã lỗi của auth
+static const char *account_error_text(status_t status) {
+    switch (status) {
+        case STATUS_INVALID_VALUE: return "Giá trị sai định dạng";
+        case STATUS_USERNAME_TAKEN: return "Tên đăng nhập đã có";
+        case STATUS_EMAIL_TAKEN: return "Email đã có";
+        case STATUS_BAD_CREDENTIALS: return "Sai tên đăng nhập hoặc mật khẩu";
+        case STATUS_WEAK_PASSWORD: return "Mật khẩu phải có ít nhất 8 ký tự";
+        case STATUS_DATABASE_BUSY: return "Cơ sở dữ liệu đang bận, thử lại sau";
+        default: return "Lỗi hệ thống";
+    }
+}
+
+// REGISTER|<id>|<username>|<email>|<password>|[phone]
+static void handle_register(client_t *client, const request_t *request, char *fields[], size_t field_count) {
+    if (!check_state(client, request, STATE_READY, STATE_READY)) return;
+    if (!check_field_count(client, request, field_count, 6)) return;
+
+    int64_t user_id;
+    status_t status = auth_register(fields[2], fields[3], fields[4], fields[5], &user_id);
+    if (status != STATUS_OK) {
+        // Lỗi nội bộ (OpenSSL, SQLite) không lộ chi tiết: gửi 900
+        send_error(client, request, status < 300 || status == STATUS_DATABASE_BUSY ? status : STATUS_INTERNAL_ERROR,
+                   account_error_text(status));
+        return;
+    }
+    char user_id_text[24];
+    snprintf(user_id_text, sizeof(user_id_text), "%lld", (long long)user_id);
+    const char *extra[] = { user_id_text };
+    send_response(client, request, REPLY_OK, "OK", extra, 1);
+}
+
 // QUIT|<id>: dùng được ở mọi trạng thái
 static void handle_quit(client_t *client, const request_t *request, size_t field_count) {
     if (!check_field_count(client, request, field_count, 2)) return;
@@ -133,6 +166,9 @@ void dispatch_command(client_t *client, char *fields[], size_t field_count) {
     }
     else if (strcmp(command, "PING") == 0) {
         handle_ping(client, &request, field_count);
+    }
+    else if (strcmp(command, "REGISTER") == 0) {
+        handle_register(client, &request, fields, field_count);
     }
     else if (strcmp(command, "QUIT") == 0) {
         handle_quit(client, &request, field_count);
