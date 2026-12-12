@@ -254,6 +254,16 @@ Quy ước trong bảng: `<id>` là `request id`; trường trong `[...]` đư�
 
 Phiên bản giao thức hiện tại là `1`. Server trả `304` nếu client gửi giá trị khác.
 
+Ý nghĩa từng lệnh:
+
+- **`HELLO`**: lệnh đầu tiên bắt buộc sau khi kết nối. Client báo phiên bản giao thức và tên mình; server báo phiên bản của nó, giờ hiện tại (để client biết độ lệch đồng hồ) và số giây giữ ghế. Thành công thì kết nối chuyển từ `CONNECTED` sang `READY`. Gửi lệnh nào khác trước đó nhận `304`.
+- **`PING`**: kiểm tra kết nối còn sống và đo độ trễ, không đổi trạng thái. Server trả `PONG` kèm giờ server.
+- **`REGISTER`**: tạo tài khoản mới. **Không** tự đăng nhập; client phải gửi tiếp `LOGIN`. `phone` được để rỗng. Lỗi: `201` trùng tên đăng nhập, `202` trùng email, `204` mật khẩu dưới 8 ký tự, `200` sai định dạng (ví dụ email).
+- **`LOGIN`**: đăng nhập bằng tên đăng nhập và mật khẩu. Thành công thì kết nối chuyển sang `AUTHENTICATED` và server trả `token` để dùng cho `RESUME`. Cột `<is admin 0/1>` cho client biết có hiện chức năng quản trị hay không. Lỗi: `203` sai tên hoặc mật khẩu, `307` kết nối này đã đăng nhập. Nếu tài khoản đang đăng nhập ở kết nối khác thì kết nối cũ bị đẩy ra (mục 5.2).
+- **`RESUME`**: đăng nhập lại bằng `token` của lần `LOGIN` trước, dùng khi rớt mạng và client kết nối lại. Phải `HELLO` trước. Thành công thì trả token **mới** (token cũ bị hủy). Lỗi `205` nếu token sai, hết hạn (24 giờ), đã `LOGOUT`, hoặc server đã khởi động lại.
+- **`LOGOUT`**: kết thúc phiên đăng nhập, hủy token, quay về `READY`. Kết nối vẫn mở, client có thể `LOGIN` bằng tài khoản khác.
+- **`QUIT`**: đóng kết nối có chủ đích. Server trả `BYE` rồi mới đóng, nên client biết lệnh đã được nhận. Dùng được ở mọi trạng thái.
+
 ### 7.2. Tìm kiếm và so sánh
 
 **`SEARCH|<id>|<from>|<to>|<ngày đi>|[ngày về]|<số khách>|<hạng>|[sắp xếp]|[hãng]`** — phiên READY.
