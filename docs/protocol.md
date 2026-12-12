@@ -332,6 +332,16 @@ RES|<id>|100|OK|<order id>|<BOOKING/CHANGE>|<trạng thái>|<số tiền>|<hạn
 | `CHANGE_QUOTE\|<id>\|<số vé>\|<flight id mới>\|<hạng mới>` | `100\|OK\|<phí đổi>\|<chênh lệch>\|<tổng phải trả>` |
 | `CHANGE\|<id>\|<số vé>\|<flight id mới>\|<hạng mới>\|[ghế]` | Tổng = 0: `100\|DONE\|<số vé mới>`. Tổng > 0: `100\|PAYMENT_REQUIRED\|<order id>\|<số tiền>\|<hạn giữ ghế>`, sau đó client gọi `PAY` |
 
+Tất cả lệnh ở mục 7.4 cần phiên AUTHENTICATED và chỉ làm việc với vé, đặt chỗ của chính người đăng nhập (vé của người khác nhận `240`). Số tiền tính theo [business-rules.md](business-rules.md) mục 4; đơn vị tiền xem mục 9.
+
+- **`BOOKINGS`**: danh sách các đặt chỗ của người dùng. Mỗi dòng là một `mã đặt chỗ`; `from`, `to`, `giờ đi` lấy từ chặng đầu. Muốn xem vé của đặt chỗ nào thì gửi tiếp `TICKETS`.
+- **`TICKETS`**: danh sách vé thuộc một đặt chỗ, mỗi dòng một vé (một hành khách trên một chặng; khứ hồi có hai vé cho mỗi người). Đây là dạng tóm tắt để hiện danh sách.
+- **`TICKET`**: chi tiết một vé, đủ để in vé điện tử. `giờ cấp` là lúc đơn được thanh toán xong và vé chuyển sang `ISSUED`. Lỗi: `240`.
+- **`CANCEL_QUOTE`**: hỏi trước "nếu hủy vé này thì sao" mà **không** đổi gì. Trả `phí hoàn` (0 khi hãng hủy hoặc trễ chuyến) và `số tiền được hoàn` = giá vé − phí, tối thiểu 0. Client nên hiện cho người dùng xác nhận trước khi gửi `CANCEL`. Lỗi: `240`, `241` (quá hạn hủy, hoặc vé phổ thông còn dưới 24 giờ), `245` (vé không còn `ISSUED`).
+- **`CANCEL`**: hủy vé thật, với con số đúng như `CANCEL_QUOTE` tại thời điểm gọi (có thể khác nếu đã qua mốc 24 giờ). Ghế được nhả ngay. `trạng thái vé mới` là `CANCEL_REQUESTED` khi cần hoàn tiền qua VNPAY, hoặc `REFUNDED` khi số tiền hoàn bằng 0. Kết quả hoàn tiền thật đến sau bằng `PUSH|REFUND`. Lỗi như `CANCEL_QUOTE`.
+- **`CHANGE_QUOTE`**: hỏi trước việc đổi sang chuyến `flight id mới` và `hạng mới`, không đổi gì. `phí đổi` là phí cố định theo hạng; `chênh lệch` là max(0, giá mới − giá cũ), không bao giờ âm vì giá thấp hơn không được hoàn; `tổng phải trả` = phí đổi + chênh lệch. Lỗi: `243` khác tuyến, `244` hạng thấp hơn, `242` quá hạn đổi, `220`/`221` hết ghế, `211` chuyến mới không đặt được.
+- **`CHANGE`**: đổi vé thật. `ghế` rỗng thì server chọn ghế trống đầu tiên. Khi tổng phải trả bằng 0 thì đổi ngay (`DONE`, vé cũ thành `EXCHANGED`, vé mới `ISSUED`). Khi lớn hơn 0 thì server giữ ghế mới và tạo đơn `CHANGE` (`PAYMENT_REQUIRED`); client gọi `PAY` với `order id` đó. Nếu đơn hết hạn hoặc thất bại thì vé cũ giữ nguyên.
+
 Hủy vé có thể kéo theo gọi API hoàn tiền của VNPAY, việc này chậm. Server trả lời `CANCEL` **ngay sau khi** ghi trạng thái `CANCEL_REQUESTED` vào database, rồi gọi VNPAY trong cùng luồng; kết quả hoàn tiền đến sau bằng `PUSH|REFUND`.
 
 Trường hợp hãng hủy hoặc đổi lịch chuyến, `CANCEL_QUOTE`/`CHANGE_QUOTE` tự trả phí 0 theo business-rules; client không cần lệnh riêng.
