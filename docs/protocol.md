@@ -254,6 +254,18 @@ Quy ước trong bảng: `<id>` là `request id`; trường trong `[...]` đư�
 
 Phiên bản giao thức hiện tại là `1`. Server trả `304` nếu client gửi giá trị khác.
 
+Ý nghĩa từng lệnh:
+
+- **`HELLO`**: lệnh đầu tiên bắt buộc sau khi kết nối. Client báo phiên bản giao thức và tên mình; server báo phiên bản của nó, giờ hiện tại (để client biết độ lệch đồng hồ) và số giây giữ ghế. Thành công thì kết nối chuyển từ `CONNECTED` sang `READY`. Gửi lệnh nào khác trước đó nhận `304`.
+- **`PING`**: kiểm tra kết nối còn sống và đo độ trễ, không đổi trạng thái. Server trả `PONG` kèm giờ server.
+- **`REGISTER`**: tạo tài khoản mới. **Không** tự đăng nhập; client phải gửi tiếp `LOGIN`. `phone` được để rỗng. Lỗi: `201` trùng tên đăng nhập, `202` trùng email, `204` mật khẩu dưới 8 ký tự, `200` sai định dạng (ví dụ email).
+- **`LOGIN`**: đăng nhập bằng tên đăng nhập và mật khẩu. Thành công thì kết nối chuyển sang `AUTHENTICATED` và server trả `token` để dùng cho `RESUME`. Cột `<is admin 0/1>` cho client biết có hiện chức năng quản trị hay không. Lỗi: `203` sai tên hoặc mật khẩu, `307` kết nối này đã đăng nhập. Nếu tài khoản đang đăng nhập ở kết nối khác thì kết nối cũ bị đẩy ra (mục 5.2).
+- **`RESUME`**: đăng nhập lại bằng `token` của lần `LOGIN` trước, dùng khi rớt mạng và client kết nối lại. Phải `HELLO` trước. Thành công thì trả token **mới** (token cũ bị hủy). Lỗi `205` nếu token sai, hết hạn (24 giờ), đã `LOGOUT`, hoặc server đã khởi động lại.
+- **`LOGOUT`**: kết thúc phiên đăng nhập, hủy token, quay về `READY`. Kết nối vẫn mở, client có thể `LOGIN` bằng tài khoản khác.
+- **`QUIT`**: đóng kết nối có chủ đích. Server trả `BYE` rồi mới đóng, nên client biết lệnh đã được nhận. Dùng được ở mọi trạng thái.
+
+`<số giây giữ ghế>` trong phản hồi `HELLO` là giá trị `HOLD_SECONDS` của server đang chạy (mặc định `900`, demo có thể đặt `120`; decisions.md ADR-004). Client dùng số này, không tự giả định 900.
+
 ### 7.2. Tìm kiếm và so sánh
 
 **`SEARCH|<id>|<from>|<to>|<ngày đi>|[ngày về]|<số khách>|<hạng>|[sắp xếp]|[hãng]`** — phiên READY.
@@ -267,7 +279,7 @@ RES|<id>|101|OK|<n>
 ROW|<id>|<chiều OUT/RET>|<flight id>|<mã hãng>|<tên hãng>|<số hiệu>|<from>|<to>|<giờ đi>|<giờ đến>|<số phút bay>|<hạng>|<giá 1 khách>|<số ghế trống>|<trạng thái chuyến>
 ```
 
-**`COMPARE|<id>|<from>|<to>|<ngày đi>|<số khách>|<hạng>`** — phiên READY. So sánh các hãng trên một tuyến trong một ngày.
+**`COMPARE|<id>|<from>|<to>|<ngày đi>|<số khách>|<hạng>`** — phiên READY. So sánh các hãng trên một tuyến trong một ngày. Mỗi `ROW` là một hãng có chuyến còn đủ ghế cho `số khách`: số chuyến, giá thấp nhất và trung bình (cho 1 khách), thời gian bay ngắn nhất (số phút) và giờ đi sớm nhất. Hãng không có chuyến phù hợp thì không xuất hiện; `n` = 0 là hợp lệ. Các trường đầu vào có ý nghĩa như ở `SEARCH`.
 
 ```
 RES|<id>|101|OK|<n>
@@ -280,6 +292,8 @@ ROW|<id>|<mã hãng>|<tên hãng>|<số chuyến>|<giá thấp nhất>|<giá tru
 RES|<id>|101|OK|<n>
 ROW|<id>|<số ghế, ví dụ 12A>|<FREE hoặc TAKEN>
 ```
+
+Trả về sơ đồ ghế của một chuyến, ở hạng đã chọn, để client vẽ và cho người dùng chọn ghế trước khi `BOOK`. Lỗi: `210` không có chuyến. Sơ đồ chỉ phản ánh lúc truy vấn; ghế `FREE` vẫn có thể bị người khác lấy trước, khi đó `BOOK` trả `220`.
 
 Server không phân biệt "đang giữ" với "đã bán" trong sơ đồ ghế, để không lộ thông tin đơn của người khác.
 
@@ -296,13 +310,13 @@ ROW|<id>|<thứ tự khách, từ 1>|<OUT/RET>|<flight id>|<số ghế>|<giá>
 
 Lỗi hay gặp: `220`, `221`, `222`, `211`.
 
-**`PAY|<id>|<order id>`** — tạo link thanh toán VNPAY. Đơn `HOLD` → `PENDING_PAYMENT`. Gọi lại khi đơn đang `PENDING_PAYMENT` thì trả lại đúng link cũ.
+**`PAY|<id>|<order id>`** — phiên AUTHENTICATED. Tạo link thanh toán VNPAY. Đơn `HOLD` → `PENDING_PAYMENT`. Gọi lại khi đơn đang `PENDING_PAYMENT` thì trả lại đúng link cũ.
 
 ```
 RES|<id>|100|OK|<link thanh toán, đã thoát ký tự>|<hạn của link>
 ```
 
-**`ORDER|<id>|<order id>`** — xem trạng thái đơn.
+**`ORDER|<id>|<order id>`** — phiên AUTHENTICATED. Xem trạng thái hiện tại của một đơn (đặt mới `BOOKING` hoặc đổi vé `CHANGE`). Client dùng để hỏi lại sau khi người dùng quay về từ trang VNPAY, hoặc khi nghi đơn đã hết hạn giữ ghế. `hạn giữ ghế` là mốc đơn chuyển `EXPIRED` nếu chưa trả tiền. Lỗi: `223` không có đơn hoặc đơn của người khác.
 
 ```
 RES|<id>|100|OK|<order id>|<BOOKING/CHANGE>|<trạng thái>|<số tiền>|<hạn giữ ghế>|<mã đặt chỗ>
@@ -320,6 +334,16 @@ RES|<id>|100|OK|<order id>|<BOOKING/CHANGE>|<trạng thái>|<số tiền>|<hạn
 | `CHANGE_QUOTE\|<id>\|<số vé>\|<flight id mới>\|<hạng mới>` | `100\|OK\|<phí đổi>\|<chênh lệch>\|<tổng phải trả>` |
 | `CHANGE\|<id>\|<số vé>\|<flight id mới>\|<hạng mới>\|[ghế]` | Tổng = 0: `100\|DONE\|<số vé mới>`. Tổng > 0: `100\|PAYMENT_REQUIRED\|<order id>\|<số tiền>\|<hạn giữ ghế>`, sau đó client gọi `PAY` |
 
+Tất cả lệnh ở mục 7.4 cần phiên AUTHENTICATED và chỉ làm việc với vé, đặt chỗ của chính người đăng nhập (vé của người khác nhận `240`). Số tiền tính theo [business-rules.md](business-rules.md) mục 4; đơn vị tiền xem mục 9.
+
+- **`BOOKINGS`**: danh sách các đặt chỗ của người dùng. Mỗi dòng là một `mã đặt chỗ`; `from`, `to`, `giờ đi` lấy từ chặng đầu. Muốn xem vé của đặt chỗ nào thì gửi tiếp `TICKETS`.
+- **`TICKETS`**: danh sách vé thuộc một đặt chỗ, mỗi dòng một vé (một hành khách trên một chặng; khứ hồi có hai vé cho mỗi người). Đây là dạng tóm tắt để hiện danh sách.
+- **`TICKET`**: chi tiết một vé, đủ để in vé điện tử. `giờ cấp` là lúc đơn được thanh toán xong và vé chuyển sang `ISSUED`. Lỗi: `240`.
+- **`CANCEL_QUOTE`**: hỏi trước "nếu hủy vé này thì sao" mà **không** đổi gì. Trả `phí hoàn` (0 khi hãng hủy hoặc trễ chuyến) và `số tiền được hoàn` = giá vé − phí, tối thiểu 0. Client nên hiện cho người dùng xác nhận trước khi gửi `CANCEL`. Lỗi: `240`, `241` (quá hạn hủy, hoặc vé phổ thông còn dưới 24 giờ), `245` (vé không còn `ISSUED`).
+- **`CANCEL`**: hủy vé thật, với con số đúng như `CANCEL_QUOTE` tại thời điểm gọi (có thể khác nếu đã qua mốc 24 giờ). Ghế được nhả ngay. `trạng thái vé mới` là `CANCEL_REQUESTED` khi cần hoàn tiền qua VNPAY, hoặc `REFUNDED` khi số tiền hoàn bằng 0. Kết quả hoàn tiền thật đến sau bằng `PUSH|REFUND`. Lỗi như `CANCEL_QUOTE`.
+- **`CHANGE_QUOTE`**: hỏi trước việc đổi sang chuyến `flight id mới` và `hạng mới`, không đổi gì. `phí đổi` là phí cố định theo hạng; `chênh lệch` là max(0, giá mới − giá cũ), không bao giờ âm vì giá thấp hơn không được hoàn; `tổng phải trả` = phí đổi + chênh lệch. Lỗi: `243` khác tuyến, `244` hạng thấp hơn, `242` quá hạn đổi, `220`/`221` hết ghế, `211` chuyến mới không đặt được.
+- **`CHANGE`**: đổi vé thật. `ghế` rỗng thì server chọn ghế trống đầu tiên. Khi tổng phải trả bằng 0 thì đổi ngay (`DONE`, vé cũ thành `EXCHANGED`, vé mới `ISSUED`). Khi lớn hơn 0 thì server giữ ghế mới và tạo đơn `CHANGE` (`PAYMENT_REQUIRED`); client gọi `PAY` với `order id` đó. Nếu đơn hết hạn hoặc thất bại thì vé cũ giữ nguyên.
+
 Hủy vé có thể kéo theo gọi API hoàn tiền của VNPAY, việc này chậm. Server trả lời `CANCEL` **ngay sau khi** ghi trạng thái `CANCEL_REQUESTED` vào database, rồi gọi VNPAY trong cùng luồng; kết quả hoàn tiền đến sau bằng `PUSH|REFUND`.
 
 Trường hợp hãng hủy hoặc đổi lịch chuyến, `CANCEL_QUOTE`/`CHANGE_QUOTE` tự trả phí 0 theo business-rules; client không cần lệnh riêng.
@@ -330,6 +354,11 @@ Trường hợp hãng hủy hoặc đổi lịch chuyến, `CANCEL_QUOTE`/`CHANG
 |---|---|
 | `NOTIFICATIONS\|<id>\|<chỉ chưa đọc 0/1>` | `101`, mỗi `ROW`: `<notification id>\|<ORDER/TICKET/FLIGHT/REFUND/ACCOUNT>\|<giờ tạo>\|<đã đọc 0/1>\|<nội dung>` |
 | `NOTIFY_READ\|<id>\|<notification id>` | `100\|OK` |
+
+Cả hai lệnh cần phiên AUTHENTICATED.
+
+- **`NOTIFICATIONS`**: lấy danh sách thông báo của người dùng. `chỉ chưa đọc` = `1` thì chỉ trả thông báo chưa đọc, `0` thì trả tất cả. Loại thông báo cho biết nguồn: `ORDER` (đơn), `TICKET` (vé), `FLIGHT` (hãng đổi hoặc hủy chuyến), `REFUND` (hoàn tiền), `ACCOUNT` (tài khoản). Đây là kho lưu; tin `PUSH` (mục 8) chỉ là bản báo ngay lúc đang online của cùng thông báo.
+- **`NOTIFY_READ`**: đánh dấu một thông báo là đã đọc. Chỉ đánh dấu được thông báo của chính người dùng.
 
 Sau khi đăng nhập, client **NÊN** gọi `NOTIFICATIONS|<id>|1` để nhận các thông báo phát sinh lúc offline.
 
@@ -423,6 +452,33 @@ Các trường **PHẢI** được thay bằng `***` trước khi ghi:
 | `LOGIN` | 3 (password) |
 | `RESUME` | 2 (token) |
 | Phản hồi `100` của `LOGIN`/`RESUME` | 7 (token) |
+| Phản hồi `100` của `PAY` | 4 (link thanh toán VNPAY) |
+| `BOOK` | `9 + 5k` với mỗi hành khách thứ `k` (đếm `k` từ 0): số giấy tờ |
+| Phản hồi `100` của `TICKET` | 7 (số giấy tờ) |
+
+Lý do che hai trường mới:
+
+- **Link thanh toán** chứa `vnp_TxnRef`, số tiền và thường cả chữ ký `vnp_SecureHash`; ai có link thì mở được trang thanh toán của đơn đó.
+- **Số giấy tờ** (CCCD hoặc hộ chiếu) là dữ liệu cá nhân, lộ rồi thì không thu hồi được.
+
+
+Phản hồi `RES` không mang tên lệnh (giao thức giữ nguyên dạng ở mục 6.1). Server biết dùng dòng nào của bảng nhờ `request_t` (request id và tên lệnh) mà mọi handler nhận và truyền cho `send_response` (ADR-014); không lưu "lệnh hiện tại" trong trạng thái kết nối.
+
+Tên lệnh khi tra bảng được giải mã `%XX` giống cách server giải mã (mục 3), và so không phân biệt hoa thường, nên `LOG%49N|3|hien|pw` vẫn bị che trường 3 dù server trả `301`.
+
+Nếu dòng sai cú pháp, không cắt được trường hoặc thiếu trường cần che, server che cả phần dữ liệu sau tên lệnh thay vì ghi nguyên văn.
+
+### 11.1. Những nơi khác cũng phải che
+
+Quy tắc che không chỉ áp dụng cho file log; mọi nơi in hoặc lưu dữ liệu đều phải theo:
+
+| Nơi | Cần che gì | Cách làm |
+|---|---|---|
+| In ra màn hình khi debug (`printf`, `fprintf(stderr)`) | Giống file log | Dùng chung một hàm che với phần ghi log, không in thẳng dòng thô |
+| Log hoặc màn hình của client | Mật khẩu khi người dùng gõ, token | Tắt hiển thị khi gõ mật khẩu (`termios` bỏ cờ `ECHO`, hoặc `gtk_entry_set_visibility(entry, FALSE)` ở giao diện GTK); không in lại dòng `LOGIN` đã gửi |
+| Bộ nhớ sau khi dùng xong | Mật khẩu, khóa bí mật | `OPENSSL_cleanse` (c-conventions.md mục 2.4) |
+| Thông báo lỗi gửi cho client | Câu SQL, `errno` | Chỉ ghi vào log server, không gửi cho client (CWE-209) |
+| File `.env` và Git | `ADMIN_PASSWORD`, mật khẩu ứng dụng SMTP, khóa VNPAY | Không đưa vào Git (project-plan.md) |
 
 ## 12. Giới hạn bảo mật đã biết
 

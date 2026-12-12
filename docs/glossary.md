@@ -22,6 +22,18 @@ Số hiệu để phân biệt các dịch vụ trên cùng một máy. Server c
 **Giao thức tự định nghĩa**
 Quy ước riêng giữa client và server về dạng bản tin, ví dụ `LOGIN|user|pass`. TCP chỉ chở byte, ý nghĩa do giao thức này quy định.
 
+**Tầng giao vận và tầng ứng dụng**
+Trong mô hình mạng, tầng giao vận (TCP, UDP) lo chở byte giữa hai chương trình; tầng ứng dụng quy định các byte đó nghĩa là gì. Môn học này dùng socket, tức giao diện của tầng giao vận (TCP). Còn các lệnh `HELLO`, `LOGIN`... là giao thức tầng ứng dụng do project tự định nghĩa, chạy trên TCP. TCP không biết gì về chúng.
+
+**HELLO (bắt tay ứng dụng)**
+Lệnh đầu tiên client gửi sau khi TCP đã kết nối xong. Không phải xin kết nối: kết nối đã có từ lúc server `accept`. HELLO để hai bên thống nhất phiên bản giao thức, và để server cho client biết phiên bản server, giờ server, số giây giữ ghế. Chưa HELLO thì các lệnh khác bị từ chối (mã 304). *Ví dụ:* khách vào nhà hàng, đã ngồi vào bàn (TCP), rồi chào và hỏi "nhà hàng còn dùng thực đơn bản 1 không?" (HELLO).
+
+**Client cũ (client không khớp phiên bản giao thức)**
+Bản chương trình client được build theo phiên bản giao thức đã bị thay đổi, nên gửi lệnh theo định dạng server không còn hiểu. *Ví dụ:* client cũ gửi `LOGIN` có 3 trường, server mới đòi 4 trường. Nếu cứ xử lý, server trả lỗi khó hiểu hoặc xử lý sai. Nhờ HELLO, server thấy phiên bản lạ ngay từ đầu và trả mã 304 rồi client dừng lại, không chạy tiếp.
+
+**Biến môi trường (environment variable)**
+Cặp tên=giá trị mà hệ điều hành giao cho chương trình lúc chạy, đọc trong C bằng `getenv("TÊN")`. Project dùng cho cấu hình có thể đổi khi demo như `HOLD_SECONDS`, không cần biên dịch lại. Đặt giá trị trong `.env` rồi nạp bằng `set -a; . ./.env; set +a` trước khi chạy server.
+
 **Bản tin (message)**
 Một đơn vị thông tin trong giao thức tự định nghĩa: một lệnh, một phản hồi hoặc một thông báo.
 
@@ -293,6 +305,9 @@ Ba lớp bên trong một module. Handler tách bản tin và đóng gói phản
 **Tầng chứa module và module chứa tầng**
 Hai cách chia code. Tầng chứa module (layer-first): chia theo kỹ thuật (mạng, nghiệp vụ, dữ liệu), mỗi tầng có nhiều tính năng. Module chứa tầng (feature-first, vertical slice): chia theo tính năng, mỗi tính năng tự có đủ các tầng. Project dùng bản lai: `core/` chia theo tầng, các module tính năng chia theo tính năng.
 
+**Đối tượng yêu cầu (request context, `request_t`)**
+Struct nhỏ gom các thông tin của *một* yêu cầu đang xử lý (request id và tên lệnh) rồi truyền tường minh cho handler, thay vì để trong biến toàn cục hay trạng thái chung của kết nối. Mẫu này quen thuộc trong các framework web, nơi handler nhận đối tượng `request`. *Bài toán:* phản hồi `RES` không mang tên lệnh, nhưng log cần biết lệnh để che đúng trường; lưu "lệnh hiện tại" trong `client_t` là trạng thái ngầm, sai âm thầm khi quên cập nhật hay khi phản hồi gửi trễ. *Công dụng:* mỗi phản hồi đi kèm yêu cầu của nó, quên truyền là lỗi biên dịch. *Ví dụ:* `send_response(client, request, REPLY_OK, "PONG", extra, 1)`. Xem ADR-014 ở decisions.md.
+
 **Callback (hàm phản hồi)**
 Một hàm được đưa cho nơi khác để nơi đó gọi lại khi có việc. Dùng để phá vòng phụ thuộc: `payment` không cần biết `booking`, chỉ gọi hàm `booking` đã đăng ký khi có kết quả thanh toán.
 
@@ -357,6 +372,15 @@ Bộ quy tắc lập trình C an toàn của Đại học Carnegie Mellon (việ
 
 **CWE (Common Weakness Enumeration)**
 Danh mục các loại lỗ hổng phần mềm của tổ chức MITRE, ví dụ CWE-120 tràn bộ đệm, CWE-416 dùng vùng nhớ sau khi giải phóng. *Bài toán:* mỗi nơi gọi cùng một loại lỗi bằng tên khác nhau nên khó trao đổi và tra cứu; CWE gán cho mỗi loại lỗi một số hiệu chung. *Công dụng:* báo cáo lỗi, kết quả công cụ quét (cppcheck, Valgrind, sanitizer) và c-conventions.md đều trích số CWE, nên nhìn số là biết loại lỗi và cách tránh. *Ví dụ:* CWE-209 là lộ thông tin qua thông báo lỗi, nên câu SQL hay `errno` chỉ ghi vào log server, không gửi cho client.
+
+**CVE, CAPEC và cách đánh số của CWE**
+Ba hệ thống do tổ chức phi lợi nhuận **MITRE** vận hành (phần lớn do chính phủ Mỹ tài trợ qua cơ quan CISA), dùng để các bên gọi cùng một thứ bằng cùng một tên. Không có tên chung chính thức; thường gọi gộp là "các danh mục tham chiếu bảo mật của MITRE". *CWE* (Common Weakness Enumeration) liệt kê **loại lỗi** trong phần mềm, tức nguyên nhân. *CAPEC* (Common Attack Pattern Enumeration and Classification) liệt kê **mẫu tấn công**, tức cách khai thác. *CVE* (Common Vulnerabilities and Exposures) đánh số **từng lỗ hổng cụ thể** của một sản phẩm cụ thể. *Bài toán:* mỗi hãng, mỗi công cụ quét gọi một lỗi bằng một tên riêng nên khó đối chiếu và vá. *Công dụng:* một số hiệu thống nhất để tra cứu, báo cáo và so khớp kết quả công cụ quét. *Cách đánh số:* con số **chỉ là số thứ tự cấp phát**, không mang ý nghĩa phân cấp hay mức nguy hiểm. CWE và CAPEC đánh số lần lượt theo thời điểm mục được tạo, nên mục cha có thể lớn hơn mục con (CWE-707 là cha của CWE-138, CWE-138 là cha của CWE-158). Quan hệ cha con nằm trong cây phân loại, không đọc được từ con số. CVE có dạng `CVE-<năm>-<số thứ tự>`: năm là năm số hiệu được cấp, phần sau chỉ là số thứ tự trong năm đó. Mức nguy hiểm là việc của hệ thống khác, **CVSS** (điểm 0–10 do tổ chức FIRST đặt ra), được kho **NVD** của viện NIST (Mỹ) gắn vào từng CVE. *Ví dụ:* CVE-2006-7243 là lỗ hổng byte rỗng của PHP, thuộc loại lỗi CWE-158, bị khai thác theo mẫu CAPEC-52.
+
+**Tiêm byte rỗng (null byte injection, CWE-158)**
+Tấn công đưa byte có giá trị 0 (ký tự NUL, viết `\0`, hoặc `%00` khi mã hóa phần trăm) vào dữ liệu đầu vào. Trong C, byte 0 đánh dấu hết chuỗi, nên mọi hàm như `strlen`, `strcmp`, `strcpy`, `printf("%s")` dừng tại đó và bỏ qua phần sau. Trong khi đó, nơi khác (kích thước đã đọc từ mạng, hàm kiểm tra viết bằng ngôn ngữ khác, tệp lưu trữ) vẫn thấy cả chuỗi dài. *Bài toán:* hai bước trong chương trình hiểu cùng một dữ liệu theo hai độ dài khác nhau, kẻ tấn công nhét thứ nguy hiểm vào phần "bị cắt" của một bước nhưng vẫn lọt qua bước kia. *Công dụng của việc chặn:* `decode_field` trong `common/codec.c` trả `STATUS_BAD_SYNTAX` khi gặp `%00`, nên trường dữ liệu nào đã qua giải mã thì chắc chắn không chứa byte 0 giữa chừng. *Ví dụ:* nếu server kiểm tra phần đuôi tên file là `.png` trên toàn bộ chuỗi nhận được `anh.php%00.png`, rồi mới giải mã và mở file `anh.php`, thì kiểm tra bị lách. Ca thật: PHP trước bản 5.3.4 (CVE-2006-7243) cho phép byte `\0` trong đường dẫn file, nên `anh.php%00.jpg` lọt kiểm tra đuôi ảnh rồi hệ điều hành mở `anh.php`. *Phân loại:* thuộc nhóm trung hòa sai ký tự đặc biệt (CWE-138, rộng hơn là CWE-707) và kiểm tra đầu vào sai (CWE-20); mẫu tấn công tương ứng là CAPEC-52. Với project này, ví dụ gần nhất là username `admin%00x`: sau giải mã chuỗi C chỉ còn `admin`, trong khi nơi khác vẫn tính theo độ dài `7`.
+
+**Ép kiểu thu hẹp (narrowing conversion)**
+Đổi một giá trị sang kiểu nhỏ hơn, ví dụ `long` (8 byte trên Linux 64-bit) sang `char` (1 byte), hay `int` sang `uint8_t`. Chỉ các byte thấp được giữ lại, byte cao bị bỏ. *Bài toán:* nếu giá trị không vừa kiểu đích thì kết quả sai âm thầm (`(char)300` thành 44, số dương lớn thành số âm khi đổi sang kiểu có dấu), và lỗi này thường dẫn tới kiểm tra độ dài sai hoặc tràn bộ đệm. *Công dụng của việc ép rõ ràng:* người đọc thấy tác giả đã biết đây là thu hẹp, và chỉ viết sau khi đã chứng minh giá trị nằm trong khoảng của kiểu đích. *Ví dụ:* trong `decode_field`, `(char)value` an toàn vì `value` chỉ là 0..255 (hai chữ số hex), còn `(size_t)bytes_recv` ở common-modules.md chỉ ép sau khi đã kiểm tra `bytes_recv >= 0`. *Phân loại:* thuộc mảng **an toàn số nguyên** (integer safety): CERT **INT31-C** (bảo đảm đổi kiểu số nguyên không mất hay hiểu sai dữ liệu), CWE-197 (cắt cụt số), CWE-190 (tràn số nguyên); cờ `-Wconversion` của gcc, đã bật trong decisions.md, cảnh báo các chỗ thu hẹp ngầm.
 
 **Quyền sở hữu bộ nhớ (memory ownership)**
 Quy ước ai chịu trách nhiệm giải phóng một vùng nhớ. "Mượn" (transfer none): chỉ đọc, không giải phóng. "Nhận sở hữu" (transfer full): phải giải phóng bằng hàm đã ghi trong comment.

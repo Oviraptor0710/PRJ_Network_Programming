@@ -28,10 +28,10 @@ server/
     net.c        socket, luồng accept, mỗi client một luồng, bộ đệm ghép bản tin, conn_send()
     http.c       luồng accept HTTP, bảng route (/vnpay/ipn, /vnpay/return)
     scheduler.c  luồng nền 1 giây/lần, chạy các công việc do module đăng ký
-    log.c        ghi bản tin gửi/nhận, che mật khẩu và token
+    log.c        ghi bản tin gửi/nhận, che mật khẩu và token (bảng che ở protocol.md mục 11)
     db.c         connection mỗi luồng, transaction, busy_timeout
     crypto.c     HMAC (chữ ký VNPAY), PBKDF2 (mật khẩu), số ngẫu nhiên
-    config.c     cổng, đường dẫn database, secret đọc từ file ngoài Git
+    config.c     cổng, đường dẫn database, secret đọc từ biến môi trường (nạp từ file ngoài Git); hiện mới có config_hold_seconds()
   modules/
     auth/        users
     flight/      airlines, airports, flights, flight_fares, flight_events, seats
@@ -114,7 +114,7 @@ Kiểu này gọi là **observer** (người quan sát): bên phát không cần
 2. `dispatch_command()` (`server/dispatch.c`) so tên lệnh bằng `if / else if`, gọi `booking/handler`.
 3. `handler` tách tham số, gọi `booking/service`.
 4. `service` mở transaction (`core/db`), gọi `flight_hold_seats()` và `booking/repo`, rồi gọi `payment_create_url()`.
-5. `handler` đóng gói phản hồi và gọi `conn_send()`.
+5. `handler` đóng gói phản hồi bằng `send_response(client, request, ...)`, truyền lại `request_t` đã nhận để phản hồi mang đúng request id và log che đúng trường; hàm này gọi `conn_send()`.
 
 **Thanh toán xong:**
 1. VNPAY gọi IPN → `core/http` → `payment/handler`: kiểm chữ ký bằng `core/crypto`, ghi `payments`.
