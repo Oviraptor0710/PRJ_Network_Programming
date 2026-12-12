@@ -1,12 +1,28 @@
 #include <stdio.h>
 #include <string.h>
+#include <arpa/inet.h>
+#include <netinet/in.h>
 #include <sys/socket.h>
 #include "dispatch.h"
 #include "codec.h"
 #include "framer.h"
+#include "log.h"
 #include "net.h"
 #include "size_limits.h"
 #include "status.h"
+
+// Ghi "ip:cổng" của client vào out; không lấy được thì ghi "unknown".
+static void format_peer(int socket, char *out, size_t out_size) {
+    struct sockaddr_in address;
+    socklen_t length = sizeof(address);
+    if (getpeername(socket, (struct sockaddr*)&address, &length) == -1) {
+        snprintf(out, out_size, "unknown");
+        return;
+    }
+    char ip[INET_ADDRSTRLEN];
+    inet_ntop(AF_INET, &address.sin_addr, ip, sizeof(ip));
+    snprintf(out, out_size, "%s:%d", ip, ntohs(address.sin_port));
+}
 
 // Tách một dòng thành các trường rồi chuyển cho dispatch_command.
 static void process_line(client_t *client, char *line) {
@@ -30,6 +46,8 @@ static void process_line(client_t *client, char *line) {
 
 void handle_client(int client_socket) {
     client_t client = { .socket = client_socket, .state = STATE_CONNECTED, .should_close = false };
+    format_peer(client_socket, client.peer, sizeof(client.peer));
+    log_info("fd=%d %s CONNECT", client_socket, client.peer);
 
     framer_t framer;
     framer_init(&framer, true);   // server bỏ CR trước LF để gõ tay bằng nc vẫn dùng được
@@ -59,4 +77,5 @@ void handle_client(int client_socket) {
             process_line(&client, line);
         }
     }
+    log_info("fd=%d %s CLOSE", client_socket, client.peer);
 }
