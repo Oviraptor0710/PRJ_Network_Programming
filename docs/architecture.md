@@ -32,7 +32,7 @@ server/
     log.c        ghi bản tin gửi/nhận, che mật khẩu và token
     db.c         connection mỗi luồng, transaction, busy_timeout
     crypto.c     HMAC (chữ ký VNPAY), PBKDF2 (mật khẩu), số ngẫu nhiên
-    config.c     cổng, đường dẫn database, secret đọc từ file ngoài Git
+    config.c     cổng, đường dẫn database, secret đọc từ biến môi trường (nạp từ file ngoài Git); hiện mới có config_hold_seconds()
   modules/
     auth/        users
     flight/      airlines, airports, flights, flight_fares, flight_events, seats
