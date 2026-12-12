@@ -31,6 +31,9 @@ Lệnh đầu tiên client gửi sau khi TCP đã kết nối xong. Không phả
 **Client cũ (client không khớp phiên bản giao thức)**
 Bản chương trình client được build theo phiên bản giao thức đã bị thay đổi, nên gửi lệnh theo định dạng server không còn hiểu. *Ví dụ:* client cũ gửi `LOGIN` có 3 trường, server mới đòi 4 trường. Nếu cứ xử lý, server trả lỗi khó hiểu hoặc xử lý sai. Nhờ HELLO, server thấy phiên bản lạ ngay từ đầu và trả mã 304 rồi client dừng lại, không chạy tiếp.
 
+**Biến môi trường (environment variable)**
+Cặp tên=giá trị mà hệ điều hành giao cho chương trình lúc chạy, đọc trong C bằng `getenv("TÊN")`. Project dùng cho cấu hình có thể đổi khi demo như `HOLD_SECONDS`, không cần biên dịch lại. Đặt giá trị trong `.env` rồi nạp bằng `set -a; . ./.env; set +a` trước khi chạy server.
+
 **Bản tin (message)**
 Một đơn vị thông tin trong giao thức tự định nghĩa: một lệnh, một phản hồi hoặc một thông báo.
 
