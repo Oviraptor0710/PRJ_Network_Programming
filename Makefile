@@ -12,5 +12,12 @@ tsan: $(SRC) $(HDR)
 	mkdir -p build
 	$(CC) $(CFLAGS) -fsanitize=thread $(SRC) -o build/server_tsan
 
+test: build/test_log
+	./build/test_log
+
+build/test_log: tests/test_log.c server/core/log.c server/core/log.h common/size_limits.h
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_log.c server/core/log.c -o build/test_log
+
 clean:
 	rm -rf build
