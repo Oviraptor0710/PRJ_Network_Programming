@@ -13,13 +13,16 @@ static void process_line(client_t *client, char *line) {
     char *fields[MAX_FIELD_COUNT];
     size_t field_count;
 
+    // Lỗi trước khi đọc được request id thì phản hồi dùng request id 0 (protocol.md mục 4)
+    request_t unreadable_request = { .id = "0", .command = "" };
+
     status_t status = codec_split(line, fields, MAX_FIELD_COUNT, &field_count);
     if (status == STATUS_WRONG_FIELD_COUNT) {
-        send_response(client, "0", STATUS_WRONG_FIELD_COUNT, "Quá nhiều trường", NULL, 0);
+        send_response(client, &unreadable_request, STATUS_WRONG_FIELD_COUNT, "Quá nhiều trường", NULL, 0);
         return;
     }
     if (status != STATUS_OK) {
-        send_response(client, "0", STATUS_BAD_SYNTAX, "Sai cú pháp", NULL, 0);
+        send_response(client, &unreadable_request, STATUS_BAD_SYNTAX, "Sai cú pháp", NULL, 0);
         return;
     }
     dispatch_command(client, fields, field_count);
@@ -49,7 +52,8 @@ void handle_client(int client_socket) {
             if (result == FRAMER_NEED_MORE_DATA) break;
 
             if (result == FRAMER_LINE_TOO_LONG) {
-                send_response(&client, "0", STATUS_LINE_TOO_LONG, "Dòng quá dài", NULL, 0);
+                request_t too_long_request = { .id = "0", .command = "" };
+                send_response(&client, &too_long_request, STATUS_LINE_TOO_LONG, "Dòng quá dài", NULL, 0);
                 continue;
             }
             process_line(&client, line);
