@@ -264,6 +264,8 @@ Phiên bản giao thức hiện tại là `1`. Server trả `304` nếu client g
 - **`LOGOUT`**: kết thúc phiên đăng nhập, hủy token, quay về `READY`. Kết nối vẫn mở, client có thể `LOGIN` bằng tài khoản khác.
 - **`QUIT`**: đóng kết nối có chủ đích. Server trả `BYE` rồi mới đóng, nên client biết lệnh đã được nhận. Dùng được ở mọi trạng thái.
 
+`<số giây giữ ghế>` trong phản hồi `HELLO` là giá trị `HOLD_SECONDS` của server đang chạy (mặc định `900`, demo có thể đặt `120`; decisions.md ADR-004). Client dùng số này, không tự giả định 900.
+
 ### 7.2. Tìm kiếm và so sánh
 
 **`SEARCH|<id>|<from>|<to>|<ngày đi>|[ngày về]|<số khách>|<hạng>|[sắp xếp]|[hãng]`** — phiên READY.
