@@ -25,6 +25,9 @@ Quy ước riêng giữa client và server về dạng bản tin, ví dụ `LOGI
 **Tầng giao vận và tầng ứng dụng**
 Trong mô hình mạng, tầng giao vận (TCP, UDP) lo chở byte giữa hai chương trình; tầng ứng dụng quy định các byte đó nghĩa là gì. Môn học này dùng socket, tức giao diện của tầng giao vận (TCP). Còn các lệnh `HELLO`, `LOGIN`... là giao thức tầng ứng dụng do project tự định nghĩa, chạy trên TCP. TCP không biết gì về chúng.
 
+**HELLO (bắt tay ứng dụng)**
+Lệnh đầu tiên client gửi sau khi TCP đã kết nối xong. Không phải xin kết nối: kết nối đã có từ lúc server `accept`. HELLO để hai bên thống nhất phiên bản giao thức, và để server cho client biết phiên bản server, giờ server, số giây giữ ghế. Chưa HELLO thì các lệnh khác bị từ chối (mã 304). *Ví dụ:* khách vào nhà hàng, đã ngồi vào bàn (TCP), rồi chào và hỏi "nhà hàng còn dùng thực đơn bản 1 không?" (HELLO).
+
 **Bản tin (message)**
 Một đơn vị thông tin trong giao thức tự định nghĩa: một lệnh, một phản hồi hoặc một thông báo.
 
