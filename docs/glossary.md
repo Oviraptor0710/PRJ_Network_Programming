@@ -293,6 +293,9 @@ Ba lớp bên trong một module. Handler tách bản tin và đóng gói phản
 **Tầng chứa module và module chứa tầng**
 Hai cách chia code. Tầng chứa module (layer-first): chia theo kỹ thuật (mạng, nghiệp vụ, dữ liệu), mỗi tầng có nhiều tính năng. Module chứa tầng (feature-first, vertical slice): chia theo tính năng, mỗi tính năng tự có đủ các tầng. Project dùng bản lai: `core/` chia theo tầng, các module tính năng chia theo tính năng.
 
+**Đối tượng yêu cầu (request context, `request_t`)**
+Struct nhỏ gom các thông tin của *một* yêu cầu đang xử lý (request id và tên lệnh) rồi truyền tường minh cho handler, thay vì để trong biến toàn cục hay trạng thái chung của kết nối. Mẫu này quen thuộc trong các framework web, nơi handler nhận đối tượng `request`. *Bài toán:* phản hồi `RES` không mang tên lệnh, nhưng log cần biết lệnh để che đúng trường; lưu "lệnh hiện tại" trong `client_t` là trạng thái ngầm, sai âm thầm khi quên cập nhật hay khi phản hồi gửi trễ. *Công dụng:* mỗi phản hồi đi kèm yêu cầu của nó, quên truyền là lỗi biên dịch. *Ví dụ:* `send_response(client, request, REPLY_OK, "PONG", extra, 1)`. Xem ADR-014 ở decisions.md.
+
 **Callback (hàm phản hồi)**
 Một hàm được đưa cho nơi khác để nơi đó gọi lại khi có việc. Dùng để phá vòng phụ thuộc: `payment` không cần biết `booking`, chỉ gọi hàm `booking` đã đăng ký khi có kết quả thanh toán.
 
