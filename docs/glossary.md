@@ -31,6 +31,15 @@ Lệnh đầu tiên client gửi sau khi TCP đã kết nối xong. Không phả
 **Client cũ (client không khớp phiên bản giao thức)**
 Bản chương trình client được build theo phiên bản giao thức đã bị thay đổi, nên gửi lệnh theo định dạng server không còn hiểu. *Ví dụ:* client cũ gửi `LOGIN` có 3 trường, server mới đòi 4 trường. Nếu cứ xử lý, server trả lỗi khó hiểu hoặc xử lý sai. Nhờ HELLO, server thấy phiên bản lạ ngay từ đầu và trả mã 304 rồi client dừng lại, không chạy tiếp.
 
+**Phiên đăng nhập (session)**
+Khoảng thời gian một kết nối TCP được server nhớ là "của người dùng X", từ lúc `LOGIN` thành công đến lúc `LOGOUT` hoặc đóng kết nối. Trong project, **một kết nối TCP là một phiên**: một người mở hai cửa sổ client, hoặc chạy client trên hai máy, thì có hai kết nối và hai phiên. Server nhớ phiên bằng trạng thái `AUTHENTICATED` của kết nối nên các lệnh sau không phải gửi kèm mật khẩu hay token. *Ví dụ:* khách đã báo tên với nhân viên lúc vào bàn, nên gọi món tiếp không cần báo lại.
+
+**Nhiều phiên cho một tài khoản (multiple sessions per account)**
+Cùng một tài khoản đăng nhập được từ nhiều kết nối cùng lúc (nhiều máy, nhiều cửa sổ), mỗi kết nối là một phiên riêng. Gmail và Facebook làm vậy, kèm màn hình "đăng xuất các thiết bị khác". Project **không** dùng cách này: mỗi tài khoản chỉ có một phiên (xem mục dưới). *Ví dụ:* một thẻ thành viên được nhiều người cầm cùng lúc vào nhà hàng.
+
+**Phiên mới thắng (kick the old session)**
+Quy tắc "mỗi tài khoản một phiên": khi tài khoản đang đăng nhập ở kết nối cũ mà có `LOGIN` mới từ kết nối khác, server giữ kết nối mới, gửi `PUSH|SESSION|KICKED` cho kết nối cũ rồi ngắt nó. Lý do không chọn "từ chối phiên mới": TCP không báo ngay khi client chết (mất mạng, hết pin), kết nối cũ có thể còn treo ở server hàng phút, và người dùng đăng nhập lại sẽ bị khóa ngoài tài khoản của chính mình. Nếu cùng một kết nối đã đăng nhập mà gửi `LOGIN` lần nữa thì vẫn bị từ chối (mã 307). *Ví dụ:* khách làm mất thẻ gửi xe rồi lấy thẻ mới: thẻ cũ bị vô hiệu, khách không bị giữ xe lại.
+
 **Biến môi trường (environment variable)**
 Cặp tên=giá trị mà hệ điều hành giao cho chương trình lúc chạy, đọc trong C bằng `getenv("TÊN")`. Project dùng cho cấu hình có thể đổi khi demo như `HOLD_SECONDS`, không cần biên dịch lại. Đặt giá trị trong `.env` rồi nạp bằng `set -a; . ./.env; set +a` trước khi chạy server.
 
