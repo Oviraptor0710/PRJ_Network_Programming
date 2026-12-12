@@ -6,12 +6,12 @@
 #include "dispatch.h"
 #include "codec.h"
 #include "net.h"
+#include "protocol.h"
 #include "size_limits.h"
 #include "status.h"
 
 #define REPLY_OK 100
 #define MAX_EXTRA_FIELDS 4
-#define PROTOCOL_VERSION "1"
 #define SERVER_VERSION "1.0"
 #define HOLD_SECONDS "900"   // giữ ghế 15 phút (project-plan.md mục 4)
 
