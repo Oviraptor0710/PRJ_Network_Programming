@@ -64,7 +64,8 @@ common/
 **Quyết định.**
 - Mọi nghiệp vụ lấy giờ qua `clock_now()` của `core`, không gọi `time()` trực tiếp (c-conventions N3).
 - `clock_now()` = giờ hệ thống + `TIME_OFFSET_SECONDS` (đọc từ `.env`, mặc định 0). Dùng để "tua" tới gần giờ bay khi demo hủy/đổi vé.
-- Thời gian giữ ghế lấy từ `HOLD_SECONDS` (mặc định 900). Demo đặt 120.
+- Thời gian giữ ghế lấy từ `HOLD_SECONDS` (mặc định 900). Demo đặt 120. `core/config.c` đọc bằng `getenv`, không có bộ đọc file `.env`: nạp `.env` vào môi trường bằng `set -a; . ./.env; set +a` trước khi chạy server. Giá trị sai (không phải số nguyên từ 1 đến 86400) thì dùng mặc định.
+- Lệnh `HELLO` gửi số giây này cho client (`protocol.md` mục 7.1), nên client luôn biết đúng hạn giữ ghế của server đang chạy.
 - Server in ra log lúc khởi động nếu hai giá trị này khác mặc định, để không vô tình demo với giờ bị lệch.
 
 **Hệ quả.** Demo và kiểm thử được mọi quy tắc theo giờ. Link VNPAY dùng cùng `HOLD_SECONDS` cho hạn link (`vnp_ExpireDate`), nên giữ ghế và hạn thanh toán luôn khớp.
