@@ -21,7 +21,7 @@ framer.h/.c ─► status.h, size_limits.h        (KHÔNG dùng codec)
 | `size_limits.h` | không | mọi file bên dưới, server, client |
 | `status.h/.c` | không | mọi hàm có thể lỗi |
 | `str.h/.c` | `status.h` | `codec`, handler của server, client |
-| `codec.h/.c` | `status.h`, `size_limits.h`, `str.h` | server `core/dispatch`, handler, `client_core` |
+| `codec.h/.c` | `status.h`, `size_limits.h`, `str.h` | server `dispatch`, handler, `client_core` |
 | `framer.h/.c` | `status.h`, `size_limits.h` | server `core/net`, `client_core` (luồng nhận) |
 
 Quy tắc: `common/` chỉ include thư viện chuẩn C và POSIX. Không include gì của `server/` hay `client/`. `framer` và `codec` **độc lập nhau**: `framer` chỉ cắt dòng, không hiểu dấu `|`; `codec` chỉ xử lý một dòng đã cắt sẵn, không biết dòng đến từ đâu. Nhờ vậy test được từng cái riêng.
@@ -165,7 +165,7 @@ Quan trọng: **vòng trong phải chạy đến khi `FRAMER_NEED_MORE`**, vì m
 
 | Phía | Gọi từ | Sau khi có dòng |
 |---|---|---|
-| Server | `core/net`, luồng của từng kết nối | `codec_split` → `dispatch` theo tên lệnh |
+| Server | `core/net`, luồng của từng kết nối | `codec_split` → `dispatch_command` (if/else theo tên lệnh) |
 | Client | `client_core`, luồng nhận | `codec_split` → khớp `request id` trong bảng yêu cầu đang chờ, hoặc xử lý `PUSH` |
 
 **Luồng:** `framer_t` thuộc về **một** luồng đọc, không cần khóa. Phía gửi (`conn_send` với `send_mutex`) hoàn toàn tách riêng, `framer` không liên quan.

@@ -317,8 +317,8 @@ Mẫu thiết kế: bên phát sự kiện không biết ai đang nghe, bên ngh
 **Vòng phụ thuộc (circular dependency)**
 Module A gọi B và B cũng gọi A. Làm code khó hiểu, khó test và khó chia việc; phá vòng bằng callback hoặc sự kiện.
 
-**Bảng lệnh (dispatcher)**
-Bảng ánh xạ tên lệnh sang hàm xử lý. Mỗi module tự đăng ký lệnh của mình lúc khởi động nên `core` không cần biết module nào tồn tại.
+**Dispatcher (chọn hàm xử lý theo lệnh)**
+Đoạn code nhận tên lệnh và gọi đúng hàm xử lý. Dự án dùng chuỗi `if / else if` so sánh tên lệnh bằng `strcmp` vì đơn giản, ít lệnh. Cách khác là bảng tên lệnh → con trỏ hàm, mỗi module tự đăng ký; để dành nếu số lệnh tăng nhiều.
 
 **Sở hữu dữ liệu (data ownership)**
 Mỗi bảng thuộc một module; chỉ module đó được viết SQL vào bảng. Module khác muốn dữ liệu thì gọi hàm công khai của module chủ.
