@@ -439,6 +439,18 @@ Tên lệnh khi tra bảng được giải mã `%XX` giống cách server giải
 
 Nếu dòng sai cú pháp, không cắt được trường hoặc thiếu trường cần che, server che cả phần dữ liệu sau tên lệnh thay vì ghi nguyên văn.
 
+### 11.1. Những nơi khác cũng phải che
+
+Quy tắc che không chỉ áp dụng cho file log; mọi nơi in hoặc lưu dữ liệu đều phải theo:
+
+| Nơi | Cần che gì | Cách làm |
+|---|---|---|
+| In ra màn hình khi debug (`printf`, `fprintf(stderr)`) | Giống file log | Dùng chung một hàm che với phần ghi log, không in thẳng dòng thô |
+| Log hoặc màn hình của client | Mật khẩu khi người dùng gõ, token | Tắt hiển thị khi gõ mật khẩu (`termios` bỏ cờ `ECHO`, hoặc `gtk_entry_set_visibility(entry, FALSE)` ở giao diện GTK); không in lại dòng `LOGIN` đã gửi |
+| Bộ nhớ sau khi dùng xong | Mật khẩu, khóa bí mật | `OPENSSL_cleanse` (c-conventions.md mục 2.4) |
+| Thông báo lỗi gửi cho client | Câu SQL, `errno` | Chỉ ghi vào log server, không gửi cho client (CWE-209) |
+| File `.env` và Git | `ADMIN_PASSWORD`, mật khẩu ứng dụng SMTP, khóa VNPAY | Không đưa vào Git (project-plan.md) |
+
 ## 12. Giới hạn bảo mật đã biết
 
 Kết nối client–server là TCP **không mã hóa**, nên mật khẩu đi trên mạng dưới dạng rõ. Mã hóa kênh (TLS) cho socket này nằm ngoài phạm vi các hàm mạng được dùng trong môn. Biện pháp: demo trên `localhost` hoặc mạng LAN tin cậy; mật khẩu vẫn được băm khi lưu; kênh ra ngoài Internet (VNPAY, SMTP) đều dùng TLS. Giới hạn này cần được nói rõ khi bảo vệ.
