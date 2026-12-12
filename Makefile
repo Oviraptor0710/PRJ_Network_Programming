@@ -1,14 +1,16 @@
 CC = gcc
-CFLAGS = -Wall -Wextra -pthread -Icommon
+CFLAGS = -std=gnu11 -Wall -Wextra -Wpedantic -Wshadow -g -O0 -pthread -Icommon -Iserver -Iserver/core
 
-SRC = server/main.c
-HDR = common/framer.h
+SRC = server/main.c server/client.c server/dispatch.c server/core/net.c common/framer.c common/codec.c
+HDR = common/codec.h common/framer.h common/size_limits.h common/status.h server/dispatch.h server/core/net.h
 
-server: $(SRC) $(HDR)
-	$(CC) $(CFLAGS) $(SRC) -o server
+build/server: $(SRC) $(HDR)
+	mkdir -p build
+	$(CC) $(CFLAGS) $(SRC) -o build/server
 
 tsan: $(SRC) $(HDR)
-	$(CC) $(CFLAGS) -fsanitize=thread $(SRC) -o server_tsan
+	mkdir -p build
+	$(CC) $(CFLAGS) -fsanitize=thread $(SRC) -o build/server_tsan
 
 clean:
-	rm -f server server_tsan
+	rm -rf build
