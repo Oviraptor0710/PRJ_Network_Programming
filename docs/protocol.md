@@ -291,6 +291,8 @@ RES|<id>|101|OK|<n>
 ROW|<id>|<số ghế, ví dụ 12A>|<FREE hoặc TAKEN>
 ```
 
+Trả về sơ đồ ghế của một chuyến, ở hạng đã chọn, để client vẽ và cho người dùng chọn ghế trước khi `BOOK`. Lỗi: `210` không có chuyến. Sơ đồ chỉ phản ánh lúc truy vấn; ghế `FREE` vẫn có thể bị người khác lấy trước, khi đó `BOOK` trả `220`.
+
 Server không phân biệt "đang giữ" với "đã bán" trong sơ đồ ghế, để không lộ thông tin đơn của người khác.
 
 ### 7.3. Đặt vé và thanh toán
