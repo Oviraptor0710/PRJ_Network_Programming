@@ -4,6 +4,7 @@
 
 #define DEFAULT_HOLD_SECONDS 900
 #define DEFAULT_LOG_PATH "server.log"
+#define DEFAULT_DB_PATH "build/flight.db"
 
 int config_hold_seconds(void) {
     const char *text = getenv("HOLD_SECONDS");
@@ -21,5 +22,11 @@ int config_hold_seconds(void) {
 const char *config_log_path(void) {
     const char *path = getenv("LOG_FILE");
     if (path == NULL || path[0] == '\0') return DEFAULT_LOG_PATH;
+    return path;
+}
+
+const char *config_db_path(void) {
+    const char *path = getenv("DB_PATH");
+    if (path == NULL || path[0] == '\0') return DEFAULT_DB_PATH;
     return path;
 }
