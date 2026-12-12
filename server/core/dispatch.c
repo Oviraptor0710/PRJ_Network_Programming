@@ -5,6 +5,7 @@
 #include <time.h>
 #include "dispatch.h"
 #include "codec.h"
+#include "config.h"
 #include "net.h"
 #include "protocol.h"
 #include "size_limits.h"
@@ -13,7 +14,6 @@
 #define REPLY_OK 100
 #define MAX_EXTRA_FIELDS 4
 #define SERVER_VERSION "1.0"
-#define HOLD_SECONDS "900"   // giữ ghế 15 phút (project-plan.md mục 4)
 
 void send_response(client_t *client, const char *request_id, int code, const char *text,
                    const char *const extra[], size_t extra_count) {
@@ -87,7 +87,9 @@ static void handle_hello(client_t *client, const char *request_id, char *fields[
     client->state = STATE_READY;
     char now[32];
     snprintf(now, sizeof(now), "%ld", (long)time(NULL));
-    const char *extra[] = { SERVER_VERSION, now, HOLD_SECONDS };
+    char hold_seconds[16];
+    snprintf(hold_seconds, sizeof(hold_seconds), "%d", config_hold_seconds());
+    const char *extra[] = { SERVER_VERSION, now, hold_seconds };
     send_response(client, request_id, REPLY_OK, "OK", extra, 3);
 }
 
