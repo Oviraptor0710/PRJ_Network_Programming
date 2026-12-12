@@ -423,6 +423,15 @@ Các trường **PHẢI** được thay bằng `***` trước khi ghi:
 | `LOGIN` | 3 (password) |
 | `RESUME` | 2 (token) |
 | Phản hồi `100` của `LOGIN`/`RESUME` | 7 (token) |
+| Phản hồi `100` của `PAY` | 4 (link thanh toán VNPAY) |
+| `BOOK` | `9 + 5k` với mỗi hành khách thứ `k` (đếm `k` từ 0): số giấy tờ |
+| Phản hồi `100` của `TICKET` | 7 (số giấy tờ) |
+
+Lý do che hai trường mới:
+
+- **Link thanh toán** chứa `vnp_TxnRef`, số tiền và thường cả chữ ký `vnp_SecureHash`; ai có link thì mở được trang thanh toán của đơn đó.
+- **Số giấy tờ** (CCCD hoặc hộ chiếu) là dữ liệu cá nhân, lộ rồi thì không thu hồi được.
+
 
 ## 12. Giới hạn bảo mật đã biết
 
