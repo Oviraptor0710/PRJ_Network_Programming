@@ -54,16 +54,20 @@ static bool is_valid_request_id(const char *text) {
     return atoll(text) <= 2147483647LL;
 }
 
-// Trả false (và đã gửi lỗi) nếu lệnh không dùng được ở trạng thái hiện tại.
-static bool check_state(client_t *client, const request_t *request, session_state_t required_state) {
-    if (client->state == required_state) return true;
+// Trả false (và đã gửi lỗi) nếu trạng thái hiện tại nằm ngoài [min_state, max_state].
+// Mã lỗi chọn theo trạng thái hiện tại, đúng bảng ở protocol.md mục 5.1:
+// CONNECTED -> 304, READY -> 305, AUTHENTICATED -> 307.
+static bool check_state(client_t *client, const request_t *request, session_state_t min_state, session_state_t max_state) {
+    if (client->state >= min_state && client->state <= max_state) return true;
 
     if (client->state == STATE_CONNECTED) {
         send_error(client, request, STATUS_NEED_HELLO, "Cần gửi HELLO trước");
     }
+    else if (client->state == STATE_READY) {
+        send_error(client, request, STATUS_NOT_AUTHENTICATED, "Lệnh này cần đăng nhập");
+    }
     else {
-        // Theo bảng ở protocol.md mục 5.1: READY gửi lệnh không được phép thì nhận 305
-        send_error(client, request, STATUS_NOT_AUTHENTICATED, "Lệnh này không dùng được ở trạng thái hiện tại");
+        send_error(client, request, STATUS_ALREADY_AUTHENTICATED, "Lệnh này không dùng được khi đã đăng nhập");
     }
     return false;
 }
@@ -77,7 +81,7 @@ static bool check_field_count(client_t *client, const request_t *request, size_t
 
 // HELLO|<id>|<phiên bản giao thức>|<tên client>
 static void handle_hello(client_t *client, const request_t *request, char *fields[], size_t field_count) {
-    if (!check_state(client, request, STATE_CONNECTED)) return;
+    if (!check_state(client, request, STATE_CONNECTED, STATE_CONNECTED)) return;
     if (!check_field_count(client, request, field_count, 4)) return;
 
     if (strcmp(fields[2], PROTOCOL_VERSION) != 0) {
@@ -96,7 +100,7 @@ static void handle_hello(client_t *client, const request_t *request, char *field
 
 // PING|<id>
 static void handle_ping(client_t *client, const request_t *request, size_t field_count) {
-    if (!check_state(client, request, STATE_READY)) return;
+    if (!check_state(client, request, STATE_READY, STATE_AUTHENTICATED)) return;
     if (!check_field_count(client, request, field_count, 2)) return;
 
     char now[32];

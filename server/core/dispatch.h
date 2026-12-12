@@ -4,18 +4,21 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include "size_limits.h"
 
-// Trạng thái phiên (docs/protocol.md mục 5.1). AUTHENTICATED sẽ thêm khi làm auth.
+// Trạng thái phiên (docs/protocol.md mục 5.1). Thứ tự enum có nghĩa: trạng thái sau "cao hơn" trạng thái trước.
 typedef enum {
-    STATE_CONNECTED,   // mới kết nối, chưa HELLO
-    STATE_READY        // đã HELLO
+    STATE_CONNECTED,       // mới kết nối, chưa HELLO
+    STATE_READY,           // đã HELLO
+    STATE_AUTHENTICATED    // đã LOGIN
 } session_state_t;
 
 // Trạng thái của một client; sống trong stack của luồng handle_client.
 typedef struct {
     int socket;
     session_state_t state;
+    int64_t user_id;     // người dùng của kết nối; chỉ có nghĩa khi state == STATE_AUTHENTICATED
     bool should_close;   // đặt true khi QUIT hoặc gửi lỗi: vòng nhận dừng và đóng kết nối
     char peer[PEER_ADDRESS_SIZE];      // "ip:cổng" của client, dùng cho log
 } client_t;
