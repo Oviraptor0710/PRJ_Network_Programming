@@ -4,6 +4,7 @@
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include "dispatch.h"
+#include "auth.h"
 #include "codec.h"
 #include "framer.h"
 #include "log.h"
@@ -50,7 +51,7 @@ static void process_line(client_t *client, char *line) {
 }
 
 void handle_client(int client_socket) {
-    client_t client = { .socket = client_socket, .state = STATE_CONNECTED, .should_close = false };
+    client_t client = { .socket = client_socket, .state = STATE_CONNECTED, .user_id = 0, .should_close = false };
     format_peer(client_socket, client.peer, sizeof(client.peer));
     log_info("fd=%d %s CONNECT", client_socket, client.peer);
 
@@ -83,6 +84,10 @@ void handle_client(int client_socket) {
             }
             process_line(&client, line);
         }
+    }
+    // Phải gỡ phiên trước khi net.c đóng socket, kẻo fd bị tái dùng mà phiên cũ còn trỏ vào nó
+    if (client.state == STATE_AUTHENTICATED) {
+        auth_logout(client.user_id, client_socket);
     }
     log_info("fd=%d %s CLOSE", client_socket, client.peer);
 }
