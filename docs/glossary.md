@@ -28,6 +28,9 @@ Trong mô hình mạng, tầng giao vận (TCP, UDP) lo chở byte giữa hai ch
 **HELLO (bắt tay ứng dụng)**
 Lệnh đầu tiên client gửi sau khi TCP đã kết nối xong. Không phải xin kết nối: kết nối đã có từ lúc server `accept`. HELLO để hai bên thống nhất phiên bản giao thức, và để server cho client biết phiên bản server, giờ server, số giây giữ ghế. Chưa HELLO thì các lệnh khác bị từ chối (mã 304). *Ví dụ:* khách vào nhà hàng, đã ngồi vào bàn (TCP), rồi chào và hỏi "nhà hàng còn dùng thực đơn bản 1 không?" (HELLO).
 
+**Client cũ (client không khớp phiên bản giao thức)**
+Bản chương trình client được build theo phiên bản giao thức đã bị thay đổi, nên gửi lệnh theo định dạng server không còn hiểu. *Ví dụ:* client cũ gửi `LOGIN` có 3 trường, server mới đòi 4 trường. Nếu cứ xử lý, server trả lỗi khó hiểu hoặc xử lý sai. Nhờ HELLO, server thấy phiên bản lạ ngay từ đầu và trả mã 304 rồi client dừng lại, không chạy tiếp.
+
 **Bản tin (message)**
 Một đơn vị thông tin trong giao thức tự định nghĩa: một lệnh, một phản hồi hoặc một thông báo.
 
