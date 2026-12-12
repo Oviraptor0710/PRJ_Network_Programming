@@ -22,6 +22,9 @@ Số hiệu để phân biệt các dịch vụ trên cùng một máy. Server c
 **Giao thức tự định nghĩa**
 Quy ước riêng giữa client và server về dạng bản tin, ví dụ `LOGIN|user|pass`. TCP chỉ chở byte, ý nghĩa do giao thức này quy định.
 
+**Tầng giao vận và tầng ứng dụng**
+Trong mô hình mạng, tầng giao vận (TCP, UDP) lo chở byte giữa hai chương trình; tầng ứng dụng quy định các byte đó nghĩa là gì. Môn học này dùng socket, tức giao diện của tầng giao vận (TCP). Còn các lệnh `HELLO`, `LOGIN`... là giao thức tầng ứng dụng do project tự định nghĩa, chạy trên TCP. TCP không biết gì về chúng.
+
 **Bản tin (message)**
 Một đơn vị thông tin trong giao thức tự định nghĩa: một lệnh, một phản hồi hoặc một thông báo.
 
