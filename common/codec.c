@@ -30,8 +30,13 @@ static status_t decode_field(char *field) {
 
         char hex[3] = { src[1], src[2], '\0' };
         long value = strtol(hex, NULL, 16);
+        // Từ chối %00 để chặn tấn công tiêm byte rỗng (null byte injection, CWE-158).
+        // Chuỗi C kết thúc ở byte 0, nên nếu giải %00 thành '\0' thì mọi hàm xử lý sau (strlen, strcmp, strcpy, ghi log)
+        // chỉ thấy phần trước nó, còn phần sau bị bỏ qua: "ok%00<gì đó>" bị hiểu thành "ok". Kẻ tấn công lợi dụng việc
+        // bước kiểm tra và bước dùng thấy hai độ dài khác nhau để lách kiểm tra hoặc giấu dữ liệu khỏi log.
         if (value == 0) return STATUS_BAD_SYNTAX;
 
+        // value nằm trong 0..255 (đúng 2 chữ số hex) nên (char)value không mất dữ liệu: chỉ lấy byte thấp nhất.
         *dst++ = (char)value;
         src += 3;
     }
