@@ -277,7 +277,7 @@ RES|<id>|101|OK|<n>
 ROW|<id>|<chiều OUT/RET>|<flight id>|<mã hãng>|<tên hãng>|<số hiệu>|<from>|<to>|<giờ đi>|<giờ đến>|<số phút bay>|<hạng>|<giá 1 khách>|<số ghế trống>|<trạng thái chuyến>
 ```
 
-**`COMPARE|<id>|<from>|<to>|<ngày đi>|<số khách>|<hạng>`** — phiên READY. So sánh các hãng trên một tuyến trong một ngày.
+**`COMPARE|<id>|<from>|<to>|<ngày đi>|<số khách>|<hạng>`** — phiên READY. So sánh các hãng trên một tuyến trong một ngày. Mỗi `ROW` là một hãng có chuyến còn đủ ghế cho `số khách`: số chuyến, giá thấp nhất và trung bình (cho 1 khách), thời gian bay ngắn nhất (số phút) và giờ đi sớm nhất. Hãng không có chuyến phù hợp thì không xuất hiện; `n` = 0 là hợp lệ. Các trường đầu vào có ý nghĩa như ở `SEARCH`.
 
 ```
 RES|<id>|101|OK|<n>
