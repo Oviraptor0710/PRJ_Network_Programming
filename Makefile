@@ -1,9 +1,9 @@
 CC = gcc
-CFLAGS = -std=gnu11 -Wall -Wextra -Wpedantic -Wshadow -g -O0 -pthread -Icommon -Iserver -Iserver/core
-LDLIBS = -lsqlite3
+CFLAGS = -std=gnu11 -Wall -Wextra -Wpedantic -Wshadow -g -O0 -pthread -Icommon -Iserver -Iserver/core -Iserver/modules/auth
+LDLIBS = -lsqlite3 -lcrypto
 
-SRC = server/main.c server/client.c server/core/config.c server/core/dispatch.c server/core/log.c server/core/net.c server/core/db.c common/framer.c common/codec.c
-HDR = common/codec.h common/framer.h common/protocol.h common/size_limits.h common/status.h server/core/config.h server/core/dispatch.h server/core/log.h server/core/net.h server/core/db.h
+SRC = server/main.c server/client.c server/core/config.c server/core/dispatch.c server/core/log.c server/core/net.c server/core/db.c server/modules/auth/auth.c common/framer.c common/codec.c
+HDR = common/codec.h common/framer.h common/protocol.h common/size_limits.h common/status.h server/core/config.h server/core/dispatch.h server/core/log.h server/core/net.h server/core/db.h server/modules/auth/auth.h
 
 build/server: $(SRC) $(HDR)
 	mkdir -p build
