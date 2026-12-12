@@ -98,7 +98,7 @@ Kiểu này gọi là **observer** (người quan sát): bên phát không cần
 
 | Móc nối | Cách làm |
 |---|---|
-| Lệnh từ client | Mỗi module có hàm `<tên>_register()` gọi `dispatch_register("BOOK", booking_handle_book)`. `core` tra bảng khi nhận bản tin |
+| Lệnh từ client | Mỗi module có hàm `<tên>_register()` gọi `dispatch_register("BOOK", booking_handle_book)`. Handler có dạng `void f(client_t *client, const request_t *request, char *fields[], size_t field_count)`; `core` tra bảng khi nhận bản tin và tạo `request_t` (request id, tên lệnh) cho handler |
 | Route HTTP | `payment` đăng ký `http_register("/vnpay/ipn", payment_handle_ipn)` và `/vnpay/return` (đường dẫn khớp `.env.example`) |
 | Việc chạy nền | Module đăng ký `scheduler_register(booking_expire_orders, 1s)`; `payment` và `booking` cùng lo đơn `VERIFYING`: `booking` đăng ký công việc, gọi `payment_query()` rồi áp kết quả |
 | Đẩy tin cho client | `notify` tra bảng online rồi gọi `conn_send()` của `core/net`; nghiệp vụ không bao giờ gọi `send()` trực tiếp |
@@ -111,7 +111,7 @@ Kiểu này gọi là **observer** (người quan sát): bên phát không cần
 2. `core/dispatch` tra bảng lệnh, gọi `booking/handler`.
 3. `handler` tách tham số, gọi `booking/service`.
 4. `service` mở transaction (`core/db`), gọi `flight_hold_seats()` và `booking/repo`, rồi gọi `payment_create_url()`.
-5. `handler` đóng gói phản hồi và gọi `conn_send()`.
+5. `handler` đóng gói phản hồi bằng `send_response(client, request, ...)`, truyền lại `request_t` đã nhận để phản hồi mang đúng request id và log che đúng trường; hàm này gọi `conn_send()`.
 
 **Thanh toán xong:**
 1. VNPAY gọi IPN → `core/http` → `payment/handler`: kiểm chữ ký bằng `core/crypto`, ghi `payments`.
