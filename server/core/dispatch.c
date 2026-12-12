@@ -11,7 +11,6 @@
 #include "size_limits.h"
 #include "status.h"
 
-#define REPLY_OK 100
 #define MAX_EXTRA_FIELDS 4
 #define SERVER_VERSION "1.0"
 
