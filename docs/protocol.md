@@ -353,6 +353,11 @@ Trường hợp hãng hủy hoặc đổi lịch chuyến, `CANCEL_QUOTE`/`CHANG
 | `NOTIFICATIONS\|<id>\|<chỉ chưa đọc 0/1>` | `101`, mỗi `ROW`: `<notification id>\|<ORDER/TICKET/FLIGHT/REFUND/ACCOUNT>\|<giờ tạo>\|<đã đọc 0/1>\|<nội dung>` |
 | `NOTIFY_READ\|<id>\|<notification id>` | `100\|OK` |
 
+Cả hai lệnh cần phiên AUTHENTICATED.
+
+- **`NOTIFICATIONS`**: lấy danh sách thông báo của người dùng. `chỉ chưa đọc` = `1` thì chỉ trả thông báo chưa đọc, `0` thì trả tất cả. Loại thông báo cho biết nguồn: `ORDER` (đơn), `TICKET` (vé), `FLIGHT` (hãng đổi hoặc hủy chuyến), `REFUND` (hoàn tiền), `ACCOUNT` (tài khoản). Đây là kho lưu; tin `PUSH` (mục 8) chỉ là bản báo ngay lúc đang online của cùng thông báo.
+- **`NOTIFY_READ`**: đánh dấu một thông báo là đã đọc. Chỉ đánh dấu được thông báo của chính người dùng.
+
 Sau khi đăng nhập, client **NÊN** gọi `NOTIFICATIONS|<id>|1` để nhận các thông báo phát sinh lúc offline.
 
 ### 7.6. Quản trị
