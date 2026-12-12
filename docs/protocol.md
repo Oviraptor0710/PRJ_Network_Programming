@@ -433,6 +433,12 @@ Lý do che hai trường mới:
 - **Số giấy tờ** (CCCD hoặc hộ chiếu) là dữ liệu cá nhân, lộ rồi thì không thu hồi được.
 
 
+Phản hồi `RES` không mang tên lệnh (giao thức giữ nguyên dạng ở mục 6.1). Server biết dùng dòng nào của bảng nhờ `request_t` (request id và tên lệnh) mà mọi handler nhận và truyền cho `send_response` (ADR-014); không lưu "lệnh hiện tại" trong trạng thái kết nối.
+
+Tên lệnh khi tra bảng được giải mã `%XX` giống cách server giải mã (mục 3), và so không phân biệt hoa thường, nên `LOG%49N|3|hien|pw` vẫn bị che trường 3 dù server trả `301`.
+
+Nếu dòng sai cú pháp, không cắt được trường hoặc thiếu trường cần che, server che cả phần dữ liệu sau tên lệnh thay vì ghi nguyên văn.
+
 ## 12. Giới hạn bảo mật đã biết
 
 Kết nối client–server là TCP **không mã hóa**, nên mật khẩu đi trên mạng dưới dạng rõ. Mã hóa kênh (TLS) cho socket này nằm ngoài phạm vi các hàm mạng được dùng trong môn. Biện pháp: demo trên `localhost` hoặc mạng LAN tin cậy; mật khẩu vẫn được băm khi lưu; kênh ra ngoài Internet (VNPAY, SMTP) đều dùng TLS. Giới hạn này cần được nói rõ khi bảo vệ.
