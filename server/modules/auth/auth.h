@@ -15,6 +15,10 @@ typedef struct {
     char token[TOKEN_HEX_SIZE];   // 32 ký tự hex, dùng cho RESUME
 } auth_user_t;
 
+// Email có dạng gọn hợp lệ: một '@', có dấu '.' sau '@', không khoảng trắng, dưới EMAIL_SIZE byte.
+// Công khai để module khác (booking) kiểm email liên hệ cùng một quy tắc.
+bool auth_is_valid_email(const char *email);
+
 // Tạo tài khoản mới (không tự đăng nhập). phone có thể là chuỗi rỗng.
 // Lỗi: STATUS_INVALID_VALUE, STATUS_WEAK_PASSWORD, STATUS_USERNAME_TAKEN, STATUS_EMAIL_TAKEN,
 // STATUS_DATABASE_BUSY, STATUS_INTERNAL_ERROR.

@@ -42,6 +42,11 @@ sqlite3 *db_get(void) {
     return connection;
 }
 
+status_t db_status_from_sqlite(int result_code) {
+    int primary_code = result_code & 0xFF;   // bỏ phần mở rộng của mã lỗi
+    return (primary_code == SQLITE_BUSY || primary_code == SQLITE_LOCKED) ? STATUS_DATABASE_BUSY : STATUS_INTERNAL_ERROR;
+}
+
 int db_init(const char *path) {
     db_path = path;
     return db_get() == NULL ? -1 : 0;

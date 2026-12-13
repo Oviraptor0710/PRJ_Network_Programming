@@ -5,8 +5,10 @@
 #include <time.h>
 #include "dispatch.h"
 #include "auth.h"
+#include "booking.h"
 #include "codec.h"
 #include "config.h"
+#include "flight.h"
 #include "log.h"
 #include "net.h"
 #include "protocol.h"
@@ -181,6 +183,272 @@ static void handle_quit(client_t *client, const request_t *request, size_t field
     client->should_close = true;
 }
 
+// ---------- Phản hồi nhiều dòng (mã 101) ----------
+
+// Gom dòng RES và các dòng ROW vào một buffer rồi gửi bằng một lần net_send_all,
+// để tin đẩy PUSH không chen vào giữa (protocol.md mục 6.1).
+typedef struct {
+    client_t *client;
+    const request_t *request;
+    char *data;
+    size_t length;
+    size_t capacity;
+    bool failed;       // hết bộ nhớ hoặc không ghép được dòng
+} list_reply_t;
+
+static void list_reply_init(list_reply_t *reply, client_t *client, const request_t *request) {
+    memset(reply, 0, sizeof(*reply));
+    reply->client = client;
+    reply->request = request;
+}
+
+// Thêm một dòng (các trường đã đủ, kể cả "RES" hay "ROW" ở đầu) và ghi log dòng đó.
+static void list_reply_add(list_reply_t *reply, const char *const parts[], size_t part_count) {
+    if (reply->failed) return;
+
+    char line[MAX_LINE_SIZE + 1];
+    size_t line_length;
+    if (codec_join(parts, part_count, line, sizeof(line), &line_length) != STATUS_OK) {
+        log_info("list_reply: không ghép được một dòng của phản hồi %s", reply->request->command);
+        reply->failed = true;
+        return;
+    }
+    if (reply->length + line_length > reply->capacity) {
+        size_t new_capacity = reply->capacity == 0 ? MAX_LINE_SIZE : reply->capacity * 2;
+        while (new_capacity < reply->length + line_length) new_capacity *= 2;
+        char *grown = realloc(reply->data, new_capacity);
+        if (grown == NULL) {
+            reply->failed = true;
+            return;
+        }
+        reply->data = grown;
+        reply->capacity = new_capacity;
+    }
+    memcpy(reply->data + reply->length, line, line_length);
+    reply->length += line_length;
+    log_message(reply->client->socket, reply->client->peer, LOG_SEND, reply->request->command, line);
+}
+
+// Gửi cả phản hồi; lỗi ghép dòng hoặc hết bộ nhớ thì gửi 900 thay thế. Luôn giải phóng buffer.
+static void list_reply_send(list_reply_t *reply) {
+    if (reply->failed) {
+        send_response(reply->client, reply->request, STATUS_INTERNAL_ERROR, "Lỗi hệ thống", NULL, 0);
+    }
+    else if (net_send_all(reply->client->socket, reply->data, reply->length) == -1) {
+        reply->client->should_close = true;
+    }
+    free(reply->data);
+    reply->data = NULL;
+}
+
+// ---------- Đọc giá trị từ trường ----------
+
+// Số nguyên dương trong [min, max]; chỉ chữ số, không dấu, không khoảng trắng.
+static bool parse_int_in_range(const char *text, long long min, long long max, long long *value) {
+    size_t length = strlen(text);
+    if (length == 0 || length > 18) return false;
+    for (size_t i = 0; i < length; i++) {
+        if (text[i] < '0' || text[i] > '9') return false;
+    }
+    *value = atoll(text);
+    return *value >= min && *value <= max;
+}
+
+// Đúng `length` chữ in hoa hoặc chữ số, ví dụ "HAN" (length 3), "VN" (length 2)
+static bool is_code_of_length(const char *text, size_t length) {
+    if (strlen(text) != length) return false;
+    for (size_t i = 0; i < length; i++) {
+        bool is_upper = text[i] >= 'A' && text[i] <= 'Z';
+        bool is_digit = text[i] >= '0' && text[i] <= '9';
+        if (!is_upper && !is_digit) return false;
+    }
+    return true;
+}
+
+static bool is_seat_class(const char *text) {
+    return strcmp(text, "ECONOMY") == 0 || strcmp(text, "BUSINESS") == 0;
+}
+
+// Rỗng nghĩa là mặc định PRICE
+static bool parse_sort(const char *text, flight_sort_t *sort) {
+    if (text[0] == '\0' || strcmp(text, "PRICE") == 0) *sort = FLIGHT_SORT_PRICE;
+    else if (strcmp(text, "DURATION") == 0) *sort = FLIGHT_SORT_DURATION;
+    else if (strcmp(text, "DEPART") == 0) *sort = FLIGHT_SORT_DEPART;
+    else return false;
+    return true;
+}
+
+// Mã lỗi gửi cho client: lỗi nghiệp vụ (2xx) và database bận giữ nguyên, lỗi khác thành 900 (không lộ chi tiết)
+static status_t client_visible_status(status_t status) {
+    return (status < 300 || status == STATUS_DATABASE_BUSY) ? status : STATUS_INTERNAL_ERROR;
+}
+
+static const char *flight_error_text(status_t status) {
+    switch (status) {
+        case STATUS_INVALID_VALUE: return "Giá trị sai định dạng hoặc ngoài phạm vi";
+        case STATUS_FLIGHT_NOT_FOUND: return "Không có chuyến bay này";
+        case STATUS_FLIGHT_NOT_BOOKABLE: return "Chuyến bay đã hủy, đã bay hoặc còn dưới 3 giờ";
+        case STATUS_SEAT_UNAVAILABLE: return "Ghế đã có người giữ hoặc đã bán";
+        case STATUS_NOT_ENOUGH_SEATS: return "Không đủ ghế trống ở hạng đã chọn";
+        case STATUS_TOO_MANY_PENDING: return "Đã có 2 đơn đang chờ thanh toán";
+        case STATUS_DATABASE_BUSY: return "Cơ sở dữ liệu đang bận, thử lại sau";
+        default: return "Lỗi hệ thống";
+    }
+}
+
+// ---------- SEARCH ----------
+
+// Gửi RES và các dòng ROW của kết quả SEARCH. Chặng về (nếu có) bắt đầu từ chỉ số outbound_count.
+static void send_search_result(client_t *client, const request_t *request, const flight_info_t rows[],
+                               size_t outbound_count, size_t row_count) {
+    list_reply_t reply;
+    list_reply_init(&reply, client, request);
+
+    char row_count_text[16];
+    snprintf(row_count_text, sizeof(row_count_text), "%zu", row_count);
+    const char *header[] = { "RES", request->id, "101", row_count == MAX_ROW_COUNT ? "Kết quả bị cắt còn 200 dòng" : "OK",
+                             row_count_text };
+    list_reply_add(&reply, header, 5);
+
+    for (size_t i = 0; i < row_count; i++) {
+        const flight_info_t *flight = &rows[i];
+        char flight_id[24], depart[24], arrive[24], minutes[16], price[24], free_seats[16];
+        snprintf(flight_id, sizeof(flight_id), "%lld", (long long)flight->flight_id);
+        snprintf(depart, sizeof(depart), "%lld", (long long)flight->depart_at);
+        snprintf(arrive, sizeof(arrive), "%lld", (long long)flight->arrive_at);
+        snprintf(minutes, sizeof(minutes), "%d", flight->duration_minutes);
+        snprintf(price, sizeof(price), "%lld", (long long)flight->price);
+        snprintf(free_seats, sizeof(free_seats), "%d", flight->free_seats);
+
+        const char *row[] = { "ROW", request->id, i < outbound_count ? "OUT" : "RET", flight_id, flight->airline_code,
+                              flight->airline_name, flight->flight_number, flight->origin, flight->destination,
+                              depart, arrive, minutes, flight->seat_class, price, free_seats, flight->status };
+        list_reply_add(&reply, row, 16);
+    }
+    list_reply_send(&reply);
+}
+
+// SEARCH|<id>|<from>|<to>|<ngày đi>|[ngày về]|<số khách>|<hạng>|[sắp xếp]|[hãng]
+static void handle_search(client_t *client, const request_t *request, char *fields[], size_t field_count) {
+    if (!check_state(client, request, STATE_READY, STATE_AUTHENTICATED)) return;
+    if (!check_field_count(client, request, field_count, 10)) return;
+
+    const char *from = fields[2], *to = fields[3], *date_out = fields[4], *date_return = fields[5];
+    const char *seat_class = fields[7], *airline = fields[9];
+    long long passengers;
+    flight_sort_t sort;
+    int64_t out_day_start, return_day_start = 0;
+    bool has_return = date_return[0] != '\0';
+
+    bool is_valid = is_code_of_length(from, 3) && is_code_of_length(to, 3) && strcmp(from, to) != 0
+                 && flight_parse_date(date_out, &out_day_start)
+                 && (!has_return || flight_parse_date(date_return, &return_day_start))
+                 && parse_int_in_range(fields[6], 1, MAX_PASSENGERS, &passengers)
+                 && is_seat_class(seat_class) && parse_sort(fields[8], &sort)
+                 && (airline[0] == '\0' || is_code_of_length(airline, 2));
+    if (is_valid && has_return && return_day_start < out_day_start) is_valid = false;
+    // Ngày đã qua hẳn thì không có gì để tìm (protocol.md mục 6.3, mã 200)
+    if (is_valid && out_day_start + 86400 <= (int64_t)time(NULL)) is_valid = false;
+    if (!is_valid) {
+        const char *text = (is_code_of_length(from, 3) && strcmp(from, to) == 0)
+                               ? "Điểm đi và điểm đến phải khác nhau" : "Giá trị sai định dạng hoặc ngoài phạm vi";
+        send_error(client, request, STATUS_INVALID_VALUE, text);
+        return;
+    }
+
+    flight_info_t *rows = calloc(MAX_ROW_COUNT, sizeof(*rows));
+    if (rows == NULL) {
+        send_error(client, request, STATUS_INTERNAL_ERROR, "Lỗi hệ thống");
+        return;
+    }
+    size_t outbound_count = 0, return_count = 0;
+    status_t status = flight_search(from, to, out_day_start, (int)passengers, seat_class, sort, airline,
+                                    rows, MAX_ROW_COUNT, &outbound_count);
+    if (status == STATUS_OK && has_return) {
+        status = flight_search(to, from, return_day_start, (int)passengers, seat_class, sort, airline,
+                               rows + outbound_count, MAX_ROW_COUNT - outbound_count, &return_count);
+    }
+    if (status != STATUS_OK) {
+        send_error(client, request, client_visible_status(status), flight_error_text(status));
+    }
+    else {
+        send_search_result(client, request, rows, outbound_count, outbound_count + return_count);
+    }
+    free(rows);
+}
+
+// ---------- BOOK ----------
+
+#define BOOK_FIXED_FIELD_COUNT 7       // BOOK, id, hạng, email, chuyến đi, chuyến về, n
+#define BOOK_PASSENGER_FIELD_COUNT 5   // họ tên, ngày sinh, số giấy tờ, ghế đi, ghế về
+
+static void send_booking_result(client_t *client, const request_t *request, const booking_result_t *result) {
+    list_reply_t reply;
+    list_reply_init(&reply, client, request);
+
+    char item_count[16], order_id[24], total[24], expires[24];
+    snprintf(item_count, sizeof(item_count), "%zu", result->item_count);
+    snprintf(order_id, sizeof(order_id), "%lld", (long long)result->order_id);
+    snprintf(total, sizeof(total), "%lld", (long long)result->total_amount);
+    snprintf(expires, sizeof(expires), "%lld", (long long)result->hold_expires_at);
+    const char *header[] = { "RES", request->id, "101", "OK", item_count, result->code, order_id, total, expires };
+    list_reply_add(&reply, header, 9);
+
+    for (size_t i = 0; i < result->item_count; i++) {
+        const booking_item_t *item = &result->items[i];
+        char passenger_number[16], flight_id[24], price[24];
+        snprintf(passenger_number, sizeof(passenger_number), "%zu", item->passenger_number);
+        snprintf(flight_id, sizeof(flight_id), "%lld", (long long)item->flight_id);
+        snprintf(price, sizeof(price), "%lld", (long long)item->price);
+        const char *row[] = { "ROW", request->id, passenger_number, item->is_return ? "RET" : "OUT", flight_id,
+                              item->seat_no, price };
+        list_reply_add(&reply, row, 7);
+    }
+    list_reply_send(&reply);
+}
+
+// BOOK|<id>|<hạng>|<email>|<flight id đi>|[flight id về]|<n>| rồi n nhóm: <họ tên>|[ngày sinh]|[số giấy tờ]|[ghế đi]|[ghế về]
+static void handle_book(client_t *client, const request_t *request, char *fields[], size_t field_count) {
+    if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
+    if (field_count < BOOK_FIXED_FIELD_COUNT) {
+        send_error(client, request, STATUS_WRONG_FIELD_COUNT, "Sai số trường của lệnh");
+        return;
+    }
+    long long passenger_count;
+    if (!parse_int_in_range(fields[6], 1, MAX_PASSENGERS, &passenger_count)) {
+        send_error(client, request, STATUS_INVALID_VALUE, flight_error_text(STATUS_INVALID_VALUE));
+        return;
+    }
+    if (!check_field_count(client, request, field_count,
+                           BOOK_FIXED_FIELD_COUNT + BOOK_PASSENGER_FIELD_COUNT * (size_t)passenger_count)) return;
+
+    booking_request_t booking = { .seat_class = fields[2], .contact_email = fields[3],
+                                  .passenger_count = (size_t)passenger_count };
+    long long flight_out, flight_return = 0;
+    bool is_valid = parse_int_in_range(fields[4], 1, INT64_MAX, &flight_out)
+                 && (fields[5][0] == '\0' || parse_int_in_range(fields[5], 1, INT64_MAX, &flight_return));
+    if (!is_valid) {
+        send_error(client, request, STATUS_INVALID_VALUE, flight_error_text(STATUS_INVALID_VALUE));
+        return;
+    }
+    booking.flight_out = flight_out;
+    booking.flight_return = flight_return;
+    for (size_t p = 0; p < booking.passenger_count; p++) {
+        char **group = &fields[BOOK_FIXED_FIELD_COUNT + BOOK_PASSENGER_FIELD_COUNT * p];
+        booking.passengers[p] = (passenger_input_t){ .full_name = group[0], .birth_date = group[1],
+                                                     .identity_number = group[2], .seat_out = group[3],
+                                                     .seat_return = group[4] };
+    }
+
+    booking_result_t result;
+    status_t status = booking_create(client->user_id, &booking, &result);
+    if (status != STATUS_OK) {
+        send_error(client, request, client_visible_status(status), flight_error_text(status));
+        return;
+    }
+    send_booking_result(client, request, &result);
+}
+
 void dispatch_command(client_t *client, char *fields[], size_t field_count) {
     const char *command = fields[0];
     if (field_count < 2 || command[0] == '\0' || strlen(command) >= COMMAND_NAME_SIZE
@@ -209,6 +477,12 @@ void dispatch_command(client_t *client, char *fields[], size_t field_count) {
     }
     else if (strcmp(command, "QUIT") == 0) {
         handle_quit(client, &request, field_count);
+    }
+    else if (strcmp(command, "SEARCH") == 0) {
+        handle_search(client, &request, fields, field_count);
+    }
+    else if (strcmp(command, "BOOK") == 0) {
+        handle_book(client, &request, fields, field_count);
     }
     else {
         send_error(client, &request, STATUS_UNKNOWN_COMMAND, "Lệnh không tồn tại");

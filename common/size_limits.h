@@ -31,6 +31,11 @@
 #define SEAT_NUMBER_SIZE 5             // ví dụ 12A
 #define BOOKING_CODE_SIZE 7        // mã đặt chỗ 6 ký tự
 #define TICKET_NUMBER_SIZE 14          // số vé 13 chữ số
+#define AIRLINE_NAME_SIZE 41           // tên hãng tối đa 40 byte
+#define SEAT_CLASS_SIZE 9              // "ECONOMY", "BUSINESS"
+#define FLIGHT_STATUS_SIZE 12          // dài nhất: "RESCHEDULED"
+#define MAX_PASSENGERS 9               // số khách tối đa một lần đặt (docs/protocol.md mục 7.3)
+#define MAX_ROW_COUNT 200              // số dòng ROW tối đa trong một phản hồi (docs/protocol.md mục 4)
 
 // Phiên, thanh toán và phản hồi
 #define TOKEN_HEX_SIZE 33          // 128 bit = 32 ký tự hex

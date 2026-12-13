@@ -47,7 +47,7 @@ static bool is_printable_password(const char *password) {
 }
 
 // Kiểm tra gọn: có đúng một '@', phần trước và sau không rỗng, phần sau có dấu '.', không khoảng trắng
-static bool is_valid_email(const char *email) {
+bool auth_is_valid_email(const char *email) {
     size_t len = strlen(email);
     if (len < 3 || len >= EMAIL_SIZE) return false;
     const char *at = strchr(email, '@');
@@ -87,15 +87,11 @@ static bool make_token(char *out) {
     return true;
 }
 
-static status_t status_from_sqlite(int rc) {
-    return (rc == SQLITE_BUSY || rc == SQLITE_LOCKED) ? STATUS_DATABASE_BUSY : STATUS_INTERNAL_ERROR;
-}
-
 // ---------- REGISTER ----------
 
 status_t auth_register(const char *username, const char *email, const char *password,
                        const char *phone, int64_t *user_id) {
-    if (!is_valid_username(username) || !is_valid_email(email) || !is_valid_phone(phone)) {
+    if (!is_valid_username(username) || !auth_is_valid_email(email) || !is_valid_phone(phone)) {
         return STATUS_INVALID_VALUE;
     }
     size_t password_len = strlen(password);
@@ -148,7 +144,7 @@ status_t auth_register(const char *username, const char *email, const char *pass
     }
     else {
         log_info("auth: step INSERT users: %s", sqlite3_errmsg(db));
-        status = status_from_sqlite(rc);
+        status = db_status_from_sqlite(rc);
     }
 
 cleanup:
@@ -179,7 +175,7 @@ static status_t find_user(const char *username, auth_user_t *user, unsigned char
     }
     else if (rc != SQLITE_ROW) {
         log_info("auth: step SELECT users: %s", sqlite3_errmsg(db));
-        status = status_from_sqlite(rc);
+        status = db_status_from_sqlite(rc);
     }
     else if (sqlite3_column_bytes(stmt, 3) != HASH_BYTES || sqlite3_column_bytes(stmt, 4) != SALT_BYTES) {
         log_info("auth: hash hoặc salt của '%s' sai độ dài", username);
