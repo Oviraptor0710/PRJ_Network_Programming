@@ -47,7 +47,7 @@ static bool is_printable_password(const char *password) {
 }
 
 // Kiểm tra gọn: có đúng một '@', phần trước và sau không rỗng, phần sau có dấu '.', không khoảng trắng
-static bool is_valid_email(const char *email) {
+bool auth_is_valid_email(const char *email) {
     size_t len = strlen(email);
     if (len < 3 || len >= EMAIL_SIZE) return false;
     const char *at = strchr(email, '@');
@@ -91,7 +91,7 @@ static bool make_token(char *out) {
 
 status_t auth_register(const char *username, const char *email, const char *password,
                        const char *phone, int64_t *user_id) {
-    if (!is_valid_username(username) || !is_valid_email(email) || !is_valid_phone(phone)) {
+    if (!is_valid_username(username) || !auth_is_valid_email(email) || !is_valid_phone(phone)) {
         return STATUS_INVALID_VALUE;
     }
     size_t password_len = strlen(password);
