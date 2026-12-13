@@ -53,4 +53,19 @@ status_t flight_search(const char *origin, const char *destination, int64_t day_
                        const char *seat_class, flight_sort_t sort, const char *airline_code,
                        flight_info_t rows[], size_t max_rows, size_t *row_count);
 
+// Dưới đây là các hàm dùng chung một transaction với module gọi (booking mở transaction rồi truyền db xuống).
+
+// Đọc chuyến và kiểm tra còn bán được.
+// Lỗi: STATUS_FLIGHT_NOT_FOUND, STATUS_FLIGHT_NOT_BOOKABLE (hủy, đã bay hoặc còn dưới 3 giờ).
+status_t flight_get_bookable(sqlite3 *db, int64_t flight_id, flight_brief_t *brief);
+
+// Giá một khách của chuyến ở hạng seat_class. Lỗi: STATUS_NOT_FOUND nếu chuyến không bán hạng này.
+status_t flight_get_fare(sqlite3 *db, int64_t flight_id, const char *seat_class, int64_t *price);
+
+// Giữ một ghế cho đơn order_id. requested_seat_no rỗng thì lấy ghế trống đầu tiên của hạng.
+// Thành công: ghi seat_id và số ghế.
+// Lỗi: STATUS_SEAT_UNAVAILABLE (ghế chọn đã có người giữ hoặc không tồn tại), STATUS_NOT_ENOUGH_SEATS (hết ghế).
+status_t flight_hold_seat(sqlite3 *db, int64_t flight_id, const char *seat_class, const char *requested_seat_no,
+                          int64_t order_id, int64_t *seat_id, char seat_no[SEAT_NUMBER_SIZE]);
+
 #endif
