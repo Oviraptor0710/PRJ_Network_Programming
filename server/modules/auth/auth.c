@@ -87,10 +87,6 @@ static bool make_token(char *out) {
     return true;
 }
 
-static status_t status_from_sqlite(int rc) {
-    return (rc == SQLITE_BUSY || rc == SQLITE_LOCKED) ? STATUS_DATABASE_BUSY : STATUS_INTERNAL_ERROR;
-}
-
 // ---------- REGISTER ----------
 
 status_t auth_register(const char *username, const char *email, const char *password,
@@ -148,7 +144,7 @@ status_t auth_register(const char *username, const char *email, const char *pass
     }
     else {
         log_info("auth: step INSERT users: %s", sqlite3_errmsg(db));
-        status = status_from_sqlite(rc);
+        status = db_status_from_sqlite(rc);
     }
 
 cleanup:
@@ -179,7 +175,7 @@ static status_t find_user(const char *username, auth_user_t *user, unsigned char
     }
     else if (rc != SQLITE_ROW) {
         log_info("auth: step SELECT users: %s", sqlite3_errmsg(db));
-        status = status_from_sqlite(rc);
+        status = db_status_from_sqlite(rc);
     }
     else if (sqlite3_column_bytes(stmt, 3) != HASH_BYTES || sqlite3_column_bytes(stmt, 4) != SALT_BYTES) {
         log_info("auth: hash hoặc salt của '%s' sai độ dài", username);
