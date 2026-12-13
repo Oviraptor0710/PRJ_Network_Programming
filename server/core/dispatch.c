@@ -5,6 +5,7 @@
 #include <time.h>
 #include "dispatch.h"
 #include "auth.h"
+#include "booking.h"
 #include "codec.h"
 #include "config.h"
 #include "flight.h"
@@ -376,6 +377,78 @@ static void handle_search(client_t *client, const request_t *request, char *fiel
     free(rows);
 }
 
+// ---------- BOOK ----------
+
+#define BOOK_FIXED_FIELD_COUNT 7       // BOOK, id, hạng, email, chuyến đi, chuyến về, n
+#define BOOK_PASSENGER_FIELD_COUNT 5   // họ tên, ngày sinh, số giấy tờ, ghế đi, ghế về
+
+static void send_booking_result(client_t *client, const request_t *request, const booking_result_t *result) {
+    list_reply_t reply;
+    list_reply_init(&reply, client, request);
+
+    char item_count[16], order_id[24], total[24], expires[24];
+    snprintf(item_count, sizeof(item_count), "%zu", result->item_count);
+    snprintf(order_id, sizeof(order_id), "%lld", (long long)result->order_id);
+    snprintf(total, sizeof(total), "%lld", (long long)result->total_amount);
+    snprintf(expires, sizeof(expires), "%lld", (long long)result->hold_expires_at);
+    const char *header[] = { "RES", request->id, "101", "OK", item_count, result->code, order_id, total, expires };
+    list_reply_add(&reply, header, 9);
+
+    for (size_t i = 0; i < result->item_count; i++) {
+        const booking_item_t *item = &result->items[i];
+        char passenger_number[16], flight_id[24], price[24];
+        snprintf(passenger_number, sizeof(passenger_number), "%zu", item->passenger_number);
+        snprintf(flight_id, sizeof(flight_id), "%lld", (long long)item->flight_id);
+        snprintf(price, sizeof(price), "%lld", (long long)item->price);
+        const char *row[] = { "ROW", request->id, passenger_number, item->is_return ? "RET" : "OUT", flight_id,
+                              item->seat_no, price };
+        list_reply_add(&reply, row, 7);
+    }
+    list_reply_send(&reply);
+}
+
+// BOOK|<id>|<hạng>|<email>|<flight id đi>|[flight id về]|<n>| rồi n nhóm: <họ tên>|[ngày sinh]|[số giấy tờ]|[ghế đi]|[ghế về]
+static void handle_book(client_t *client, const request_t *request, char *fields[], size_t field_count) {
+    if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
+    if (field_count < BOOK_FIXED_FIELD_COUNT) {
+        send_error(client, request, STATUS_WRONG_FIELD_COUNT, "Sai số trường của lệnh");
+        return;
+    }
+    long long passenger_count;
+    if (!parse_int_in_range(fields[6], 1, MAX_PASSENGERS, &passenger_count)) {
+        send_error(client, request, STATUS_INVALID_VALUE, flight_error_text(STATUS_INVALID_VALUE));
+        return;
+    }
+    if (!check_field_count(client, request, field_count,
+                           BOOK_FIXED_FIELD_COUNT + BOOK_PASSENGER_FIELD_COUNT * (size_t)passenger_count)) return;
+
+    booking_request_t booking = { .seat_class = fields[2], .contact_email = fields[3],
+                                  .passenger_count = (size_t)passenger_count };
+    long long flight_out, flight_return = 0;
+    bool is_valid = parse_int_in_range(fields[4], 1, INT64_MAX, &flight_out)
+                 && (fields[5][0] == '\0' || parse_int_in_range(fields[5], 1, INT64_MAX, &flight_return));
+    if (!is_valid) {
+        send_error(client, request, STATUS_INVALID_VALUE, flight_error_text(STATUS_INVALID_VALUE));
+        return;
+    }
+    booking.flight_out = flight_out;
+    booking.flight_return = flight_return;
+    for (size_t p = 0; p < booking.passenger_count; p++) {
+        char **group = &fields[BOOK_FIXED_FIELD_COUNT + BOOK_PASSENGER_FIELD_COUNT * p];
+        booking.passengers[p] = (passenger_input_t){ .full_name = group[0], .birth_date = group[1],
+                                                     .identity_number = group[2], .seat_out = group[3],
+                                                     .seat_return = group[4] };
+    }
+
+    booking_result_t result;
+    status_t status = booking_create(client->user_id, &booking, &result);
+    if (status != STATUS_OK) {
+        send_error(client, request, client_visible_status(status), flight_error_text(status));
+        return;
+    }
+    send_booking_result(client, request, &result);
+}
+
 void dispatch_command(client_t *client, char *fields[], size_t field_count) {
     const char *command = fields[0];
     if (field_count < 2 || command[0] == '\0' || strlen(command) >= COMMAND_NAME_SIZE
@@ -407,6 +480,9 @@ void dispatch_command(client_t *client, char *fields[], size_t field_count) {
     }
     else if (strcmp(command, "SEARCH") == 0) {
         handle_search(client, &request, fields, field_count);
+    }
+    else if (strcmp(command, "BOOK") == 0) {
+        handle_book(client, &request, fields, field_count);
     }
     else {
         send_error(client, &request, STATUS_UNKNOWN_COMMAND, "Lệnh không tồn tại");
