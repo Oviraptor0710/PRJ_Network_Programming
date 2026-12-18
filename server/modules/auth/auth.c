@@ -15,11 +15,16 @@
 #define SALT_BYTES 16
 #define HASH_BYTES 32
 
-// Mỗi kết nối có tối đa một phiên nên MAX_CLIENTS ô là đủ
+#define SESSION_TTL_SECONDS (24 * 60 * 60)   // docs/protocol.md mục 5.2: token hết hạn sau 24 giờ
+
+// Phiên của một tài khoản. Khi kết nối rớt, phiên được giữ lại (socket = -1) để client RESUME.
 typedef struct {
     bool in_use;
     int64_t user_id;
-    int socket;
+    char username[USERNAME_SIZE];   // chép từ lúc đăng nhập để RESUME không phải đọc lại database
+    bool is_admin;
+    int socket;                     // -1: kết nối đã rớt, phiên chỉ còn chờ RESUME
+    time_t expires_at;              // giờ Unix; quá mốc này thì token không dùng được nữa
     char token[TOKEN_HEX_SIZE];
 } session_t;
 
@@ -204,10 +209,23 @@ static void kick_session(session_t *old_session) {
     log_info("fd=%d KICKED user_id=%lld", old_session->socket, (long long)old_session->user_id);
 }
 
-// Ghi nhận phiên mới; nếu tài khoản đang có phiên ở kết nối khác thì ngắt kết nối đó.
-static status_t open_session(int64_t user_id, int socket, char *token) {
-    if (!make_token(token)) return STATUS_INTERNAL_ERROR;
+// Gọi khi đang giữ sessions_lock.
+static void fill_session(session_t *session, const auth_user_t *user, int socket, time_t now) {
+    session->in_use = true;
+    session->user_id = user->user_id;
+    snprintf(session->username, sizeof(session->username), "%s", user->username);
+    session->is_admin = user->is_admin;
+    session->socket = socket;
+    session->expires_at = now + SESSION_TTL_SECONDS;
+    snprintf(session->token, sizeof(session->token), "%s", user->token);
+}
 
+// Ghi nhận phiên mới (sinh token ghi vào user->token); nếu tài khoản đang có phiên ở kết nối khác
+// thì ngắt kết nối đó, nếu đang có phiên chờ RESUME thì bỏ phiên đó.
+static status_t open_session(auth_user_t *user, int socket) {
+    if (!make_token(user->token)) return STATUS_INTERNAL_ERROR;
+
+    time_t now = time(NULL);
     status_t status = STATUS_OK;
     session_t *free_slot = NULL;
     pthread_mutex_lock(&sessions_lock);
@@ -216,7 +234,7 @@ static status_t open_session(int64_t user_id, int socket, char *token) {
         if (!session->in_use) {
             if (free_slot == NULL) free_slot = session;
         }
-        else if (session->user_id == user_id) {
+        else if (session->user_id == user->user_id) {
             if (session->socket != socket) kick_session(session);
             session->in_use = false;
             if (free_slot == NULL) free_slot = session;
@@ -226,10 +244,7 @@ static status_t open_session(int64_t user_id, int socket, char *token) {
         status = STATUS_INTERNAL_ERROR;
     }
     else {
-        free_slot->in_use = true;
-        free_slot->user_id = user_id;
-        free_slot->socket = socket;
-        snprintf(free_slot->token, sizeof(free_slot->token), "%s", token);
+        fill_session(free_slot, user, socket, now);
     }
     pthread_mutex_unlock(&sessions_lock);
     return status;
@@ -253,7 +268,7 @@ status_t auth_login(const char *username, const char *password, int socket, auth
     if (!hash_password(password, salt, given_hash)) return STATUS_INTERNAL_ERROR;
     if (CRYPTO_memcmp(given_hash, stored_hash, HASH_BYTES) != 0) return STATUS_BAD_CREDENTIALS;
 
-    return open_session(user->user_id, socket, user->token);
+    return open_session(user, socket);
 }
 
 void auth_logout(int64_t user_id, int socket) {
