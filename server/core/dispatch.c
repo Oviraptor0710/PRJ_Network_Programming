@@ -75,6 +75,19 @@ static bool check_state(client_t *client, const request_t *request, session_stat
     return false;
 }
 
+// Số trường mong đợi của từng lệnh, tính cả tên lệnh và request id (docs/protocol.md).
+// BOOK có số trường thay đổi theo số hành khách nên dùng BOOK_*_FIELD_COUNT riêng bên dưới.
+typedef enum {
+    HELLO_EXPECTED_FIELD_COUNT    = 4,   // HELLO, id, phiên bản, tên client
+    PING_EXPECTED_FIELD_COUNT     = 2,   // PING, id
+    RESUME_EXPECTED_FIELD_COUNT   = 3,   // RESUME, id, token
+    REGISTER_EXPECTED_FIELD_COUNT = 6,   // REGISTER, id, username, email, password, phone
+    LOGIN_EXPECTED_FIELD_COUNT    = 4,   // LOGIN, id, username, password
+    LOGOUT_EXPECTED_FIELD_COUNT   = 2,   // LOGOUT, id
+    QUIT_EXPECTED_FIELD_COUNT     = 2,   // QUIT, id
+    SEARCH_EXPECTED_FIELD_COUNT   = 10   // SEARCH, id, from, to, ngày đi, ngày về, số khách, hạng, sắp xếp, hãng
+} expected_field_count_t;
+
 // Trả false (và đã gửi lỗi) nếu số trường khác expected_count.
 static bool check_field_count(client_t *client, const request_t *request, size_t field_count, size_t expected_count) {
     if (field_count == expected_count) return true;
@@ -85,7 +98,7 @@ static bool check_field_count(client_t *client, const request_t *request, size_t
 // HELLO|<id>|<phiên bản giao thức>|<tên client>
 static void handle_hello(client_t *client, const request_t *request, char *fields[], size_t field_count) {
     if (!check_state(client, request, STATE_CONNECTED, STATE_CONNECTED)) return;
-    if (!check_field_count(client, request, field_count, 4)) return;
+    if (!check_field_count(client, request, field_count, HELLO_EXPECTED_FIELD_COUNT)) return;
 
     if (strcmp(fields[2], PROTOCOL_VERSION) != 0) {
         send_error(client, request, STATUS_NEED_HELLO, "Phiên bản giao thức không được hỗ trợ");
@@ -104,13 +117,14 @@ static void handle_hello(client_t *client, const request_t *request, char *field
 // PING|<id>
 static void handle_ping(client_t *client, const request_t *request, size_t field_count) {
     if (!check_state(client, request, STATE_READY, STATE_AUTHENTICATED)) return;
-    if (!check_field_count(client, request, field_count, 2)) return;
+    if (!check_field_count(client, request, field_count, PING_EXPECTED_FIELD_COUNT)) return;
 
     char now[32];
     snprintf(now, sizeof(now), "%ld", (long)time(NULL));
     const char *extra[] = { now };
     send_response(client, request, REPLY_OK, "PONG", extra, 1);
 }
+
 
 // Chữ tiếng Việt cho mã lỗi của auth
 static const char *account_error_text(status_t status) {
@@ -120,15 +134,37 @@ static const char *account_error_text(status_t status) {
         case STATUS_EMAIL_TAKEN: return "Email đã có";
         case STATUS_BAD_CREDENTIALS: return "Sai tên đăng nhập hoặc mật khẩu";
         case STATUS_WEAK_PASSWORD: return "Mật khẩu phải có ít nhất 8 ký tự";
+        case STATUS_SESSION_INVALID: return "Phiên không hợp lệ hoặc đã hết hạn";
         case STATUS_DATABASE_BUSY: return "Cơ sở dữ liệu đang bận, thử lại sau";
         default: return "Lỗi hệ thống";
     }
 }
 
+// RESUME|<id>|<token>
+static void handle_resume(client_t *client, const request_t *request, char *fields[], size_t field_count) {
+    if (!check_state(client, request, STATE_READY, STATE_READY)) return;
+    if (!check_field_count(client, request, field_count, RESUME_EXPECTED_FIELD_COUNT)) return;
+
+    auth_user_t user;
+    status_t status = auth_resume(fields[2], client->socket, &user);
+    if (status != STATUS_OK) {
+        send_error(client, request, status < 300 || status == STATUS_DATABASE_BUSY ? status : STATUS_INTERNAL_ERROR,
+                   account_error_text(status));
+        return;
+    }
+    client->state = STATE_AUTHENTICATED;
+    client->user_id = user.user_id;
+
+    char user_id_text[24];
+    snprintf(user_id_text, sizeof(user_id_text), "%lld", (long long)user.user_id);
+    const char *extra[] = { user_id_text, user.username, user.is_admin ? "1" : "0", user.token };
+    send_response(client, request, REPLY_OK, "OK", extra, 4);
+}
+
 // REGISTER|<id>|<username>|<email>|<password>|[phone]
 static void handle_register(client_t *client, const request_t *request, char *fields[], size_t field_count) {
     if (!check_state(client, request, STATE_READY, STATE_READY)) return;
-    if (!check_field_count(client, request, field_count, 6)) return;
+    if (!check_field_count(client, request, field_count, REGISTER_EXPECTED_FIELD_COUNT)) return;
 
     int64_t user_id;
     status_t status = auth_register(fields[2], fields[3], fields[4], fields[5], &user_id);
@@ -147,7 +183,7 @@ static void handle_register(client_t *client, const request_t *request, char *fi
 // LOGIN|<id>|<username>|<password>
 static void handle_login(client_t *client, const request_t *request, char *fields[], size_t field_count) {
     if (!check_state(client, request, STATE_READY, STATE_READY)) return;
-    if (!check_field_count(client, request, field_count, 4)) return;
+    if (!check_field_count(client, request, field_count, LOGIN_EXPECTED_FIELD_COUNT)) return;
 
     auth_user_t user;
     status_t status = auth_login(fields[2], fields[3], client->socket, &user);
@@ -168,7 +204,7 @@ static void handle_login(client_t *client, const request_t *request, char *field
 // LOGOUT|<id>
 static void handle_logout(client_t *client, const request_t *request, size_t field_count) {
     if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
-    if (!check_field_count(client, request, field_count, 2)) return;
+    if (!check_field_count(client, request, field_count, LOGOUT_EXPECTED_FIELD_COUNT)) return;
 
     auth_logout(client->user_id, client->socket);
     client->state = STATE_READY;
@@ -177,7 +213,7 @@ static void handle_logout(client_t *client, const request_t *request, size_t fie
 
 // QUIT|<id>: dùng được ở mọi trạng thái
 static void handle_quit(client_t *client, const request_t *request, size_t field_count) {
-    if (!check_field_count(client, request, field_count, 2)) return;
+    if (!check_field_count(client, request, field_count, QUIT_EXPECTED_FIELD_COUNT)) return;
 
     send_response(client, request, REPLY_OK, "BYE", NULL, 0);
     client->should_close = true;
@@ -331,7 +367,7 @@ static void send_search_result(client_t *client, const request_t *request, const
 // SEARCH|<id>|<from>|<to>|<ngày đi>|[ngày về]|<số khách>|<hạng>|[sắp xếp]|[hãng]
 static void handle_search(client_t *client, const request_t *request, char *fields[], size_t field_count) {
     if (!check_state(client, request, STATE_READY, STATE_AUTHENTICATED)) return;
-    if (!check_field_count(client, request, field_count, 10)) return;
+    if (!check_field_count(client, request, field_count, SEARCH_EXPECTED_FIELD_COUNT)) return;
 
     const char *from = fields[2], *to = fields[3], *date_out = fields[4], *date_return = fields[5];
     const char *seat_class = fields[7], *airline = fields[9];
@@ -471,6 +507,9 @@ void dispatch_command(client_t *client, char *fields[], size_t field_count) {
     }
     else if (strcmp(command, "LOGIN") == 0) {
         handle_login(client, &request, fields, field_count);
+    }
+    else if (strcmp(command, "RESUME") == 0) {
+        handle_resume(client, &request, fields, field_count);
     }
     else if (strcmp(command, "LOGOUT") == 0) {
         handle_logout(client, &request, field_count);

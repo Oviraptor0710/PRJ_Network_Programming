@@ -87,7 +87,7 @@ void handle_client(int client_socket) {
     }
     // Phải gỡ phiên trước khi net.c đóng socket, kẻo fd bị tái dùng mà phiên cũ còn trỏ vào nó
     if (client.state == STATE_AUTHENTICATED) {
-        auth_logout(client.user_id, client_socket);
+        auth_detach(client.user_id, client_socket);
     }
     log_info("fd=%d %s CLOSE", client_socket, client.peer);
 }

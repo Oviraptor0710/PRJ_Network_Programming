@@ -15,11 +15,16 @@
 #define SALT_BYTES 16
 #define HASH_BYTES 32
 
-// Mỗi kết nối có tối đa một phiên nên MAX_CLIENTS ô là đủ
+#define SESSION_TTL_SECONDS (24 * 60 * 60)   // docs/protocol.md mục 5.2: token hết hạn sau 24 giờ
+
+// Phiên của một tài khoản. Khi kết nối rớt, phiên được giữ lại (socket = -1) để client RESUME.
 typedef struct {
     bool in_use;
     int64_t user_id;
-    int socket;
+    char username[USERNAME_SIZE];   // chép từ lúc đăng nhập để RESUME không phải đọc lại database
+    bool is_admin;
+    int socket;                     // -1: kết nối đã rớt, phiên chỉ còn chờ RESUME
+    time_t expires_at;              // giờ Unix; quá mốc này thì token không dùng được nữa
     char token[TOKEN_HEX_SIZE];
 } session_t;
 
@@ -197,6 +202,7 @@ cleanup:
 
 // Gọi khi đang giữ sessions_lock: ngắt kết nối cũ của cùng tài khoản.
 static void kick_session(session_t *old_session) {
+    if (old_session->socket < 0) return;   // đang chờ RESUME, không có kết nối để ngắt
     const char *line = "PUSH|SESSION|KICKED|Tai khoan dang nhap o noi khac\n";
     // Không chặn nếu máy kia chậm; shutdown làm recv của luồng cũ trả 0 nên luồng đó tự dọn dẹp
     send(old_session->socket, line, strlen(line), MSG_NOSIGNAL | MSG_DONTWAIT);
@@ -204,32 +210,50 @@ static void kick_session(session_t *old_session) {
     log_info("fd=%d KICKED user_id=%lld", old_session->socket, (long long)old_session->user_id);
 }
 
-// Ghi nhận phiên mới; nếu tài khoản đang có phiên ở kết nối khác thì ngắt kết nối đó.
-static status_t open_session(int64_t user_id, int socket, char *token) {
-    if (!make_token(token)) return STATUS_INTERNAL_ERROR;
+// Gọi khi đang giữ sessions_lock.
+static void fill_session(session_t *session, const auth_user_t *user, int socket, time_t now) {
+    session->in_use = true;
+    session->user_id = user->user_id;
+    snprintf(session->username, sizeof(session->username), "%s", user->username);
+    session->is_admin = user->is_admin;
+    session->socket = socket;
+    session->expires_at = now + SESSION_TTL_SECONDS;
+    snprintf(session->token, sizeof(session->token), "%s", user->token);
+}
 
+// Ghi nhận phiên mới (sinh token ghi vào user->token); nếu tài khoản đang có phiên ở kết nối khác
+// thì ngắt kết nối đó, nếu đang có phiên chờ RESUME thì bỏ phiên đó.
+static status_t open_session(auth_user_t *user, int socket) {
+    if (!make_token(user->token)) return STATUS_INTERNAL_ERROR;
+
+    time_t now = time(NULL);
     status_t status = STATUS_OK;
     session_t *free_slot = NULL;
+    session_t *oldest_waiting = NULL;   // phiên chờ RESUME sắp hết hạn nhất, nhường chỗ khi bảng đầy
     pthread_mutex_lock(&sessions_lock);
     for (int i = 0; i < MAX_CLIENTS; i++) {
         session_t *session = &sessions[i];
+        if (session->in_use && session->socket < 0 && session->expires_at <= now) {
+            session->in_use = false;   // phiên chờ RESUME đã hết hạn
+        }
         if (!session->in_use) {
             if (free_slot == NULL) free_slot = session;
         }
-        else if (session->user_id == user_id) {
+        else if (session->user_id == user->user_id) {
             if (session->socket != socket) kick_session(session);
             session->in_use = false;
             if (free_slot == NULL) free_slot = session;
         }
+        else if (session->socket < 0 && (oldest_waiting == NULL || session->expires_at < oldest_waiting->expires_at)) {
+            oldest_waiting = session;
+        }
     }
+    if (free_slot == NULL) free_slot = oldest_waiting;
     if (free_slot == NULL) {
         status = STATUS_INTERNAL_ERROR;
     }
     else {
-        free_slot->in_use = true;
-        free_slot->user_id = user_id;
-        free_slot->socket = socket;
-        snprintf(free_slot->token, sizeof(free_slot->token), "%s", token);
+        fill_session(free_slot, user, socket, now);
     }
     pthread_mutex_unlock(&sessions_lock);
     return status;
@@ -253,7 +277,49 @@ status_t auth_login(const char *username, const char *password, int socket, auth
     if (!hash_password(password, salt, given_hash)) return STATUS_INTERNAL_ERROR;
     if (CRYPTO_memcmp(given_hash, stored_hash, HASH_BYTES) != 0) return STATUS_BAD_CREDENTIALS;
 
-    return open_session(user->user_id, socket, user->token);
+    return open_session(user, socket);
+}
+
+// ---------- RESUME ----------
+
+status_t auth_resume(const char *token, int socket, auth_user_t *user) {
+    // Token sai độ dài chắc chắn không khớp; cũng giữ cho CRYPTO_memcmp bên dưới không đọc quá buffer
+    if (strlen(token) != TOKEN_HEX_SIZE - 1) return STATUS_SESSION_INVALID;
+
+    char new_token[TOKEN_HEX_SIZE];
+    if (!make_token(new_token)) return STATUS_INTERNAL_ERROR;
+
+    time_t now = time(NULL);
+    status_t status = STATUS_OK;
+    pthread_mutex_lock(&sessions_lock);
+    // Duyệt hết, không dừng sớm, để thời gian không tiết lộ token khớp ở ô nào
+    session_t *found = NULL;
+    for (int i = 0; i < MAX_CLIENTS; i++) {
+        if (sessions[i].in_use && CRYPTO_memcmp(sessions[i].token, token, TOKEN_HEX_SIZE - 1) == 0) {
+            found = &sessions[i];
+        }
+    }
+    if (found == NULL) {
+        status = STATUS_SESSION_INVALID;
+    }
+    else if (found->expires_at <= now) {
+        if (found->socket < 0) found->in_use = false;   // phiên chờ đã hết hạn thì dọn luôn
+        status = STATUS_SESSION_INVALID;
+    }
+    else {
+        // Kết nối cũ có thể chưa biết mình đã rớt: ngắt nó, rồi chuyển phiên sang kết nối này
+        if (found->socket != socket) kick_session(found);
+        found->socket = socket;
+        found->expires_at = now + SESSION_TTL_SECONDS;
+        snprintf(found->token, sizeof(found->token), "%s", new_token);   // token cũ hết hiệu lực
+
+        user->user_id = found->user_id;
+        snprintf(user->username, sizeof(user->username), "%s", found->username);
+        user->is_admin = found->is_admin;
+        snprintf(user->token, sizeof(user->token), "%s", new_token);
+    }
+    pthread_mutex_unlock(&sessions_lock);
+    return status;
 }
 
 void auth_logout(int64_t user_id, int socket) {
@@ -261,6 +327,17 @@ void auth_logout(int64_t user_id, int socket) {
     for (int i = 0; i < MAX_CLIENTS; i++) {
         if (sessions[i].in_use && sessions[i].user_id == user_id && sessions[i].socket == socket) {
             sessions[i].in_use = false;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&sessions_lock);
+}
+
+void auth_detach(int64_t user_id, int socket) {
+    pthread_mutex_lock(&sessions_lock);
+    for (int i = 0; i < MAX_CLIENTS; i++) {
+        if (sessions[i].in_use && sessions[i].user_id == user_id && sessions[i].socket == socket) {
+            sessions[i].socket = -1;   // giữ phiên và token để client RESUME
             break;
         }
     }
