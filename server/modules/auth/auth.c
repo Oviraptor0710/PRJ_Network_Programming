@@ -228,9 +228,13 @@ static status_t open_session(auth_user_t *user, int socket) {
     time_t now = time(NULL);
     status_t status = STATUS_OK;
     session_t *free_slot = NULL;
+    session_t *oldest_waiting = NULL;   // phiên chờ RESUME sắp hết hạn nhất, nhường chỗ khi bảng đầy
     pthread_mutex_lock(&sessions_lock);
     for (int i = 0; i < MAX_CLIENTS; i++) {
         session_t *session = &sessions[i];
+        if (session->in_use && session->socket < 0 && session->expires_at <= now) {
+            session->in_use = false;   // phiên chờ RESUME đã hết hạn
+        }
         if (!session->in_use) {
             if (free_slot == NULL) free_slot = session;
         }
@@ -239,7 +243,11 @@ static status_t open_session(auth_user_t *user, int socket) {
             session->in_use = false;
             if (free_slot == NULL) free_slot = session;
         }
+        else if (session->socket < 0 && (oldest_waiting == NULL || session->expires_at < oldest_waiting->expires_at)) {
+            oldest_waiting = session;
+        }
     }
+    if (free_slot == NULL) free_slot = oldest_waiting;
     if (free_slot == NULL) {
         status = STATUS_INTERNAL_ERROR;
     }
