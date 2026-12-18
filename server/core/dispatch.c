@@ -134,9 +134,31 @@ static const char *account_error_text(status_t status) {
         case STATUS_EMAIL_TAKEN: return "Email đã có";
         case STATUS_BAD_CREDENTIALS: return "Sai tên đăng nhập hoặc mật khẩu";
         case STATUS_WEAK_PASSWORD: return "Mật khẩu phải có ít nhất 8 ký tự";
+        case STATUS_SESSION_INVALID: return "Phiên không hợp lệ hoặc đã hết hạn";
         case STATUS_DATABASE_BUSY: return "Cơ sở dữ liệu đang bận, thử lại sau";
         default: return "Lỗi hệ thống";
     }
+}
+
+// RESUME|<id>|<token>
+static void handle_resume(client_t *client, const request_t *request, char *fields[], size_t field_count) {
+    if (!check_state(client, request, STATE_READY, STATE_READY)) return;
+    if (!check_field_count(client, request, field_count, RESUME_EXPECTED_FIELD_COUNT)) return;
+
+    auth_user_t user;
+    status_t status = auth_resume(fields[2], client->socket, &user);
+    if (status != STATUS_OK) {
+        send_error(client, request, status < 300 || status == STATUS_DATABASE_BUSY ? status : STATUS_INTERNAL_ERROR,
+                   account_error_text(status));
+        return;
+    }
+    client->state = STATE_AUTHENTICATED;
+    client->user_id = user.user_id;
+
+    char user_id_text[24];
+    snprintf(user_id_text, sizeof(user_id_text), "%lld", (long long)user.user_id);
+    const char *extra[] = { user_id_text, user.username, user.is_admin ? "1" : "0", user.token };
+    send_response(client, request, REPLY_OK, "OK", extra, 4);
 }
 
 // REGISTER|<id>|<username>|<email>|<password>|[phone]
@@ -485,6 +507,9 @@ void dispatch_command(client_t *client, char *fields[], size_t field_count) {
     }
     else if (strcmp(command, "LOGIN") == 0) {
         handle_login(client, &request, fields, field_count);
+    }
+    else if (strcmp(command, "RESUME") == 0) {
+        handle_resume(client, &request, fields, field_count);
     }
     else if (strcmp(command, "LOGOUT") == 0) {
         handle_logout(client, &request, field_count);
