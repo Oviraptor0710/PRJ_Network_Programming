@@ -34,6 +34,11 @@ status_t auth_login(const char *username, const char *password, int socket, auth
 // PHẢI gọi trước khi đóng socket, vì auth_login có thể ngắt socket này bất cứ lúc nào.
 void auth_logout(int64_t user_id, int socket);
 
+// Đăng nhập lại bằng token của lần LOGIN/RESUME trước. Thành công thì phiên chuyển sang `socket`,
+// kết nối cũ (nếu còn) nhận PUSH|SESSION|KICKED, token cũ hết hiệu lực và user->token là token mới.
+// Lỗi: STATUS_SESSION_INVALID (token sai, hết hạn sau 24 giờ, đã LOGOUT, hoặc server đã khởi động lại).
+status_t auth_resume(const char *token, int socket, auth_user_t *user);
+
 // Gọi khi kết nối rớt mà chưa LOGOUT: giữ lại phiên (chờ RESUME) nhưng gỡ nó khỏi `socket`.
 // Cũng PHẢI gọi trước khi đóng socket. Không làm gì nếu phiên đã bị kết nối khác chiếm.
 void auth_detach(int64_t user_id, int socket);
