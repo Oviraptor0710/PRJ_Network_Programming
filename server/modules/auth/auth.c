@@ -202,6 +202,7 @@ cleanup:
 
 // Gọi khi đang giữ sessions_lock: ngắt kết nối cũ của cùng tài khoản.
 static void kick_session(session_t *old_session) {
+    if (old_session->socket < 0) return;   // đang chờ RESUME, không có kết nối để ngắt
     const char *line = "PUSH|SESSION|KICKED|Tai khoan dang nhap o noi khac\n";
     // Không chặn nếu máy kia chậm; shutdown làm recv của luồng cũ trả 0 nên luồng đó tự dọn dẹp
     send(old_session->socket, line, strlen(line), MSG_NOSIGNAL | MSG_DONTWAIT);
@@ -284,6 +285,17 @@ void auth_logout(int64_t user_id, int socket) {
     for (int i = 0; i < MAX_CLIENTS; i++) {
         if (sessions[i].in_use && sessions[i].user_id == user_id && sessions[i].socket == socket) {
             sessions[i].in_use = false;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&sessions_lock);
+}
+
+void auth_detach(int64_t user_id, int socket) {
+    pthread_mutex_lock(&sessions_lock);
+    for (int i = 0; i < MAX_CLIENTS; i++) {
+        if (sessions[i].in_use && sessions[i].user_id == user_id && sessions[i].socket == socket) {
+            sessions[i].socket = -1;   // giữ phiên và token để client RESUME
             break;
         }
     }
