@@ -174,6 +174,7 @@ static void handle_resume(client_t *client, const request_t *request, char *fiel
     }
     client->state = STATE_AUTHENTICATED;
     client->user_id = user.user_id;
+    client->is_admin = user.is_admin;
 
     char user_id_text[24];
     snprintf(user_id_text, sizeof(user_id_text), "%lld", (long long)user.user_id);
@@ -214,6 +215,7 @@ static void handle_login(client_t *client, const request_t *request, char *field
     }
     client->state = STATE_AUTHENTICATED;
     client->user_id = user.user_id;
+    client->is_admin = user.is_admin;
 
     char user_id_text[24];
     snprintf(user_id_text, sizeof(user_id_text), "%lld", (long long)user.user_id);
@@ -228,6 +230,7 @@ static void handle_logout(client_t *client, const request_t *request, size_t fie
 
     auth_logout(client->user_id, client->socket);
     client->state = STATE_READY;
+    client->is_admin = false;
     send_response(client, request, REPLY_OK, "OK", NULL, 0);
 }
 
