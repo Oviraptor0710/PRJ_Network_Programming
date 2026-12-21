@@ -24,7 +24,8 @@ static bool is_valid_seat_class(const char *seat_class) {
 
 static bool is_valid_passenger(const passenger_input_t *passenger, bool has_return) {
     if (passenger->full_name[0] == '\0' || strlen(passenger->full_name) >= FULL_NAME_SIZE) return false;
-    if (strlen(passenger->identity_number) >= IDENTITY_NUMBER_SIZE) return false;
+    // Số giấy tờ (CCCD hoặc hộ chiếu) bắt buộc; không kiểm tra định dạng
+    if (passenger->identity_number[0] == '\0' || strlen(passenger->identity_number) >= IDENTITY_NUMBER_SIZE) return false;
     if (strlen(passenger->seat_out) >= SEAT_NUMBER_SIZE || strlen(passenger->seat_return) >= SEAT_NUMBER_SIZE) return false;
 
     if (passenger->birth_date[0] != '\0') {
