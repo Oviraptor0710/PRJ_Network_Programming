@@ -27,4 +27,9 @@ status_t booking_insert_order_item(sqlite3 *db, int64_t order_id, int64_t passen
                                    int64_t seat_id, const char *seat_class, int64_t price, int64_t change_fee,
                                    int64_t replaces_ticket_id, int64_t *order_item_id);
 
+// Cấp một vé ISSUED cho dòng hàng order_item_id, với số vé 13 chữ số ngẫu nhiên (trùng thì sinh lại).
+// Người gọi chịu trách nhiệm đổi ghế sang SOLD. Dùng cho đổi vé miễn phí và, sau này, cho việc cấp vé khi đơn PAID.
+status_t booking_issue_ticket(sqlite3 *db, int64_t order_item_id, int64_t seat_id, int64_t now,
+                              char ticket_no[TICKET_NUMBER_SIZE], int64_t *ticket_id);
+
 #endif
