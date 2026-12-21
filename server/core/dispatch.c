@@ -85,8 +85,14 @@ typedef enum {
     LOGIN_EXPECTED_FIELD_COUNT    = 4,   // LOGIN, id, username, password
     LOGOUT_EXPECTED_FIELD_COUNT   = 2,   // LOGOUT, id
     QUIT_EXPECTED_FIELD_COUNT     = 2,   // QUIT, id
-    SEARCH_EXPECTED_FIELD_COUNT   = 10   // SEARCH, id, from, to, ngày đi, ngày về, số khách, hạng, sắp xếp, hãng
+    SEARCH_EXPECTED_FIELD_COUNT   = 10,  // SEARCH, id, from, to, ngày đi, ngày về, số khách, hạng, sắp xếp, hãng
+    COMPARE_EXPECTED_FIELD_COUNT  = 7    // COMPARE, id, from, to, ngày đi, số khách, hạng
 } expected_field_count_t;
+
+// BOOK không có số trường cố định: phần đầu 7 trường, rồi n nhóm hành khách (n ở trường 6).
+// Tổng số trường = BOOK_FIXED_FIELD_COUNT + BOOK_PASSENGER_FIELD_COUNT * n.
+#define BOOK_FIXED_FIELD_COUNT 7       // BOOK, id, hạng, email, chuyến đi, chuyến về, n
+#define BOOK_PASSENGER_FIELD_COUNT 5   // họ tên, ngày sinh, số giấy tờ, ghế đi, ghế về
 
 // Trả false (và đã gửi lỗi) nếu số trường khác expected_count.
 static bool check_field_count(client_t *client, const request_t *request, size_t field_count, size_t expected_count) {
@@ -413,10 +419,71 @@ static void handle_search(client_t *client, const request_t *request, char *fiel
     free(rows);
 }
 
-// ---------- BOOK ----------
+static void send_compare_result(client_t *client, const request_t *request, const flight_compare_row_t rows[],
+                                size_t row_count) {
+    list_reply_t reply;
+    list_reply_init(&reply, client, request);
 
-#define BOOK_FIXED_FIELD_COUNT 7       // BOOK, id, hạng, email, chuyến đi, chuyến về, n
-#define BOOK_PASSENGER_FIELD_COUNT 5   // họ tên, ngày sinh, số giấy tờ, ghế đi, ghế về
+    char row_count_text[16];
+    snprintf(row_count_text, sizeof(row_count_text), "%zu", row_count);
+    const char *header[] = { "RES", request->id, "101", "OK", row_count_text };
+    list_reply_add(&reply, header, 5);
+
+    for (size_t i = 0; i < row_count; i++) {
+        const flight_compare_row_t *airline = &rows[i];
+        char flight_count[16], min_price[24], avg_price[24], minutes[16], earliest[24];
+        snprintf(flight_count, sizeof(flight_count), "%d", airline->flight_count);
+        snprintf(min_price, sizeof(min_price), "%lld", (long long)airline->min_price);
+        snprintf(avg_price, sizeof(avg_price), "%lld", (long long)airline->avg_price);
+        snprintf(minutes, sizeof(minutes), "%d", airline->shortest_minutes);
+        snprintf(earliest, sizeof(earliest), "%lld", (long long)airline->earliest_depart_at);
+
+        const char *row[] = { "ROW", request->id, airline->airline_code, airline->airline_name, flight_count,
+                              min_price, avg_price, minutes, earliest };
+        list_reply_add(&reply, row, 9);
+    }
+    list_reply_send(&reply);
+}
+
+// COMPARE|<id>|<from>|<to>|<ngày đi>|<số khách>|<hạng>
+static void handle_compare(client_t *client, const request_t *request, char *fields[], size_t field_count) {
+    if (!check_state(client, request, STATE_READY, STATE_AUTHENTICATED)) return;
+    if (!check_field_count(client, request, field_count, COMPARE_EXPECTED_FIELD_COUNT)) return;
+
+    const char *from = fields[2], *to = fields[3], *date = fields[4], *seat_class = fields[6];
+    long long passengers;
+    int64_t day_start;
+
+    bool is_valid = is_code_of_length(from, 3) && is_code_of_length(to, 3) && strcmp(from, to) != 0
+                 && flight_parse_date(date, &day_start)
+                 && parse_int_in_range(fields[5], 1, MAX_PASSENGERS, &passengers)
+                 && is_seat_class(seat_class);
+    // Ngày đã qua hẳn thì không có gì để so sánh (giống SEARCH)
+    if (is_valid && day_start + 86400 <= (int64_t)time(NULL)) is_valid = false;
+    if (!is_valid) {
+        const char *text = (is_code_of_length(from, 3) && strcmp(from, to) == 0)
+                               ? "Điểm đi và điểm đến phải khác nhau" : "Giá trị sai định dạng hoặc ngoài phạm vi";
+        send_error(client, request, STATUS_INVALID_VALUE, text);
+        return;
+    }
+
+    flight_compare_row_t *rows = calloc(MAX_ROW_COUNT, sizeof(*rows));
+    if (rows == NULL) {
+        send_error(client, request, STATUS_INTERNAL_ERROR, "Lỗi hệ thống");
+        return;
+    }
+    size_t row_count = 0;
+    status_t status = flight_compare(from, to, day_start, (int)passengers, seat_class, rows, MAX_ROW_COUNT, &row_count);
+    if (status != STATUS_OK) {
+        send_error(client, request, client_visible_status(status), flight_error_text(status));
+    }
+    else {
+        send_compare_result(client, request, rows, row_count);
+    }
+    free(rows);
+}
+
+// ---------- BOOK ----------
 
 static void send_booking_result(client_t *client, const request_t *request, const booking_result_t *result) {
     list_reply_t reply;
@@ -522,6 +589,9 @@ void dispatch_command(client_t *client, char *fields[], size_t field_count) {
     }
     else if (strcmp(command, "BOOK") == 0) {
         handle_book(client, &request, fields, field_count);
+    }
+    else if (strcmp(command, "COMPARE") == 0) {
+        handle_compare(client, &request, fields, field_count);
     }
     else {
         send_error(client, &request, STATUS_UNKNOWN_COMMAND, "Lệnh không tồn tại");

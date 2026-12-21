@@ -33,6 +33,17 @@ typedef struct {
     char status[FLIGHT_STATUS_SIZE];
 } flight_info_t;
 
+// Một dòng kết quả COMPARE: thống kê của một hãng trên tuyến
+typedef struct {
+    char airline_code[AIRLINE_CODE_SIZE];
+    char airline_name[AIRLINE_NAME_SIZE];
+    int flight_count;            // số chuyến còn đủ ghế
+    int64_t min_price;           // giá thấp nhất (một khách)
+    int64_t avg_price;           // giá trung bình (một khách), làm tròn
+    int shortest_minutes;        // thời gian bay ngắn nhất
+    int64_t earliest_depart_at;  // giờ đi sớm nhất (giờ Unix)
+} flight_compare_row_t;
+
 // Thông tin tối thiểu của một chuyến còn bán được, để module khác kiểm tra tuyến và giờ
 typedef struct {
     char origin[AIRPORT_CODE_SIZE];
@@ -52,6 +63,12 @@ bool flight_parse_date(const char *text, int64_t *day_start);
 status_t flight_search(const char *origin, const char *destination, int64_t day_start, int passengers,
                        const char *seat_class, flight_sort_t sort, const char *airline_code,
                        flight_info_t rows[], size_t max_rows, size_t *row_count);
+
+// So sánh các hãng trên tuyến origin -> destination trong ngày bắt đầu từ day_start. Cùng điều kiện chuyến
+// với flight_search; mỗi hãng có ít nhất một chuyến phù hợp cho một dòng, xếp theo giá thấp nhất.
+// Lỗi: STATUS_DATABASE_BUSY, STATUS_INTERNAL_ERROR.
+status_t flight_compare(const char *origin, const char *destination, int64_t day_start, int passengers,
+                        const char *seat_class, flight_compare_row_t rows[], size_t max_rows, size_t *row_count);
 
 // Dưới đây là các hàm dùng chung một transaction với module gọi (booking mở transaction rồi truyền db xuống).
 
