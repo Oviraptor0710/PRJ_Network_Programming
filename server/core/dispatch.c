@@ -11,6 +11,7 @@
 #include "flight.h"
 #include "log.h"
 #include "net.h"
+#include "notify.h"
 #include "payment.h"
 #include "protocol.h"
 #include "size_limits.h"
@@ -97,7 +98,9 @@ typedef enum {
     CHANGE_QUOTE_EXPECTED_FIELD_COUNT = 5,   // CHANGE_QUOTE, id, số vé, flight id mới, hạng mới
     CHANGE_EXPECTED_FIELD_COUNT   = 6,   // CHANGE, id, số vé, flight id mới, hạng mới, ghế
     PAY_EXPECTED_FIELD_COUNT      = 3,   // PAY, id, order id
-    ORDER_EXPECTED_FIELD_COUNT    = 3    // ORDER, id, order id
+    ORDER_EXPECTED_FIELD_COUNT    = 3,   // ORDER, id, order id
+    NOTIFICATIONS_EXPECTED_FIELD_COUNT = 3,   // NOTIFICATIONS, id, chỉ chưa đọc
+    NOTIFY_READ_EXPECTED_FIELD_COUNT   = 3    // NOTIFY_READ, id, notification id
 } expected_field_count_t;
 
 // BOOK không có số trường cố định: phần đầu 7 trường, rồi n nhóm hành khách (n ở trường 6).
@@ -917,6 +920,81 @@ static void handle_order(client_t *client, const request_t *request, char *field
     send_response(client, request, REPLY_OK, "OK", extra, 6);
 }
 
+static const char *notification_error_text(status_t status) {
+    switch (status) {
+        case STATUS_NOTIFICATION_NOT_FOUND: return "Không có thông báo này";
+        case STATUS_INVALID_VALUE: return "Giá trị sai định dạng hoặc ngoài phạm vi";
+        case STATUS_DATABASE_BUSY: return "Cơ sở dữ liệu đang bận, thử lại sau";
+        default: return "Lỗi hệ thống";
+    }
+}
+
+static void send_notification_error(client_t *client, const request_t *request, status_t status) {
+    send_error(client, request, client_visible_status(status), notification_error_text(status));
+}
+
+// NOTIFICATIONS|<id>|<chỉ chưa đọc 0/1>
+static void handle_notifications(client_t *client, const request_t *request, char *fields[], size_t field_count) {
+    if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
+    if (!check_field_count(client, request, field_count, NOTIFICATIONS_EXPECTED_FIELD_COUNT)) return;
+    bool unread_only;
+    if (strcmp(fields[2], "1") == 0) unread_only = true;
+    else if (strcmp(fields[2], "0") == 0) unread_only = false;
+    else {
+        send_notification_error(client, request, STATUS_INVALID_VALUE);
+        return;
+    }
+
+    notification_info_t *rows = calloc(MAX_ROW_COUNT, sizeof(*rows));
+    if (rows == NULL) {
+        send_error(client, request, STATUS_INTERNAL_ERROR, "Lỗi hệ thống");
+        return;
+    }
+    size_t row_count = 0;
+    status_t status = notify_list(client->user_id, unread_only, rows, MAX_ROW_COUNT, &row_count);
+    if (status != STATUS_OK) {
+        send_notification_error(client, request, status);
+        free(rows);
+        return;
+    }
+
+    list_reply_t reply;
+    list_reply_init(&reply, client, request);
+    char row_count_text[16];
+    snprintf(row_count_text, sizeof(row_count_text), "%zu", row_count);
+    const char *header[] = { "RES", request->id, "101", row_count == MAX_ROW_COUNT ? "Kết quả bị cắt còn 200 dòng" : "OK",
+                             row_count_text };
+    list_reply_add(&reply, header, 5);
+    for (size_t i = 0; i < row_count; i++) {
+        const notification_info_t *notification = &rows[i];
+        char notification_id[24], created_at[24];
+        int64_to_text(notification->notification_id, notification_id, sizeof(notification_id));
+        int64_to_text(notification->created_at, created_at, sizeof(created_at));
+        const char *row[] = { "ROW", request->id, notification_id, notification->kind, created_at,
+                              notification->is_read ? "1" : "0", notification->message };
+        list_reply_add(&reply, row, 7);
+    }
+    list_reply_send(&reply);
+    free(rows);
+}
+
+// NOTIFY_READ|<id>|<notification id>
+static void handle_notify_read(client_t *client, const request_t *request, char *fields[], size_t field_count) {
+    if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
+    if (!check_field_count(client, request, field_count, NOTIFY_READ_EXPECTED_FIELD_COUNT)) return;
+    long long notification_id;
+    if (!parse_int_in_range(fields[2], 1, INT64_MAX, &notification_id)) {
+        send_notification_error(client, request, STATUS_INVALID_VALUE);
+        return;
+    }
+    status_t status = notify_mark_read(client->user_id, notification_id, (int64_t)time(NULL));
+    if (status != STATUS_OK) {
+        send_notification_error(client, request, status);
+        return;
+    }
+    send_response(client, request, REPLY_OK, "OK", NULL, 0);
+}
+
 void dispatch_command(client_t *client, char *fields[], size_t field_count) {
     const char *command = fields[0];
     if (field_count < 2 || command[0] == '\0' || strlen(command) >= COMMAND_NAME_SIZE
@@ -987,6 +1065,12 @@ void dispatch_command(client_t *client, char *fields[], size_t field_count) {
     }
     else if (strcmp(command, "ORDER") == 0) {
         handle_order(client, &request, fields, field_count);
+    }
+    else if (strcmp(command, "NOTIFICATIONS") == 0) {
+        handle_notifications(client, &request, fields, field_count);
+    }
+    else if (strcmp(command, "NOTIFY_READ") == 0) {
+        handle_notify_read(client, &request, fields, field_count);
     }
     else {
         send_error(client, &request, STATUS_UNKNOWN_COMMAND, "Lệnh không tồn tại");

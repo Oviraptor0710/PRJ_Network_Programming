@@ -1,9 +1,9 @@
 CC = gcc
-CFLAGS = -std=gnu11 -Wall -Wextra -Wpedantic -Wshadow -g -O0 -pthread -Icommon -Iserver -Iserver/core -Iserver/modules/auth -Iserver/modules/flight -Iserver/modules/booking -Iserver/modules/payment
+CFLAGS = -std=gnu11 -Wall -Wextra -Wpedantic -Wshadow -g -O0 -pthread -Icommon -Iserver -Iserver/core -Iserver/modules/auth -Iserver/modules/flight -Iserver/modules/booking -Iserver/modules/payment -Iserver/modules/notify
 LDLIBS = -lsqlite3 -lcrypto
 
-SRC = server/main.c server/client.c server/core/config.c server/core/dispatch.c server/core/log.c server/core/net.c server/core/db.c server/modules/auth/auth.c server/modules/flight/flight.c server/modules/booking/booking_create.c server/modules/booking/booking_manage.c server/modules/booking/booking_order.c server/modules/payment/payment.c common/framer.c common/codec.c
-HDR = common/codec.h common/framer.h common/protocol.h common/size_limits.h common/status.h server/core/config.h server/core/dispatch.h server/core/log.h server/core/net.h server/core/db.h server/modules/auth/auth.h server/modules/flight/flight.h server/modules/booking/booking.h server/modules/booking/booking_internal.h server/modules/payment/payment.h
+SRC = server/main.c server/client.c server/core/config.c server/core/dispatch.c server/core/log.c server/core/net.c server/core/db.c server/modules/auth/auth.c server/modules/flight/flight.c server/modules/booking/booking_create.c server/modules/booking/booking_manage.c server/modules/booking/booking_order.c server/modules/payment/payment.c server/modules/notify/notify.c common/framer.c common/codec.c
+HDR = common/codec.h common/framer.h common/protocol.h common/size_limits.h common/status.h server/core/config.h server/core/dispatch.h server/core/log.h server/core/net.h server/core/db.h server/modules/auth/auth.h server/modules/flight/flight.h server/modules/booking/booking.h server/modules/booking/booking_internal.h server/modules/payment/payment.h server/modules/notify/notify.h
 
 build/server: $(SRC) $(HDR)
 	mkdir -p build
@@ -21,10 +21,11 @@ db:
 	rm -f build/flight.db
 	sqlite3 build/flight.db < db/schema.sql
 
-test: build/test_log build/test_tickets build/test_payment
+test: build/test_log build/test_tickets build/test_payment build/test_notify
 	./build/test_log
 	./build/test_tickets
 	./build/test_payment
+	./build/test_notify
 
 build/test_log: tests/test_log.c server/core/log.c server/core/log.h common/size_limits.h
 	mkdir -p build
@@ -42,3 +43,8 @@ build/test_tickets: tests/test_tickets.c $(SRC) $(HDR) db/schema.sql
 build/test_payment: tests/test_payment.c $(SRC) $(HDR) db/schema.sql
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_payment.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c common/codec.c,$(SRC)) -o build/test_payment $(LDLIBS)
+
+# Kiểm thử NOTIFICATIONS và NOTIFY_READ trên database thật; chạy từ thư mục gốc dự án
+build/test_notify: tests/test_notify.c $(SRC) $(HDR) db/schema.sql
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_notify.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c common/codec.c,$(SRC)) -o build/test_notify $(LDLIBS)
