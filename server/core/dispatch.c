@@ -94,7 +94,8 @@ typedef enum {
     CANCEL_QUOTE_EXPECTED_FIELD_COUNT = 3,   // CANCEL_QUOTE, id, số vé
     CANCEL_EXPECTED_FIELD_COUNT   = 3,   // CANCEL, id, số vé
     CHANGE_QUOTE_EXPECTED_FIELD_COUNT = 5,   // CHANGE_QUOTE, id, số vé, flight id mới, hạng mới
-    CHANGE_EXPECTED_FIELD_COUNT   = 6    // CHANGE, id, số vé, flight id mới, hạng mới, ghế
+    CHANGE_EXPECTED_FIELD_COUNT   = 6,   // CHANGE, id, số vé, flight id mới, hạng mới, ghế
+    ORDER_EXPECTED_FIELD_COUNT    = 3    // ORDER, id, order id
 } expected_field_count_t;
 
 // BOOK không có số trường cố định: phần đầu 7 trường, rồi n nhóm hành khách (n ở trường 6).
@@ -843,6 +844,47 @@ static void handle_change(client_t *client, const request_t *request, char *fiel
     send_response(client, request, REPLY_OK, "PAYMENT_REQUIRED", extra, 3);
 }
 
+// ---------- Xem đơn (protocol.md mục 7.3) ----------
+
+static const char *order_error_text(status_t status) {
+    switch (status) {
+        case STATUS_ORDER_NOT_FOUND: return "Không có đơn này";
+        case STATUS_ORDER_EXPIRED: return "Đơn đã hết hạn giữ ghế";
+        case STATUS_ORDER_STATE_INVALID: return "Đơn không ở trạng thái chờ thanh toán";
+        case STATUS_INVALID_VALUE: return "Giá trị sai định dạng hoặc ngoài phạm vi";
+        case STATUS_DATABASE_BUSY: return "Cơ sở dữ liệu đang bận, thử lại sau";
+        default: return "Lỗi hệ thống";
+    }
+}
+
+static void send_order_error(client_t *client, const request_t *request, status_t status) {
+    send_error(client, request, client_visible_status(status), order_error_text(status));
+}
+
+// ORDER|<id>|<order id>
+static void handle_order(client_t *client, const request_t *request, char *fields[], size_t field_count) {
+    if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
+    if (!check_field_count(client, request, field_count, ORDER_EXPECTED_FIELD_COUNT)) return;
+    long long order_id;
+    if (!parse_int_in_range(fields[2], 1, INT64_MAX, &order_id)) {
+        send_order_error(client, request, STATUS_INVALID_VALUE);
+        return;
+    }
+
+    order_info_t order;
+    status_t status = booking_get_order(client->user_id, order_id, &order);
+    if (status != STATUS_OK) {
+        send_order_error(client, request, status);
+        return;
+    }
+    char order_id_text[24], amount[24], hold_expires_at[24];
+    int64_to_text(order.order_id, order_id_text, sizeof(order_id_text));
+    int64_to_text(order.amount, amount, sizeof(amount));
+    int64_to_text(order.hold_expires_at, hold_expires_at, sizeof(hold_expires_at));
+    const char *extra[] = { order_id_text, order.kind, order.status, amount, hold_expires_at, order.booking_code };
+    send_response(client, request, REPLY_OK, "OK", extra, 6);
+}
+
 void dispatch_command(client_t *client, char *fields[], size_t field_count) {
     const char *command = fields[0];
     if (field_count < 2 || command[0] == '\0' || strlen(command) >= COMMAND_NAME_SIZE
@@ -907,6 +949,9 @@ void dispatch_command(client_t *client, char *fields[], size_t field_count) {
     }
     else if (strcmp(command, "CHANGE") == 0) {
         handle_change(client, &request, fields, field_count);
+    }
+    else if (strcmp(command, "ORDER") == 0) {
+        handle_order(client, &request, fields, field_count);
     }
     else {
         send_error(client, &request, STATUS_UNKNOWN_COMMAND, "Lệnh không tồn tại");
