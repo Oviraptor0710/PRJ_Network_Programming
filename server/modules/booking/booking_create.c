@@ -3,6 +3,7 @@
 #include <time.h>
 #include <openssl/rand.h>
 #include "booking.h"
+#include "booking_internal.h"
 #include "auth.h"
 #include "config.h"
 #include "db.h"
@@ -50,7 +51,7 @@ static bool is_valid_request(const booking_request_t *request) {
 
 // ---------- SQL của bảng booking sở hữu: bookings, passengers, orders, order_items ----------
 
-static status_t prepare_statement(sqlite3 *db, const char *sql, sqlite3_stmt **stmt) {
+status_t booking_prepare(sqlite3 *db, const char *sql, sqlite3_stmt **stmt) {
     if (sqlite3_prepare_v2(db, sql, -1, stmt, NULL) != SQLITE_OK) {
         log_info("booking: prepare: %s", sqlite3_errmsg(db));
         return STATUS_INTERNAL_ERROR;
@@ -59,7 +60,7 @@ static status_t prepare_statement(sqlite3 *db, const char *sql, sqlite3_stmt **s
 }
 
 // Chạy một câu INSERT/UPDATE đã bind xong rồi finalize
-static status_t finish_statement(sqlite3 *db, sqlite3_stmt *stmt) {
+status_t booking_finish(sqlite3 *db, sqlite3_stmt *stmt) {
     int rc = sqlite3_step(stmt);
     sqlite3_finalize(stmt);
     if (rc == SQLITE_DONE) return STATUS_OK;
@@ -67,9 +68,9 @@ static status_t finish_statement(sqlite3 *db, sqlite3_stmt *stmt) {
     return db_status_from_sqlite(rc);
 }
 
-static status_t count_pending_orders(sqlite3 *db, int64_t user_id, int *count) {
+status_t booking_count_pending_orders(sqlite3 *db, int64_t user_id, int *count) {
     sqlite3_stmt *stmt = NULL;
-    status_t status = prepare_statement(db,
+    status_t status = booking_prepare(db,
         "SELECT COUNT(*) FROM orders o JOIN bookings b ON b.id = o.booking_id "
         "WHERE b.user_id = ?1 AND o.status IN ('HOLD', 'PENDING_PAYMENT', 'VERIFYING')", &stmt);
     if (status != STATUS_OK) return status;
@@ -108,7 +109,7 @@ static status_t insert_booking(sqlite3 *db, int64_t user_id, const booking_reque
         if (status != STATUS_OK) return status;
 
         sqlite3_stmt *stmt = NULL;
-        status = prepare_statement(db,
+        status = booking_prepare(db,
             "INSERT INTO bookings (code, user_id, trip_type, contact_email, created_at) VALUES (?1, ?2, ?3, ?4, ?5)", &stmt);
         if (status != STATUS_OK) return status;
         sqlite3_bind_text(stmt, 1, code, -1, SQLITE_TRANSIENT);
@@ -134,7 +135,7 @@ static status_t insert_booking(sqlite3 *db, int64_t user_id, const booking_reque
 
 static status_t insert_passenger(sqlite3 *db, int64_t booking_id, const passenger_input_t *passenger, int64_t *passenger_id) {
     sqlite3_stmt *stmt = NULL;
-    status_t status = prepare_statement(db,
+    status_t status = booking_prepare(db,
         "INSERT INTO passengers (booking_id, full_name, birth_date, id_number) VALUES (?1, ?2, ?3, ?4)", &stmt);
     if (status != STATUS_OK) return status;
     sqlite3_bind_int64(stmt, 1, booking_id);
@@ -152,33 +153,36 @@ static status_t insert_passenger(sqlite3 *db, int64_t booking_id, const passenge
     else {
         sqlite3_bind_text(stmt, 4, passenger->identity_number, -1, SQLITE_TRANSIENT);
     }
-    status = finish_statement(db, stmt);
+    status = booking_finish(db, stmt);
     if (status == STATUS_OK) *passenger_id = sqlite3_last_insert_rowid(db);
     return status;
 }
 
-static status_t insert_order(sqlite3 *db, int64_t booking_id, int64_t amount, int64_t hold_expires_at, int64_t now,
-                             int64_t *order_id) {
+status_t booking_insert_order(sqlite3 *db, int64_t booking_id, const char *kind, const char *order_status,
+                              int64_t amount, int64_t hold_expires_at, int64_t now, int64_t *order_id) {
     sqlite3_stmt *stmt = NULL;
-    status_t status = prepare_statement(db,
+    status_t status = booking_prepare(db,
         "INSERT INTO orders (booking_id, kind, status, amount, hold_expires_at, created_at, updated_at) "
-        "VALUES (?1, 'BOOKING', 'HOLD', ?2, ?3, ?4, ?4)", &stmt);
+        "VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)", &stmt);
     if (status != STATUS_OK) return status;
     sqlite3_bind_int64(stmt, 1, booking_id);
-    sqlite3_bind_int64(stmt, 2, amount);
-    sqlite3_bind_int64(stmt, 3, hold_expires_at);
-    sqlite3_bind_int64(stmt, 4, now);
-    status = finish_statement(db, stmt);
+    sqlite3_bind_text(stmt, 2, kind, -1, SQLITE_STATIC);
+    sqlite3_bind_text(stmt, 3, order_status, -1, SQLITE_STATIC);
+    sqlite3_bind_int64(stmt, 4, amount);
+    sqlite3_bind_int64(stmt, 5, hold_expires_at);
+    sqlite3_bind_int64(stmt, 6, now);
+    status = booking_finish(db, stmt);
     if (status == STATUS_OK) *order_id = sqlite3_last_insert_rowid(db);
     return status;
 }
 
-static status_t insert_order_item(sqlite3 *db, int64_t order_id, int64_t passenger_id, int64_t flight_id,
-                                  int64_t seat_id, const char *seat_class, int64_t price) {
+status_t booking_insert_order_item(sqlite3 *db, int64_t order_id, int64_t passenger_id, int64_t flight_id,
+                                   int64_t seat_id, const char *seat_class, int64_t price, int64_t change_fee,
+                                   int64_t replaces_ticket_id, int64_t *order_item_id) {
     sqlite3_stmt *stmt = NULL;
-    status_t status = prepare_statement(db,
-        "INSERT INTO order_items (order_id, passenger_id, flight_id, seat_id, seat_class, fare_price) "
-        "VALUES (?1, ?2, ?3, ?4, ?5, ?6)", &stmt);
+    status_t status = booking_prepare(db,
+        "INSERT INTO order_items (order_id, passenger_id, flight_id, seat_id, seat_class, fare_price, change_fee, "
+        "replaces_ticket_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)", &stmt);
     if (status != STATUS_OK) return status;
     sqlite3_bind_int64(stmt, 1, order_id);
     sqlite3_bind_int64(stmt, 2, passenger_id);
@@ -186,7 +190,16 @@ static status_t insert_order_item(sqlite3 *db, int64_t order_id, int64_t passeng
     sqlite3_bind_int64(stmt, 4, seat_id);
     sqlite3_bind_text(stmt, 5, seat_class, -1, SQLITE_TRANSIENT);
     sqlite3_bind_int64(stmt, 6, price);
-    return finish_statement(db, stmt);
+    sqlite3_bind_int64(stmt, 7, change_fee);
+    if (replaces_ticket_id == 0) {
+        sqlite3_bind_null(stmt, 8);
+    }
+    else {
+        sqlite3_bind_int64(stmt, 8, replaces_ticket_id);
+    }
+    status = booking_finish(db, stmt);
+    if (status == STATUS_OK && order_item_id != NULL) *order_item_id = sqlite3_last_insert_rowid(db);
+    return status;
 }
 
 // ---------- Tạo đặt chỗ ----------
@@ -239,7 +252,7 @@ static status_t hold_leg_seats(sqlite3 *db, const booking_request_t *request, si
 static status_t create_in_transaction(sqlite3 *db, int64_t user_id, const booking_request_t *request,
                                       booking_result_t *result) {
     int pending_count = 0;
-    status_t status = count_pending_orders(db, user_id, &pending_count);
+    status_t status = booking_count_pending_orders(db, user_id, &pending_count);
     if (status != STATUS_OK) return status;
     if (pending_count >= MAX_PENDING_ORDERS) return STATUS_TOO_MANY_PENDING;
 
@@ -264,7 +277,7 @@ static status_t create_in_transaction(sqlite3 *db, int64_t user_id, const bookin
         status = insert_passenger(db, booking_id, &request->passengers[p], &passenger_ids[p]);
         if (status != STATUS_OK) return status;
     }
-    status = insert_order(db, booking_id, total_amount, hold_expires_at, now, &order_id);
+    status = booking_insert_order(db, booking_id, "BOOKING", "HOLD", total_amount, hold_expires_at, now, &order_id);
     if (status != STATUS_OK) return status;
 
     result->item_count = 0;
@@ -276,8 +289,8 @@ static status_t create_in_transaction(sqlite3 *db, int64_t user_id, const bookin
         if (status != STATUS_OK) return status;
 
         for (size_t p = 0; p < request->passenger_count; p++) {
-            status = insert_order_item(db, order_id, passenger_ids[p], flight_ids[leg], seat_ids[p],
-                                       request->seat_class, prices[leg]);
+            status = booking_insert_order_item(db, order_id, passenger_ids[p], flight_ids[leg], seat_ids[p],
+                                               request->seat_class, prices[leg], 0, 0, NULL);
             if (status != STATUS_OK) return status;
 
             booking_item_t *item = &result->items[p * leg_count + leg];
