@@ -351,6 +351,8 @@ Lỗi hay gặp: `220`, `221`, `222`, `211`.
 
 **`PAY|<id>|<order id>`** — phiên AUTHENTICATED. Tạo link thanh toán VNPAY. Đơn `HOLD` → `PENDING_PAYMENT`. Gọi lại khi đơn đang `PENDING_PAYMENT` thì trả lại đúng link cũ.
 
+Lỗi: `223` không có đơn hoặc đơn của người khác; `224` đơn đã hết hạn giữ ghế; `225` đơn không ở trạng thái chờ thanh toán (đã `PAID`, `FAILED`, đang `VERIFYING`); `902` server chưa cấu hình VNPAY. `hạn của link` trùng `hạn giữ ghế` của đơn.
+
 ```
 RES|<id>|100|OK|<link thanh toán, đã thoát ký tự>|<hạn của link>
 ```

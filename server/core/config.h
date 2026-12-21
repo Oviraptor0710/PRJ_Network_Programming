@@ -12,4 +12,13 @@ const char *config_log_path(void);
 // Đường dẫn file SQLite, đọc từ biến môi trường DB_PATH. Mặc định "build/flight.db".
 const char *config_db_path(void);
 
+// Cấu hình VNPAY đọc từ biến môi trường (docs/vnpay-readiness.md). Mã merchant và khóa bí mật không có mặc định:
+// trả NULL nếu biến không có hoặc rỗng, và người gọi phải coi là chưa cấu hình thanh toán.
+const char *config_vnpay_tmn_code(void);      // VNPAY_TMN_CODE
+const char *config_vnpay_hash_secret(void);   // VNPAY_HASH_SECRET
+const char *config_vnpay_return_url(void);    // VNPAY_RETURN_URL
+
+// Địa chỉ trang thanh toán của VNPAY, đọc từ VNPAY_PAY_URL. Mặc định là trang sandbox.
+const char *config_vnpay_pay_url(void);
+
 #endif
