@@ -146,4 +146,19 @@ typedef struct {
 status_t booking_change(int64_t user_id, const char *ticket_no, int64_t new_flight_id, const char *new_seat_class,
                         const char *new_seat_no, change_result_t *result);
 
+// ---------- Đơn (docs/protocol.md mục 7.3) ----------
+
+typedef struct {
+    int64_t order_id;
+    char kind[ORDER_KIND_SIZE];             // BOOKING hoặc CHANGE
+    char status[ORDER_STATUS_SIZE];
+    int64_t amount;
+    int64_t hold_expires_at;
+    char booking_code[BOOKING_CODE_SIZE];
+} order_info_t;
+
+// Trạng thái hiện tại của một đơn của user_id; chỉ đọc. Đơn của người khác cũng trả STATUS_ORDER_NOT_FOUND.
+// Lỗi: STATUS_ORDER_NOT_FOUND, STATUS_DATABASE_BUSY, STATUS_INTERNAL_ERROR.
+status_t booking_get_order(int64_t user_id, int64_t order_id, order_info_t *order);
+
 #endif
