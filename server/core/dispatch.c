@@ -88,6 +88,11 @@ typedef enum {
     SEARCH_EXPECTED_FIELD_COUNT   = 10   // SEARCH, id, from, to, ngày đi, ngày về, số khách, hạng, sắp xếp, hãng
 } expected_field_count_t;
 
+// BOOK không có số trường cố định: phần đầu 7 trường, rồi n nhóm hành khách (n ở trường 6).
+// Tổng số trường = BOOK_FIXED_FIELD_COUNT + BOOK_PASSENGER_FIELD_COUNT * n.
+#define BOOK_FIXED_FIELD_COUNT 7       // BOOK, id, hạng, email, chuyến đi, chuyến về, n
+#define BOOK_PASSENGER_FIELD_COUNT 5   // họ tên, ngày sinh, số giấy tờ, ghế đi, ghế về
+
 // Trả false (và đã gửi lỗi) nếu số trường khác expected_count.
 static bool check_field_count(client_t *client, const request_t *request, size_t field_count, size_t expected_count) {
     if (field_count == expected_count) return true;
@@ -414,9 +419,6 @@ static void handle_search(client_t *client, const request_t *request, char *fiel
 }
 
 // ---------- BOOK ----------
-
-#define BOOK_FIXED_FIELD_COUNT 7       // BOOK, id, hạng, email, chuyến đi, chuyến về, n
-#define BOOK_PASSENGER_FIELD_COUNT 5   // họ tên, ngày sinh, số giấy tờ, ghế đi, ghế về
 
 static void send_booking_result(client_t *client, const request_t *request, const booking_result_t *result) {
     list_reply_t reply;
