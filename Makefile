@@ -1,9 +1,9 @@
 CC = gcc
-CFLAGS = -std=gnu11 -Wall -Wextra -Wpedantic -Wshadow -g -O0 -pthread -Icommon -Iserver -Iserver/core -Iserver/modules/auth -Iserver/modules/flight -Iserver/modules/booking -Iserver/modules/payment -Iserver/modules/notify
+CFLAGS = -std=gnu11 -Wall -Wextra -Wpedantic -Wshadow -g -O0 -pthread -Icommon -Iserver -Iserver/core -Iserver/modules/auth -Iserver/modules/flight -Iserver/modules/booking -Iserver/modules/payment -Iserver/modules/notify -Iserver/modules/push
 LDLIBS = -lsqlite3 -lcrypto
 
-SRC = server/main.c server/client.c server/core/config.c server/core/dispatch.c server/core/log.c server/core/net.c server/core/db.c server/modules/auth/auth.c server/modules/flight/flight.c server/modules/booking/booking_create.c server/modules/booking/booking_manage.c server/modules/booking/booking_order.c server/modules/payment/payment.c server/modules/notify/notify.c common/framer.c common/codec.c
-HDR = common/codec.h common/framer.h common/protocol.h common/size_limits.h common/status.h server/core/config.h server/core/dispatch.h server/core/log.h server/core/net.h server/core/db.h server/modules/auth/auth.h server/modules/flight/flight.h server/modules/booking/booking.h server/modules/booking/booking_internal.h server/modules/payment/payment.h server/modules/notify/notify.h
+SRC = server/main.c server/client.c server/core/config.c server/core/dispatch.c server/core/log.c server/core/net.c server/core/db.c server/modules/auth/auth.c server/modules/flight/flight.c server/modules/booking/booking_create.c server/modules/booking/booking_manage.c server/modules/booking/booking_order.c server/modules/payment/payment.c server/modules/notify/notify.c server/modules/push/push.c common/framer.c common/codec.c
+HDR = common/codec.h common/framer.h common/protocol.h common/size_limits.h common/status.h server/core/config.h server/core/dispatch.h server/core/log.h server/core/net.h server/core/db.h server/modules/auth/auth.h server/modules/flight/flight.h server/modules/booking/booking.h server/modules/booking/booking_internal.h server/modules/payment/payment.h server/modules/notify/notify.h server/modules/push/push.h
 
 build/server: $(SRC) $(HDR)
 	mkdir -p build
