@@ -3,6 +3,7 @@
 #define SERVER_MODULES_AUTH_AUTH_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include "size_limits.h"
 #include "status.h"
@@ -42,5 +43,10 @@ status_t auth_resume(const char *token, int socket, auth_user_t *user);
 // Gọi khi kết nối rớt mà chưa LOGOUT: giữ lại phiên (chờ RESUME) nhưng gỡ nó khỏi `socket`.
 // Cũng PHẢI gọi trước khi đóng socket. Không làm gì nếu phiên đã bị kết nối khác chiếm.
 void auth_detach(int64_t user_id, int socket);
+
+// Gửi một dòng giao thức (đã có LF cuối) tới kết nối đang đăng nhập của user_id, dùng cho tin PUSH.
+// Không chặn: socket đầy thì bỏ tin (tin vẫn nằm trong bảng notifications). Trả true nếu đã gửi đủ;
+// false nếu người dùng không online hoặc không gửi được.
+bool auth_send_line(int64_t user_id, const char *line, size_t length);
 
 #endif

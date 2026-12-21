@@ -1,9 +1,9 @@
 CC = gcc
-CFLAGS = -std=gnu11 -Wall -Wextra -Wpedantic -Wshadow -g -O0 -pthread -Icommon -Iserver -Iserver/core -Iserver/modules/auth -Iserver/modules/flight -Iserver/modules/booking -Iserver/modules/payment
+CFLAGS = -std=gnu11 -Wall -Wextra -Wpedantic -Wshadow -g -O0 -pthread -Icommon -Iserver -Iserver/core -Iserver/modules/auth -Iserver/modules/flight -Iserver/modules/booking -Iserver/modules/payment -Iserver/modules/notify -Iserver/modules/push -Iserver/modules/admin
 LDLIBS = -lsqlite3 -lcrypto
 
-SRC = server/main.c server/client.c server/core/config.c server/core/dispatch.c server/core/log.c server/core/net.c server/core/db.c server/modules/auth/auth.c server/modules/flight/flight.c server/modules/booking/booking_create.c server/modules/booking/booking_manage.c server/modules/booking/booking_order.c server/modules/payment/payment.c common/framer.c common/codec.c
-HDR = common/codec.h common/framer.h common/protocol.h common/size_limits.h common/status.h server/core/config.h server/core/dispatch.h server/core/log.h server/core/net.h server/core/db.h server/modules/auth/auth.h server/modules/flight/flight.h server/modules/booking/booking.h server/modules/booking/booking_internal.h server/modules/payment/payment.h
+SRC = server/main.c server/client.c server/core/config.c server/core/dispatch.c server/core/log.c server/core/net.c server/core/db.c server/modules/auth/auth.c server/modules/flight/flight.c server/modules/booking/booking_create.c server/modules/booking/booking_manage.c server/modules/booking/booking_order.c server/modules/payment/payment.c server/modules/notify/notify.c server/modules/push/push.c server/modules/admin/admin.c common/framer.c common/codec.c
+HDR = common/codec.h common/framer.h common/protocol.h common/size_limits.h common/status.h server/core/config.h server/core/dispatch.h server/core/log.h server/core/net.h server/core/db.h server/modules/auth/auth.h server/modules/flight/flight.h server/modules/booking/booking.h server/modules/booking/booking_internal.h server/modules/payment/payment.h server/modules/notify/notify.h server/modules/push/push.h server/modules/admin/admin.h
 
 build/server: $(SRC) $(HDR)
 	mkdir -p build
@@ -21,10 +21,13 @@ db:
 	rm -f build/flight.db
 	sqlite3 build/flight.db < db/schema.sql
 
-test: build/test_log build/test_tickets build/test_payment
+test: build/test_log build/test_tickets build/test_payment build/test_notify build/test_push build/test_admin
 	./build/test_log
 	./build/test_tickets
 	./build/test_payment
+	./build/test_notify
+	./build/test_push
+	./build/test_admin
 
 build/test_log: tests/test_log.c server/core/log.c server/core/log.h common/size_limits.h
 	mkdir -p build
@@ -36,9 +39,24 @@ clean:
 # Kiểm thử quản lý vé trên database thật tạo từ db/schema.sql; chạy từ thư mục gốc dự án
 build/test_tickets: tests/test_tickets.c $(SRC) $(HDR) db/schema.sql
 	mkdir -p build
-	$(CC) $(CFLAGS) tests/test_tickets.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c common/codec.c,$(SRC)) -o build/test_tickets $(LDLIBS)
+	$(CC) $(CFLAGS) tests/test_tickets.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c,$(SRC)) -o build/test_tickets $(LDLIBS)
 
 # Kiểm thử ORDER và PAY trên database thật; chạy từ thư mục gốc dự án
 build/test_payment: tests/test_payment.c $(SRC) $(HDR) db/schema.sql
 	mkdir -p build
-	$(CC) $(CFLAGS) tests/test_payment.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c common/codec.c,$(SRC)) -o build/test_payment $(LDLIBS)
+	$(CC) $(CFLAGS) tests/test_payment.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c,$(SRC)) -o build/test_payment $(LDLIBS)
+
+# Kiểm thử NOTIFICATIONS và NOTIFY_READ trên database thật; chạy từ thư mục gốc dự án
+build/test_notify: tests/test_notify.c $(SRC) $(HDR) db/schema.sql
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_notify.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c,$(SRC)) -o build/test_notify $(LDLIBS)
+
+# Kiểm thử các tin PUSH trên socket thật và database tạo từ db/schema.sql; chạy từ thư mục gốc dự án
+build/test_push: tests/test_push.c $(SRC) $(HDR) db/schema.sql
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_push.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c,$(SRC)) -o build/test_push $(LDLIBS)
+
+# Kiểm thử ADMIN_FLIGHT (đổi chuyến, thông báo, email, tin PUSH|FLIGHT) trên database thật; chạy từ thư mục gốc dự án
+build/test_admin: tests/test_admin.c $(SRC) $(HDR) db/schema.sql
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_admin.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c,$(SRC)) -o build/test_admin $(LDLIBS)

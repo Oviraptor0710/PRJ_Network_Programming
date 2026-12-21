@@ -219,6 +219,8 @@ Server **KHÔNG ĐƯỢC** đóng kết nối vì lỗi 2xx, 3xx hay 9xx; client
 | 243 | `CHANGE_ROUTE_MISMATCH` | Chuyến mới khác tuyến |
 | 244 | `CHANGE_CLASS_DOWNGRADE` | Hạng mới thấp hơn hạng cũ |
 | 245 | `TICKET_STATE_INVALID` | Vé không ở trạng thái `ISSUED` |
+| **Thông báo** | | |
+| 250 | `NOTIFICATION_NOT_FOUND` | Không có thông báo, hoặc thông báo của người khác |
 | **Lỗi yêu cầu** | | |
 | 300 | `BAD_SYNTAX` | Sai cú pháp ABNF, `%` sai, `request id` sai |
 | 301 | `UNKNOWN_COMMAND` | Lệnh không tồn tại |
@@ -399,7 +401,7 @@ Trường hợp hãng hủy hoặc đổi lịch chuyến, `CANCEL_QUOTE`/`CHANG
 Cả hai lệnh cần phiên AUTHENTICATED.
 
 - **`NOTIFICATIONS`**: lấy danh sách thông báo của người dùng. `chỉ chưa đọc` = `1` thì chỉ trả thông báo chưa đọc, `0` thì trả tất cả. Loại thông báo cho biết nguồn: `ORDER` (đơn), `TICKET` (vé), `FLIGHT` (hãng đổi hoặc hủy chuyến), `REFUND` (hoàn tiền), `ACCOUNT` (tài khoản). Đây là kho lưu; tin `PUSH` (mục 8) chỉ là bản báo ngay lúc đang online của cùng thông báo.
-- **`NOTIFY_READ`**: đánh dấu một thông báo là đã đọc. Chỉ đánh dấu được thông báo của chính người dùng.
+- **`NOTIFY_READ`**: đánh dấu một thông báo là đã đọc. Chỉ đánh dấu được thông báo của chính người dùng; thông báo không có hoặc của người khác nhận `250`. Đánh dấu lại tin đã đọc vẫn trả `100|OK`. `notification id` sai định dạng nhận `200`.
 
 Sau khi đăng nhập, client **NÊN** gọi `NOTIFICATIONS|<id>|1` để nhận các thông báo phát sinh lúc offline.
 
@@ -412,6 +414,11 @@ RES|<id>|100|OK|<số vé bị ảnh hưởng>
 ```
 
 Server ghi `flight_events`, cập nhật chuyến, rồi gửi `PUSH|FLIGHT` cho mọi người có vé đang online, lưu thông báo và email cho tất cả (kể cả người offline).
+
+- `giờ đi mới` là thời điểm (giờ Unix, mục 9). `DELAY`: phải sau giờ đi cũ. `RESCHEDULE`: phải khác giờ đi cũ và ở tương lai. Giờ đến dời cùng khoảng với giờ đi.
+- `<lý do>` bắt buộc, tối đa 255 byte. Mỗi người có vé nhận **một** thông báo cho chuyến, dù có nhiều vé. Chỉ tính vé `ISSUED`.
+- Cả thay đổi, thông báo và email nằm trong một transaction: lỗi thì không có gì được ghi. Tin `PUSH` chỉ gửi sau khi đã lưu xong.
+- Lỗi: `306` không phải quản trị, `302` sai số trường, `200` sai định dạng, thiếu lý do, `giờ đi mới` sai quy tắc hoặc trùng giờ với chuyến khác cùng số hiệu, `210` không có chuyến, `211` chuyến đã hủy, đã bay hoặc quá giờ đi.
 
 ## 8. Tin đẩy (PUSH)
 
@@ -508,6 +515,8 @@ Phản hồi `RES` không mang tên lệnh (giao thức giữ nguyên dạng ở
 Tên lệnh khi tra bảng được giải mã `%XX` giống cách server giải mã (mục 3), và so không phân biệt hoa thường, nên `LOG%49N|3|hien|pw` vẫn bị che trường 3 dù server trả `301`.
 
 Nếu dòng sai cú pháp, không cắt được trường hoặc thiếu trường cần che, server che cả phần dữ liệu sau tên lệnh thay vì ghi nguyên văn.
+
+Với yêu cầu `LOGIN`, `REGISTER`, `RESUME`, `BOOK`, "sai dạng" nghĩa là: `request id` không phải số, hoặc số trường không đúng (`LOGIN` 4, `REGISTER` 6, `RESUME` 3, `BOOK` là `7 + 5n` với `n` từ 1 đến 9). Khi đó dòng được ghi là `<lệnh>|***`, vì thiếu một trường thì mọi trường sau lệch chỗ và mật khẩu có thể rơi vào ô không được che.
 
 ### 11.1. Những nơi khác cũng phải che
 
