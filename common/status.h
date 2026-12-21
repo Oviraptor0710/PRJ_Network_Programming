@@ -42,6 +42,9 @@ typedef enum {
     STATUS_CHANGE_CLASS_DOWNGRADE = 244, // hạng mới thấp hơn hạng cũ
     STATUS_TICKET_STATE_INVALID = 245,   // vé không ở trạng thái ISSUED
 
+    // Thông báo
+    STATUS_NOTIFICATION_NOT_FOUND = 250, // không có thông báo, hoặc thông báo của người khác
+
     // 3xx: lỗi yêu cầu
     STATUS_BAD_SYNTAX = 300,             // sai cú pháp ABNF, % sai, request id sai
     STATUS_UNKNOWN_COMMAND = 301,        // lệnh không tồn tại
