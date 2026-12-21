@@ -1,7 +1,9 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include "booking.h"
 #include "config.h"
 #include "db.h"
+#include "scheduler.h"
 #include "log.h"
 #include "net.h"
 #include "size_limits.h"
@@ -25,6 +27,12 @@ int main(int argc, char *argv[]) {
     const char *db_path = config_db_path();
     if (db_init(db_path) == -1) {
         fprintf(stderr, "Khong mo duoc database %s (da chay make db chua?)\n", db_path);
+        return 1;
+    }
+    // Việc nền: hết hạn đơn và nhả ghế, mỗi giây một lần
+    scheduler_register("booking_expire_orders", booking_expire_orders, 1);
+    if (scheduler_start() == -1) {
+        fprintf(stderr, "Khong chay duoc luong nen, ghe het han se khong duoc nha\n");
         return 1;
     }
     log_info("Server chạy ở cổng %d", port);

@@ -2,8 +2,8 @@ CC = gcc
 CFLAGS = -std=gnu11 -Wall -Wextra -Wpedantic -Wshadow -g -O0 -pthread -Icommon -Iserver -Iserver/core -Iserver/modules/auth -Iserver/modules/flight -Iserver/modules/booking -Iserver/modules/payment -Iserver/modules/notify -Iserver/modules/push -Iserver/modules/admin
 LDLIBS = -lsqlite3 -lcrypto
 
-SRC = server/main.c server/client.c server/core/config.c server/core/dispatch.c server/core/log.c server/core/net.c server/core/db.c server/modules/auth/auth.c server/modules/flight/flight.c server/modules/booking/booking_create.c server/modules/booking/booking_manage.c server/modules/booking/booking_order.c server/modules/payment/payment.c server/modules/notify/notify.c server/modules/push/push.c server/modules/admin/admin.c common/framer.c common/codec.c
-HDR = common/codec.h common/framer.h common/protocol.h common/size_limits.h common/status.h server/core/config.h server/core/dispatch.h server/core/log.h server/core/net.h server/core/db.h server/modules/auth/auth.h server/modules/flight/flight.h server/modules/booking/booking.h server/modules/booking/booking_internal.h server/modules/payment/payment.h server/modules/notify/notify.h server/modules/push/push.h server/modules/admin/admin.h
+SRC = server/main.c server/client.c server/core/config.c server/core/dispatch.c server/core/log.c server/core/net.c server/core/db.c server/core/scheduler.c server/modules/auth/auth.c server/modules/flight/flight.c server/modules/booking/booking_create.c server/modules/booking/booking_expire.c server/modules/booking/booking_manage.c server/modules/booking/booking_order.c server/modules/payment/payment.c server/modules/notify/notify.c server/modules/push/push.c server/modules/admin/admin.c common/framer.c common/codec.c
+HDR = common/codec.h common/framer.h common/protocol.h common/size_limits.h common/status.h server/core/config.h server/core/dispatch.h server/core/log.h server/core/net.h server/core/db.h server/core/scheduler.h server/modules/auth/auth.h server/modules/flight/flight.h server/modules/booking/booking.h server/modules/booking/booking_internal.h server/modules/payment/payment.h server/modules/notify/notify.h server/modules/push/push.h server/modules/admin/admin.h
 
 build/server: $(SRC) $(HDR)
 	mkdir -p build
@@ -21,13 +21,14 @@ db:
 	rm -f build/flight.db
 	sqlite3 build/flight.db < db/schema.sql
 
-test: build/test_log build/test_tickets build/test_payment build/test_notify build/test_push build/test_admin
+test: build/test_log build/test_tickets build/test_payment build/test_notify build/test_push build/test_admin build/test_expire
 	./build/test_log
 	./build/test_tickets
 	./build/test_payment
 	./build/test_notify
 	./build/test_push
 	./build/test_admin
+	./build/test_expire
 
 build/test_log: tests/test_log.c server/core/log.c server/core/log.h common/size_limits.h
 	mkdir -p build
@@ -60,3 +61,8 @@ build/test_push: tests/test_push.c $(SRC) $(HDR) db/schema.sql
 build/test_admin: tests/test_admin.c $(SRC) $(HDR) db/schema.sql
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_admin.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c,$(SRC)) -o build/test_admin $(LDLIBS)
+
+# Kiểm thử việc nền hết hạn đơn và nhả ghế trên database thật; chạy từ thư mục gốc dự án
+build/test_expire: tests/test_expire.c $(SRC) $(HDR) db/schema.sql
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_expire.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c,$(SRC)) -o build/test_expire $(LDLIBS)

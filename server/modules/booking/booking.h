@@ -170,4 +170,10 @@ status_t booking_get_order(int64_t user_id, int64_t order_id, order_info_t *orde
 status_t booking_begin_payment(sqlite3 *db, int64_t user_id, int64_t order_id, int64_t now, order_info_t *order,
                                bool *became_pending);
 
+// Việc nền, đăng ký với scheduler chạy mỗi giây (docs/business-rules.md mục 3.4): đơn HOLD quá hạn -> EXPIRED
+// và nhả ghế; PENDING_PAYMENT quá hạn -> VERIFYING (vẫn giữ ghế); VERIFYING quá verify_deadline -> EXPIRED
+// và nhả ghế. Mỗi đơn EXPIRED có thông báo ORDER và tin PUSH|ORDER cho người đang online.
+// Mỗi lần chạy xử lý tối đa 50 đơn; lỗi database chỉ ghi log, lần quét sau thử lại.
+void booking_expire_orders(void);
+
 #endif
