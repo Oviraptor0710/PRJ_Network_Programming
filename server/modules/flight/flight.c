@@ -180,6 +180,56 @@ status_t flight_compare(const char *origin, const char *destination, int64_t day
     return status;
 }
 
+status_t flight_seatmap(int64_t flight_id, const char *seat_class, flight_seat_t rows[], size_t max_rows,
+                        size_t *row_count) {
+    *row_count = 0;
+    sqlite3 *db = db_get();
+    if (db == NULL) return STATUS_INTERNAL_ERROR;
+
+    sqlite3_stmt *stmt = NULL;
+    const char *exists_sql = "SELECT 1 FROM flights WHERE id = ?1";
+    int rc = sqlite3_prepare_v2(db, exists_sql, -1, &stmt, NULL);
+    if (rc != SQLITE_OK) {
+        log_info("flight: prepare SEATMAP exists: %s", sqlite3_errmsg(db));
+        return STATUS_INTERNAL_ERROR;
+    }
+    sqlite3_bind_int64(stmt, 1, flight_id);
+    rc = sqlite3_step(stmt);
+    sqlite3_finalize(stmt);
+    if (rc == SQLITE_DONE) return STATUS_FLIGHT_NOT_FOUND;
+    if (rc != SQLITE_ROW) {
+        log_info("flight: step SEATMAP exists: %s", sqlite3_errmsg(db));
+        return db_status_from_sqlite(rc);
+    }
+
+    const char *sql = "SELECT seat_no, status = 'AVAILABLE' FROM seats "
+                      "WHERE flight_id = ?1 AND seat_class = ?2 ORDER BY id LIMIT ?3";
+    stmt = NULL;
+    rc = sqlite3_prepare_v2(db, sql, -1, &stmt, NULL);
+    if (rc != SQLITE_OK) {
+        log_info("flight: prepare SEATMAP: %s", sqlite3_errmsg(db));
+        return STATUS_INTERNAL_ERROR;
+    }
+    sqlite3_bind_int64(stmt, 1, flight_id);
+    sqlite3_bind_text(stmt, 2, seat_class, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int64(stmt, 3, (sqlite3_int64)max_rows);
+
+    size_t count = 0;
+    while (count < max_rows && (rc = sqlite3_step(stmt)) == SQLITE_ROW) {
+        copy_column_text(stmt, 0, rows[count].seat_no, sizeof(rows[count].seat_no));
+        rows[count].is_free = sqlite3_column_int(stmt, 1) != 0;
+        count++;
+    }
+    status_t status = STATUS_OK;
+    if (rc != SQLITE_ROW && rc != SQLITE_DONE) {
+        log_info("flight: step SEATMAP: %s", sqlite3_errmsg(db));
+        status = db_status_from_sqlite(rc);
+    }
+    sqlite3_finalize(stmt);
+    if (status == STATUS_OK) *row_count = count;
+    return status;
+}
+
 status_t flight_get_bookable(sqlite3 *db, int64_t flight_id, flight_brief_t *brief) {
     sqlite3_stmt *stmt = NULL;
     const char *sql = "SELECT origin, destination, depart_at, arrive_at, status FROM flights WHERE id = ?1";
