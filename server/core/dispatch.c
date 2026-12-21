@@ -11,6 +11,7 @@
 #include "flight.h"
 #include "log.h"
 #include "net.h"
+#include "payment.h"
 #include "protocol.h"
 #include "size_limits.h"
 #include "status.h"
@@ -95,6 +96,7 @@ typedef enum {
     CANCEL_EXPECTED_FIELD_COUNT   = 3,   // CANCEL, id, số vé
     CHANGE_QUOTE_EXPECTED_FIELD_COUNT = 5,   // CHANGE_QUOTE, id, số vé, flight id mới, hạng mới
     CHANGE_EXPECTED_FIELD_COUNT   = 6,   // CHANGE, id, số vé, flight id mới, hạng mới, ghế
+    PAY_EXPECTED_FIELD_COUNT      = 3,   // PAY, id, order id
     ORDER_EXPECTED_FIELD_COUNT    = 3    // ORDER, id, order id
 } expected_field_count_t;
 
@@ -329,9 +331,10 @@ static bool parse_sort(const char *text, flight_sort_t *sort) {
     return true;
 }
 
-// Mã lỗi gửi cho client: lỗi nghiệp vụ (2xx) và database bận giữ nguyên, lỗi khác thành 900 (không lộ chi tiết)
+// Mã lỗi gửi cho client: lỗi nghiệp vụ (2xx), database bận và cổng thanh toán không dùng được giữ nguyên, lỗi khác thành 900 (không lộ chi tiết)
 static status_t client_visible_status(status_t status) {
-    return (status < 300 || status == STATUS_DATABASE_BUSY) ? status : STATUS_INTERNAL_ERROR;
+    bool is_visible = status < 300 || status == STATUS_DATABASE_BUSY || status == STATUS_GATEWAY_UNAVAILABLE;
+    return is_visible ? status : STATUS_INTERNAL_ERROR;
 }
 
 static const char *flight_error_text(status_t status) {
@@ -844,13 +847,14 @@ static void handle_change(client_t *client, const request_t *request, char *fiel
     send_response(client, request, REPLY_OK, "PAYMENT_REQUIRED", extra, 3);
 }
 
-// ---------- Xem đơn (protocol.md mục 7.3) ----------
+// ---------- Thanh toán và xem đơn (protocol.md mục 7.3) ----------
 
 static const char *order_error_text(status_t status) {
     switch (status) {
         case STATUS_ORDER_NOT_FOUND: return "Không có đơn này";
         case STATUS_ORDER_EXPIRED: return "Đơn đã hết hạn giữ ghế";
         case STATUS_ORDER_STATE_INVALID: return "Đơn không ở trạng thái chờ thanh toán";
+        case STATUS_GATEWAY_UNAVAILABLE: return "Chưa kết nối được cổng thanh toán VNPAY";
         case STATUS_INVALID_VALUE: return "Giá trị sai định dạng hoặc ngoài phạm vi";
         case STATUS_DATABASE_BUSY: return "Cơ sở dữ liệu đang bận, thử lại sau";
         default: return "Lỗi hệ thống";
@@ -859,6 +863,34 @@ static const char *order_error_text(status_t status) {
 
 static void send_order_error(client_t *client, const request_t *request, status_t status) {
     send_error(client, request, client_visible_status(status), order_error_text(status));
+}
+
+// PAY|<id>|<order id>
+static void handle_pay(client_t *client, const request_t *request, char *fields[], size_t field_count) {
+    if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
+    if (!check_field_count(client, request, field_count, PAY_EXPECTED_FIELD_COUNT)) return;
+    long long order_id;
+    if (!parse_int_in_range(fields[2], 1, INT64_MAX, &order_id)) {
+        send_order_error(client, request, STATUS_INVALID_VALUE);
+        return;
+    }
+
+    // client->peer là "ip:cổng"; VNPAY chỉ cần phần ip (vnp_IpAddr)
+    char client_ip[PEER_ADDRESS_SIZE];
+    snprintf(client_ip, sizeof(client_ip), "%s", client->peer);
+    char *port_separator = strrchr(client_ip, ':');
+    if (port_separator != NULL) *port_separator = '\0';
+
+    payment_link_t link;
+    status_t status = payment_create_link(client->user_id, order_id, client_ip, &link);
+    if (status != STATUS_OK) {
+        send_order_error(client, request, status);
+        return;
+    }
+    char expires_at[24];
+    int64_to_text(link.expires_at, expires_at, sizeof(expires_at));
+    const char *extra[] = { link.url, expires_at };
+    send_response(client, request, REPLY_OK, "OK", extra, 2);
 }
 
 // ORDER|<id>|<order id>
@@ -949,6 +981,9 @@ void dispatch_command(client_t *client, char *fields[], size_t field_count) {
     }
     else if (strcmp(command, "CHANGE") == 0) {
         handle_change(client, &request, fields, field_count);
+    }
+    else if (strcmp(command, "PAY") == 0) {
+        handle_pay(client, &request, fields, field_count);
     }
     else if (strcmp(command, "ORDER") == 0) {
         handle_order(client, &request, fields, field_count);
