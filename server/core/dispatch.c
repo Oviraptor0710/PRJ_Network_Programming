@@ -524,7 +524,7 @@ static void send_booking_result(client_t *client, const request_t *request, cons
     list_reply_send(&reply);
 }
 
-// BOOK|<id>|<hạng>|<email>|<flight id đi>|[flight id về]|<n>| rồi n nhóm: <họ tên>|[ngày sinh]|[số giấy tờ]|[ghế đi]|[ghế về]
+// BOOK|<id>|<hạng>|<email>|<flight id đi>|[flight id về]|<n>| rồi n nhóm: <họ tên>|[ngày sinh]|<số giấy tờ>|[ghế đi]|[ghế về]
 static void handle_book(client_t *client, const request_t *request, char *fields[], size_t field_count) {
     if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
     if (field_count < BOOK_FIXED_FIELD_COUNT) {
