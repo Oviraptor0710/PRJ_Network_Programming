@@ -34,6 +34,9 @@
 #define AIRLINE_NAME_SIZE 41           // tên hãng tối đa 40 byte
 #define SEAT_CLASS_SIZE 9              // "ECONOMY", "BUSINESS"
 #define FLIGHT_STATUS_SIZE 12          // dài nhất: "RESCHEDULED"
+#define TRIP_TYPE_SIZE 11              // "ROUND_TRIP"
+#define ORDER_STATUS_SIZE 16           // dài nhất: "PENDING_PAYMENT"
+#define TICKET_STATUS_SIZE 17          // dài nhất: "CANCEL_REQUESTED"
 #define MAX_PASSENGERS 9               // số khách tối đa một lần đặt (docs/protocol.md mục 7.3)
 #define MAX_ROW_COUNT 200              // số dòng ROW tối đa trong một phản hồi (docs/protocol.md mục 4)
 
