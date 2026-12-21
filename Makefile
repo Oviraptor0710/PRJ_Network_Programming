@@ -21,13 +21,14 @@ db:
 	rm -f build/flight.db
 	sqlite3 build/flight.db < db/schema.sql
 
-test: build/test_log build/test_tickets build/test_payment build/test_notify build/test_push build/test_admin
+test: build/test_log build/test_tickets build/test_payment build/test_notify build/test_push build/test_admin build/test_expire
 	./build/test_log
 	./build/test_tickets
 	./build/test_payment
 	./build/test_notify
 	./build/test_push
 	./build/test_admin
+	./build/test_expire
 
 build/test_log: tests/test_log.c server/core/log.c server/core/log.h common/size_limits.h
 	mkdir -p build
@@ -60,3 +61,8 @@ build/test_push: tests/test_push.c $(SRC) $(HDR) db/schema.sql
 build/test_admin: tests/test_admin.c $(SRC) $(HDR) db/schema.sql
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_admin.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c,$(SRC)) -o build/test_admin $(LDLIBS)
+
+# Kiểm thử việc nền hết hạn đơn và nhả ghế trên database thật; chạy từ thư mục gốc dự án
+build/test_expire: tests/test_expire.c $(SRC) $(HDR) db/schema.sql
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_expire.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c,$(SRC)) -o build/test_expire $(LDLIBS)
