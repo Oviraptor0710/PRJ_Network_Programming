@@ -87,6 +87,7 @@ typedef enum {
     QUIT_EXPECTED_FIELD_COUNT     = 2,   // QUIT, id
     SEARCH_EXPECTED_FIELD_COUNT   = 10,  // SEARCH, id, from, to, ngày đi, ngày về, số khách, hạng, sắp xếp, hãng
     COMPARE_EXPECTED_FIELD_COUNT  = 7,   // COMPARE, id, from, to, ngày đi, số khách, hạng
+    SEATMAP_EXPECTED_FIELD_COUNT  = 4,   // SEATMAP, id, flight id, hạng
     BOOKINGS_EXPECTED_FIELD_COUNT = 2,   // BOOKINGS, id
     TICKETS_EXPECTED_FIELD_COUNT  = 3,   // TICKETS, id, mã đặt chỗ
     TICKET_EXPECTED_FIELD_COUNT   = 3,   // TICKET, id, số vé
@@ -497,6 +498,46 @@ static void handle_compare(client_t *client, const request_t *request, char *fie
     free(rows);
 }
 
+// ---------- SEATMAP ----------
+
+// SEATMAP|<id>|<flight id>|<hạng>
+static void handle_seatmap(client_t *client, const request_t *request, char *fields[], size_t field_count) {
+    if (!check_state(client, request, STATE_READY, STATE_AUTHENTICATED)) return;
+    if (!check_field_count(client, request, field_count, SEATMAP_EXPECTED_FIELD_COUNT)) return;
+
+    long long flight_id;
+    if (!parse_int_in_range(fields[2], 1, INT64_MAX, &flight_id) || !is_seat_class(fields[3])) {
+        send_error(client, request, STATUS_INVALID_VALUE, flight_error_text(STATUS_INVALID_VALUE));
+        return;
+    }
+
+    flight_seat_t *seats = calloc(MAX_ROW_COUNT, sizeof(*seats));
+    if (seats == NULL) {
+        send_error(client, request, STATUS_INTERNAL_ERROR, "Lỗi hệ thống");
+        return;
+    }
+    size_t row_count = 0;
+    status_t status = flight_seatmap(flight_id, fields[3], seats, MAX_ROW_COUNT, &row_count);
+    if (status != STATUS_OK) {
+        send_error(client, request, client_visible_status(status), flight_error_text(status));
+        free(seats);
+        return;
+    }
+
+    list_reply_t reply;
+    list_reply_init(&reply, client, request);
+    char row_count_text[16];
+    snprintf(row_count_text, sizeof(row_count_text), "%zu", row_count);
+    const char *header[] = { "RES", request->id, "101", "OK", row_count_text };
+    list_reply_add(&reply, header, 5);
+    for (size_t i = 0; i < row_count; i++) {
+        const char *row[] = { "ROW", request->id, seats[i].seat_no, seats[i].is_free ? "FREE" : "TAKEN" };
+        list_reply_add(&reply, row, 4);
+    }
+    list_reply_send(&reply);
+    free(seats);
+}
+
 // ---------- BOOK ----------
 
 static void send_booking_result(client_t *client, const request_t *request, const booking_result_t *result) {
@@ -842,6 +883,9 @@ void dispatch_command(client_t *client, char *fields[], size_t field_count) {
     }
     else if (strcmp(command, "COMPARE") == 0) {
         handle_compare(client, &request, fields, field_count);
+    }
+    else if (strcmp(command, "SEATMAP") == 0) {
+        handle_seatmap(client, &request, fields, field_count);
     }
     else if (strcmp(command, "BOOKINGS") == 0) {
         handle_bookings(client, &request, field_count);
