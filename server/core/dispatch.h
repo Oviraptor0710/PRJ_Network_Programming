@@ -34,7 +34,7 @@ typedef struct {
 } request_t;
 
 // Gửi RES|<request->id>|<code>|<text>|<extra...>. Gửi lỗi thì đặt should_close.
-// extra_count tối đa 4.
+// extra_count tối đa 16 (TICKET trả 15 trường sau mã 100|OK).
 void send_response(client_t *client, const request_t *request, int code, const char *text,
                    const char *const extra[], size_t extra_count);
 

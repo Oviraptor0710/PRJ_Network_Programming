@@ -85,4 +85,13 @@ status_t flight_get_fare(sqlite3 *db, int64_t flight_id, const char *seat_class,
 status_t flight_hold_seat(sqlite3 *db, int64_t flight_id, const char *seat_class, const char *requested_seat_no,
                           int64_t order_id, int64_t *seat_id, char seat_no[SEAT_NUMBER_SIZE]);
 
+// Số ghế còn trống (AVAILABLE) của một chuyến ở hạng seat_class.
+status_t flight_count_free_seats(sqlite3 *db, int64_t flight_id, const char *seat_class, int *count);
+
+// Ghế HELD -> SOLD (đơn đã trả tiền, hoặc đổi vé miễn phí). Lỗi: STATUS_SEAT_UNAVAILABLE nếu ghế không còn HELD.
+status_t flight_sell_seat(sqlite3 *db, int64_t seat_id);
+
+// Ghế -> AVAILABLE (hủy vé, hoặc vé cũ được đổi đi). Không kiểm tra trạng thái cũ.
+status_t flight_release_seat(sqlite3 *db, int64_t seat_id);
+
 #endif

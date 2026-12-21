@@ -300,3 +300,57 @@ status_t flight_hold_seat(sqlite3 *db, int64_t flight_id, const char *seat_class
     }
     return sqlite3_changes(db) == 1 ? STATUS_OK : STATUS_SEAT_UNAVAILABLE;
 }
+
+status_t flight_count_free_seats(sqlite3 *db, int64_t flight_id, const char *seat_class, int *count) {
+    sqlite3_stmt *stmt = NULL;
+    const char *sql = "SELECT COUNT(*) FROM seats WHERE flight_id = ?1 AND seat_class = ?2 AND status = 'AVAILABLE'";
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK) {
+        log_info("flight: prepare count_free_seats: %s", sqlite3_errmsg(db));
+        return STATUS_INTERNAL_ERROR;
+    }
+    sqlite3_bind_int64(stmt, 1, flight_id);
+    sqlite3_bind_text(stmt, 2, seat_class, -1, SQLITE_TRANSIENT);
+    int rc = sqlite3_step(stmt);
+    status_t status = STATUS_OK;
+    if (rc == SQLITE_ROW) {
+        *count = sqlite3_column_int(stmt, 0);
+    }
+    else {
+        log_info("flight: step count_free_seats: %s", sqlite3_errmsg(db));
+        status = db_status_from_sqlite(rc);
+    }
+    sqlite3_finalize(stmt);
+    return status;
+}
+
+// Chạy một câu UPDATE seats có một tham số là id ghế; trả số dòng bị đổi qua changed.
+static status_t update_seat(sqlite3 *db, const char *sql, int64_t seat_id, int *changed) {
+    sqlite3_stmt *stmt = NULL;
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK) {
+        log_info("flight: prepare update_seat: %s", sqlite3_errmsg(db));
+        return STATUS_INTERNAL_ERROR;
+    }
+    sqlite3_bind_int64(stmt, 1, seat_id);
+    int rc = sqlite3_step(stmt);
+    sqlite3_finalize(stmt);
+    if (rc != SQLITE_DONE) {
+        log_info("flight: step update_seat: %s", sqlite3_errmsg(db));
+        return db_status_from_sqlite(rc);
+    }
+    *changed = sqlite3_changes(db);
+    return STATUS_OK;
+}
+
+status_t flight_sell_seat(sqlite3 *db, int64_t seat_id) {
+    int changed = 0;
+    status_t status = update_seat(db, "UPDATE seats SET status = 'SOLD', hold_order_id = NULL "
+                                      "WHERE id = ?1 AND status = 'HELD'", seat_id, &changed);
+    if (status != STATUS_OK) return status;
+    return changed == 1 ? STATUS_OK : STATUS_SEAT_UNAVAILABLE;
+}
+
+status_t flight_release_seat(sqlite3 *db, int64_t seat_id) {
+    int changed = 0;
+    return update_seat(db, "UPDATE seats SET status = 'AVAILABLE', hold_order_id = NULL WHERE id = ?1",
+                       seat_id, &changed);
+}

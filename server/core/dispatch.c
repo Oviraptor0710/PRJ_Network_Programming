@@ -15,7 +15,7 @@
 #include "size_limits.h"
 #include "status.h"
 
-#define MAX_EXTRA_FIELDS 4
+#define MAX_EXTRA_FIELDS 16   // TICKET trả 15 trường sau mã 100|OK
 #define SERVER_VERSION "1.0"
 
 void send_response(client_t *client, const request_t *request, int code, const char *text,
@@ -86,7 +86,14 @@ typedef enum {
     LOGOUT_EXPECTED_FIELD_COUNT   = 2,   // LOGOUT, id
     QUIT_EXPECTED_FIELD_COUNT     = 2,   // QUIT, id
     SEARCH_EXPECTED_FIELD_COUNT   = 10,  // SEARCH, id, from, to, ngày đi, ngày về, số khách, hạng, sắp xếp, hãng
-    COMPARE_EXPECTED_FIELD_COUNT  = 7    // COMPARE, id, from, to, ngày đi, số khách, hạng
+    COMPARE_EXPECTED_FIELD_COUNT  = 7,   // COMPARE, id, from, to, ngày đi, số khách, hạng
+    BOOKINGS_EXPECTED_FIELD_COUNT = 2,   // BOOKINGS, id
+    TICKETS_EXPECTED_FIELD_COUNT  = 3,   // TICKETS, id, mã đặt chỗ
+    TICKET_EXPECTED_FIELD_COUNT   = 3,   // TICKET, id, số vé
+    CANCEL_QUOTE_EXPECTED_FIELD_COUNT = 3,   // CANCEL_QUOTE, id, số vé
+    CANCEL_EXPECTED_FIELD_COUNT   = 3,   // CANCEL, id, số vé
+    CHANGE_QUOTE_EXPECTED_FIELD_COUNT = 5,   // CHANGE_QUOTE, id, số vé, flight id mới, hạng mới
+    CHANGE_EXPECTED_FIELD_COUNT   = 6    // CHANGE, id, số vé, flight id mới, hạng mới, ghế
 } expected_field_count_t;
 
 // BOOK không có số trường cố định: phần đầu 7 trường, rồi n nhóm hành khách (n ở trường 6).
@@ -333,6 +340,13 @@ static const char *flight_error_text(status_t status) {
         case STATUS_SEAT_UNAVAILABLE: return "Ghế đã có người giữ hoặc đã bán";
         case STATUS_NOT_ENOUGH_SEATS: return "Không đủ ghế trống ở hạng đã chọn";
         case STATUS_TOO_MANY_PENDING: return "Đã có 2 đơn đang chờ thanh toán";
+        case STATUS_ORDER_STATE_INVALID: return "Vé đang có đơn đổi chờ thanh toán";
+        case STATUS_TICKET_NOT_FOUND: return "Không có vé hoặc đặt chỗ này";
+        case STATUS_CANCEL_NOT_ALLOWED: return "Đã quá hạn hủy, hoặc vé phổ thông còn dưới 24 giờ";
+        case STATUS_CHANGE_NOT_ALLOWED: return "Đã quá hạn đổi vé";
+        case STATUS_CHANGE_ROUTE_MISMATCH: return "Chuyến mới phải cùng điểm đi và điểm đến";
+        case STATUS_CHANGE_CLASS_DOWNGRADE: return "Không được đổi sang hạng thấp hơn";
+        case STATUS_TICKET_STATE_INVALID: return "Vé không còn ở trạng thái đã cấp";
         case STATUS_DATABASE_BUSY: return "Cơ sở dữ liệu đang bận, thử lại sau";
         default: return "Lỗi hệ thống";
     }
@@ -552,6 +566,242 @@ static void handle_book(client_t *client, const request_t *request, char *fields
     send_booking_result(client, request, &result);
 }
 
+// ---------- Quản lý vé (protocol.md mục 7.4) ----------
+
+// Số vé: đúng 13 chữ số. Mã đặt chỗ: 6 ký tự in hoa hoặc chữ số.
+static bool is_ticket_number(const char *text) {
+    if (strlen(text) != TICKET_NUMBER_SIZE - 1) return false;
+    for (size_t i = 0; text[i] != '\0'; i++) {
+        if (text[i] < '0' || text[i] > '9') return false;
+    }
+    return true;
+}
+
+static void send_ticket_error(client_t *client, const request_t *request, status_t status) {
+    send_error(client, request, client_visible_status(status), flight_error_text(status));
+}
+
+static void send_invalid_value(client_t *client, const request_t *request) {
+    send_error(client, request, STATUS_INVALID_VALUE, flight_error_text(STATUS_INVALID_VALUE));
+}
+
+static void int64_to_text(int64_t value, char *out, size_t out_size) {
+    snprintf(out, out_size, "%lld", (long long)value);
+}
+
+// BOOKINGS|<id>
+static void handle_bookings(client_t *client, const request_t *request, size_t field_count) {
+    if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
+    if (!check_field_count(client, request, field_count, BOOKINGS_EXPECTED_FIELD_COUNT)) return;
+
+    booking_summary_t *rows = calloc(MAX_ROW_COUNT, sizeof(*rows));
+    if (rows == NULL) {
+        send_error(client, request, STATUS_INTERNAL_ERROR, "Lỗi hệ thống");
+        return;
+    }
+    size_t row_count = 0;
+    status_t status = booking_list(client->user_id, rows, MAX_ROW_COUNT, &row_count);
+    if (status != STATUS_OK) {
+        send_ticket_error(client, request, status);
+        free(rows);
+        return;
+    }
+
+    list_reply_t reply;
+    list_reply_init(&reply, client, request);
+    char row_count_text[16];
+    snprintf(row_count_text, sizeof(row_count_text), "%zu", row_count);
+    const char *header[] = { "RES", request->id, "101", row_count == MAX_ROW_COUNT ? "Kết quả bị cắt còn 200 dòng" : "OK",
+                             row_count_text };
+    list_reply_add(&reply, header, 5);
+    for (size_t i = 0; i < row_count; i++) {
+        const booking_summary_t *booking = &rows[i];
+        char created_at[24], depart_at[24];
+        int64_to_text(booking->created_at, created_at, sizeof(created_at));
+        int64_to_text(booking->depart_at, depart_at, sizeof(depart_at));
+        const char *row[] = { "ROW", request->id, booking->code, booking->trip_type, created_at, booking->origin,
+                              booking->destination, depart_at, booking->latest_order_status };
+        list_reply_add(&reply, row, 9);
+    }
+    list_reply_send(&reply);
+    free(rows);
+}
+
+// TICKETS|<id>|<mã đặt chỗ>
+static void handle_tickets(client_t *client, const request_t *request, char *fields[], size_t field_count) {
+    if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
+    if (!check_field_count(client, request, field_count, TICKETS_EXPECTED_FIELD_COUNT)) return;
+    if (!is_code_of_length(fields[2], BOOKING_CODE_SIZE - 1)) {
+        send_invalid_value(client, request);
+        return;
+    }
+
+    ticket_info_t *rows = calloc(MAX_ROW_COUNT, sizeof(*rows));
+    if (rows == NULL) {
+        send_error(client, request, STATUS_INTERNAL_ERROR, "Lỗi hệ thống");
+        return;
+    }
+    size_t row_count = 0;
+    status_t status = booking_list_tickets(client->user_id, fields[2], rows, MAX_ROW_COUNT, &row_count);
+    if (status != STATUS_OK) {
+        send_ticket_error(client, request, status);
+        free(rows);
+        return;
+    }
+
+    list_reply_t reply;
+    list_reply_init(&reply, client, request);
+    char row_count_text[16];
+    snprintf(row_count_text, sizeof(row_count_text), "%zu", row_count);
+    const char *header[] = { "RES", request->id, "101", row_count == MAX_ROW_COUNT ? "Kết quả bị cắt còn 200 dòng" : "OK",
+                             row_count_text };
+    list_reply_add(&reply, header, 5);
+    for (size_t i = 0; i < row_count; i++) {
+        const ticket_info_t *ticket = &rows[i];
+        char depart_at[24], price[24];
+        int64_to_text(ticket->depart_at, depart_at, sizeof(depart_at));
+        int64_to_text(ticket->price, price, sizeof(price));
+        const char *row[] = { "ROW", request->id, ticket->ticket_no, ticket->full_name, ticket->flight_number,
+                              ticket->origin, ticket->destination, depart_at, ticket->seat_no, ticket->seat_class,
+                              ticket->status, price };
+        list_reply_add(&reply, row, 12);
+    }
+    list_reply_send(&reply);
+    free(rows);
+}
+
+// TICKET|<id>|<số vé>
+static void handle_ticket(client_t *client, const request_t *request, char *fields[], size_t field_count) {
+    if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
+    if (!check_field_count(client, request, field_count, TICKET_EXPECTED_FIELD_COUNT)) return;
+    if (!is_ticket_number(fields[2])) {
+        send_invalid_value(client, request);
+        return;
+    }
+
+    ticket_info_t ticket;
+    status_t status = booking_get_ticket(client->user_id, fields[2], &ticket);
+    if (status != STATUS_OK) {
+        send_ticket_error(client, request, status);
+        return;
+    }
+    char depart_at[24], arrive_at[24], price[24], issued_at[24];
+    int64_to_text(ticket.depart_at, depart_at, sizeof(depart_at));
+    int64_to_text(ticket.arrive_at, arrive_at, sizeof(arrive_at));
+    int64_to_text(ticket.price, price, sizeof(price));
+    int64_to_text(ticket.issued_at, issued_at, sizeof(issued_at));
+    const char *extra[] = { ticket.ticket_no, ticket.booking_code, ticket.full_name, ticket.identity_number,
+                            ticket.airline_name, ticket.flight_number, ticket.origin, ticket.destination, depart_at,
+                            arrive_at, ticket.seat_no, ticket.seat_class, price, ticket.status, issued_at };
+    send_response(client, request, REPLY_OK, "OK", extra, 15);
+}
+
+// CANCEL_QUOTE|<id>|<số vé>
+static void handle_cancel_quote(client_t *client, const request_t *request, char *fields[], size_t field_count) {
+    if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
+    if (!check_field_count(client, request, field_count, CANCEL_QUOTE_EXPECTED_FIELD_COUNT)) return;
+    if (!is_ticket_number(fields[2])) {
+        send_invalid_value(client, request);
+        return;
+    }
+
+    cancel_quote_t quote;
+    status_t status = booking_cancel_quote(client->user_id, fields[2], &quote);
+    if (status != STATUS_OK) {
+        send_ticket_error(client, request, status);
+        return;
+    }
+    char fee[24], refund[24];
+    int64_to_text(quote.fee, fee, sizeof(fee));
+    int64_to_text(quote.refund, refund, sizeof(refund));
+    const char *extra[] = { fee, refund };
+    send_response(client, request, REPLY_OK, "OK", extra, 2);
+}
+
+// CANCEL|<id>|<số vé>
+static void handle_cancel(client_t *client, const request_t *request, char *fields[], size_t field_count) {
+    if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
+    if (!check_field_count(client, request, field_count, CANCEL_EXPECTED_FIELD_COUNT)) return;
+    if (!is_ticket_number(fields[2])) {
+        send_invalid_value(client, request);
+        return;
+    }
+
+    cancel_result_t result;
+    status_t status = booking_cancel(client->user_id, fields[2], &result);
+    if (status != STATUS_OK) {
+        send_ticket_error(client, request, status);
+        return;
+    }
+    char refund[24];
+    int64_to_text(result.refund, refund, sizeof(refund));
+    const char *extra[] = { result.new_status, refund };
+    send_response(client, request, REPLY_OK, "OK", extra, 2);
+}
+
+// Đọc <flight id mới> và <hạng mới> của CHANGE_QUOTE / CHANGE. Trả false (và đã gửi lỗi) nếu sai.
+static bool parse_change_target(client_t *client, const request_t *request, char *fields[], int64_t *new_flight_id) {
+    long long flight_id;
+    if (!is_ticket_number(fields[2]) || !parse_int_in_range(fields[3], 1, INT64_MAX, &flight_id)
+        || !is_seat_class(fields[4])) {
+        send_invalid_value(client, request);
+        return false;
+    }
+    *new_flight_id = flight_id;
+    return true;
+}
+
+// CHANGE_QUOTE|<id>|<số vé>|<flight id mới>|<hạng mới>
+static void handle_change_quote(client_t *client, const request_t *request, char *fields[], size_t field_count) {
+    if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
+    if (!check_field_count(client, request, field_count, CHANGE_QUOTE_EXPECTED_FIELD_COUNT)) return;
+    int64_t new_flight_id;
+    if (!parse_change_target(client, request, fields, &new_flight_id)) return;
+
+    change_quote_t quote;
+    status_t status = booking_change_quote(client->user_id, fields[2], new_flight_id, fields[4], &quote);
+    if (status != STATUS_OK) {
+        send_ticket_error(client, request, status);
+        return;
+    }
+    char fee[24], difference[24], total[24];
+    int64_to_text(quote.fee, fee, sizeof(fee));
+    int64_to_text(quote.price_difference, difference, sizeof(difference));
+    int64_to_text(quote.total, total, sizeof(total));
+    const char *extra[] = { fee, difference, total };
+    send_response(client, request, REPLY_OK, "OK", extra, 3);
+}
+
+// CHANGE|<id>|<số vé>|<flight id mới>|<hạng mới>|[ghế]
+static void handle_change(client_t *client, const request_t *request, char *fields[], size_t field_count) {
+    if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
+    if (!check_field_count(client, request, field_count, CHANGE_EXPECTED_FIELD_COUNT)) return;
+    int64_t new_flight_id;
+    if (!parse_change_target(client, request, fields, &new_flight_id)) return;
+    if (strlen(fields[5]) >= SEAT_NUMBER_SIZE) {
+        send_invalid_value(client, request);
+        return;
+    }
+
+    change_result_t result;
+    status_t status = booking_change(client->user_id, fields[2], new_flight_id, fields[4], fields[5], &result);
+    if (status != STATUS_OK) {
+        send_ticket_error(client, request, status);
+        return;
+    }
+    if (!result.payment_required) {
+        const char *extra[] = { result.new_ticket_no };
+        send_response(client, request, REPLY_OK, "DONE", extra, 1);
+        return;
+    }
+    char order_id[24], amount[24], hold_expires_at[24];
+    int64_to_text(result.order_id, order_id, sizeof(order_id));
+    int64_to_text(result.amount, amount, sizeof(amount));
+    int64_to_text(result.hold_expires_at, hold_expires_at, sizeof(hold_expires_at));
+    const char *extra[] = { order_id, amount, hold_expires_at };
+    send_response(client, request, REPLY_OK, "PAYMENT_REQUIRED", extra, 3);
+}
+
 void dispatch_command(client_t *client, char *fields[], size_t field_count) {
     const char *command = fields[0];
     if (field_count < 2 || command[0] == '\0' || strlen(command) >= COMMAND_NAME_SIZE
@@ -592,6 +842,27 @@ void dispatch_command(client_t *client, char *fields[], size_t field_count) {
     }
     else if (strcmp(command, "COMPARE") == 0) {
         handle_compare(client, &request, fields, field_count);
+    }
+    else if (strcmp(command, "BOOKINGS") == 0) {
+        handle_bookings(client, &request, field_count);
+    }
+    else if (strcmp(command, "TICKETS") == 0) {
+        handle_tickets(client, &request, fields, field_count);
+    }
+    else if (strcmp(command, "TICKET") == 0) {
+        handle_ticket(client, &request, fields, field_count);
+    }
+    else if (strcmp(command, "CANCEL_QUOTE") == 0) {
+        handle_cancel_quote(client, &request, fields, field_count);
+    }
+    else if (strcmp(command, "CANCEL") == 0) {
+        handle_cancel(client, &request, fields, field_count);
+    }
+    else if (strcmp(command, "CHANGE_QUOTE") == 0) {
+        handle_change_quote(client, &request, fields, field_count);
+    }
+    else if (strcmp(command, "CHANGE") == 0) {
+        handle_change(client, &request, fields, field_count);
     }
     else {
         send_error(client, &request, STATUS_UNKNOWN_COMMAND, "Lệnh không tồn tại");
