@@ -160,8 +160,59 @@ static bool append_text(char *out, size_t out_size, size_t *length, const char *
     return true;
 }
 
+// Số trường của dòng (số dấu '|' cộng 1)
+static size_t count_fields(const char *line) {
+    size_t count = 1;
+    for (const char *p = line; *p != '\0'; p++) {
+        if (*p == '|') count++;
+    }
+    return count;
+}
+
+// Trường thứ index (đếm từ 0) có phải toàn chữ số, không rỗng không? Dùng cho request id và n.
+static bool field_is_number(const char *line, size_t index, long *value) {
+    const char *field = line;
+    for (size_t i = 0; i < index; i++) {
+        field = strchr(field, '|');
+        if (field == NULL) return false;
+        field++;
+    }
+    size_t length = 0;
+    while (field[length] != '\0' && field[length] != '|') {
+        if (!isdigit((unsigned char)field[length])) return false;
+        length++;
+    }
+    if (length == 0 || length > 9) return false;
+    *value = strtol(field, NULL, 10);
+    return true;
+}
+
+// Yêu cầu của lệnh có trường bí mật phải đúng dạng thì vị trí trong bảng che mới đáng tin.
+// Thiếu request id hay thiếu trường làm mọi trường lệch chỗ, mật khẩu có thể rơi vào ô không che.
+static bool request_shape_is_valid(const char *command, const char *line) {
+    size_t expected = 0;
+    if (strcasecmp(command, "LOGIN") == 0) expected = 4;
+    else if (strcasecmp(command, "REGISTER") == 0) expected = 6;
+    else if (strcasecmp(command, "RESUME") == 0) expected = 3;
+    else if (strcasecmp(command, "BOOK") != 0) return true;   // lệnh không có bí mật
+
+    long number;
+    if (!field_is_number(line, 1, &number)) return false;   // request id
+    size_t actual = count_fields(line);
+    if (expected != 0) return actual == expected;
+
+    // BOOK: 7 + 5n trường, n ở trường 6
+    if (!field_is_number(line, 6, &number) || number < 1 || number > 9) return false;
+    return actual == 7 + BOOK_PASSENGER_FIELD_COUNT * (size_t)number;
+}
+
 void log_redact(const char *command, bool is_response, const char *line, char *out, size_t out_size) {
     out[0] = '\0';
+    if (!is_response && !request_shape_is_valid(command, line)) {
+        // Sai dạng thì không biết trường nào là bí mật: che cả phần dữ liệu (protocol.md mục 11)
+        snprintf(out, out_size, "%s|***", command);
+        return;
+    }
     bool is_ok = is_response && is_ok_response(line);
 
     size_t length = 0;

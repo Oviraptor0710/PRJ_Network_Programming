@@ -516,6 +516,8 @@ Tên lệnh khi tra bảng được giải mã `%XX` giống cách server giải
 
 Nếu dòng sai cú pháp, không cắt được trường hoặc thiếu trường cần che, server che cả phần dữ liệu sau tên lệnh thay vì ghi nguyên văn.
 
+Với yêu cầu `LOGIN`, `REGISTER`, `RESUME`, `BOOK`, "sai dạng" nghĩa là: `request id` không phải số, hoặc số trường không đúng (`LOGIN` 4, `REGISTER` 6, `RESUME` 3, `BOOK` là `7 + 5n` với `n` từ 1 đến 9). Khi đó dòng được ghi là `<lệnh>|***`, vì thiếu một trường thì mọi trường sau lệch chỗ và mật khẩu có thể rơi vào ô không được che.
+
 ### 11.1. Những nơi khác cũng phải che
 
 Quy tắc che không chỉ áp dụng cho file log; mọi nơi in hoặc lưu dữ liệu đều phải theo:
