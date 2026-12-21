@@ -2,8 +2,8 @@ CC = gcc
 CFLAGS = -std=gnu11 -Wall -Wextra -Wpedantic -Wshadow -g -O0 -pthread -Icommon -Iserver -Iserver/core -Iserver/modules/auth -Iserver/modules/flight -Iserver/modules/booking
 LDLIBS = -lsqlite3 -lcrypto
 
-SRC = server/main.c server/client.c server/core/config.c server/core/dispatch.c server/core/log.c server/core/net.c server/core/db.c server/modules/auth/auth.c server/modules/flight/flight.c server/modules/booking/booking.c common/framer.c common/codec.c
-HDR = common/codec.h common/framer.h common/protocol.h common/size_limits.h common/status.h server/core/config.h server/core/dispatch.h server/core/log.h server/core/net.h server/core/db.h server/modules/auth/auth.h server/modules/flight/flight.h server/modules/booking/booking.h
+SRC = server/main.c server/client.c server/core/config.c server/core/dispatch.c server/core/log.c server/core/net.c server/core/db.c server/modules/auth/auth.c server/modules/flight/flight.c server/modules/booking/booking_create.c server/modules/booking/booking_manage.c common/framer.c common/codec.c
+HDR = common/codec.h common/framer.h common/protocol.h common/size_limits.h common/status.h server/core/config.h server/core/dispatch.h server/core/log.h server/core/net.h server/core/db.h server/modules/auth/auth.h server/modules/flight/flight.h server/modules/booking/booking.h server/modules/booking/booking_internal.h
 
 build/server: $(SRC) $(HDR)
 	mkdir -p build
@@ -21,8 +21,9 @@ db:
 	rm -f build/flight.db
 	sqlite3 build/flight.db < db/schema.sql
 
-test: build/test_log
+test: build/test_log build/test_tickets
 	./build/test_log
+	./build/test_tickets
 
 build/test_log: tests/test_log.c server/core/log.c server/core/log.h common/size_limits.h
 	mkdir -p build
@@ -30,3 +31,8 @@ build/test_log: tests/test_log.c server/core/log.c server/core/log.h common/size
 
 clean:
 	rm -rf build
+
+# Kiểm thử quản lý vé trên database thật tạo từ db/schema.sql; chạy từ thư mục gốc dự án
+build/test_tickets: tests/test_tickets.c $(SRC) $(HDR) db/schema.sql
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_tickets.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c common/codec.c,$(SRC)) -o build/test_tickets $(LDLIBS)

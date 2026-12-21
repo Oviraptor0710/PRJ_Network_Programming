@@ -33,6 +33,17 @@ typedef struct {
     char status[FLIGHT_STATUS_SIZE];
 } flight_info_t;
 
+// Một dòng kết quả COMPARE: thống kê của một hãng trên tuyến
+typedef struct {
+    char airline_code[AIRLINE_CODE_SIZE];
+    char airline_name[AIRLINE_NAME_SIZE];
+    int flight_count;            // số chuyến còn đủ ghế
+    int64_t min_price;           // giá thấp nhất (một khách)
+    int64_t avg_price;           // giá trung bình (một khách), làm tròn
+    int shortest_minutes;        // thời gian bay ngắn nhất
+    int64_t earliest_depart_at;  // giờ đi sớm nhất (giờ Unix)
+} flight_compare_row_t;
+
 // Thông tin tối thiểu của một chuyến còn bán được, để module khác kiểm tra tuyến và giờ
 typedef struct {
     char origin[AIRPORT_CODE_SIZE];
@@ -53,6 +64,12 @@ status_t flight_search(const char *origin, const char *destination, int64_t day_
                        const char *seat_class, flight_sort_t sort, const char *airline_code,
                        flight_info_t rows[], size_t max_rows, size_t *row_count);
 
+// So sánh các hãng trên tuyến origin -> destination trong ngày bắt đầu từ day_start. Cùng điều kiện chuyến
+// với flight_search; mỗi hãng có ít nhất một chuyến phù hợp cho một dòng, xếp theo giá thấp nhất.
+// Lỗi: STATUS_DATABASE_BUSY, STATUS_INTERNAL_ERROR.
+status_t flight_compare(const char *origin, const char *destination, int64_t day_start, int passengers,
+                        const char *seat_class, flight_compare_row_t rows[], size_t max_rows, size_t *row_count);
+
 // Dưới đây là các hàm dùng chung một transaction với module gọi (booking mở transaction rồi truyền db xuống).
 
 // Đọc chuyến và kiểm tra còn bán được.
@@ -67,5 +84,14 @@ status_t flight_get_fare(sqlite3 *db, int64_t flight_id, const char *seat_class,
 // Lỗi: STATUS_SEAT_UNAVAILABLE (ghế chọn đã có người giữ hoặc không tồn tại), STATUS_NOT_ENOUGH_SEATS (hết ghế).
 status_t flight_hold_seat(sqlite3 *db, int64_t flight_id, const char *seat_class, const char *requested_seat_no,
                           int64_t order_id, int64_t *seat_id, char seat_no[SEAT_NUMBER_SIZE]);
+
+// Số ghế còn trống (AVAILABLE) của một chuyến ở hạng seat_class.
+status_t flight_count_free_seats(sqlite3 *db, int64_t flight_id, const char *seat_class, int *count);
+
+// Ghế HELD -> SOLD (đơn đã trả tiền, hoặc đổi vé miễn phí). Lỗi: STATUS_SEAT_UNAVAILABLE nếu ghế không còn HELD.
+status_t flight_sell_seat(sqlite3 *db, int64_t seat_id);
+
+// Ghế -> AVAILABLE (hủy vé, hoặc vé cũ được đổi đi). Không kiểm tra trạng thái cũ.
+status_t flight_release_seat(sqlite3 *db, int64_t seat_id);
 
 #endif

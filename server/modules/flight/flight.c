@@ -118,6 +118,68 @@ status_t flight_search(const char *origin, const char *destination, int64_t day_
     return status;
 }
 
+status_t flight_compare(const char *origin, const char *destination, int64_t day_start, int passengers,
+                        const char *seat_class, flight_compare_row_t rows[], size_t max_rows, size_t *row_count) {
+    *row_count = 0;
+    sqlite3 *db = db_get();
+    if (db == NULL) return STATUS_INTERNAL_ERROR;
+
+    // Cùng điều kiện lọc với SEARCH_SQL_BASE, rồi gom theo hãng ở truy vấn ngoài.
+    const char *sql =
+        "WITH eligible AS ("
+            "SELECT airline_code, name, depart_at, arrive_at, price FROM ("
+                "SELECT f.id, f.airline_code, a.name, f.depart_at, f.arrive_at, ff.price, "
+                       "(SELECT COUNT(*) FROM seats s WHERE s.flight_id = f.id AND s.seat_class = ?1 "
+                                                          "AND s.status = 'AVAILABLE') AS free_seats "
+                "FROM flights f "
+                "JOIN airlines a ON a.code = f.airline_code "
+                "JOIN flight_fares ff ON ff.flight_id = f.id AND ff.seat_class = ?1 "
+                "WHERE f.origin = ?2 AND f.destination = ?3 "
+                  "AND f.depart_at >= ?4 AND f.depart_at < ?5 AND f.depart_at >= ?6 "
+                  "AND f.status IN ('SCHEDULED', 'DELAYED')"
+            ") WHERE free_seats >= ?7"
+        ") "
+        "SELECT e.airline_code, e.name, COUNT(*), MIN(e.price), CAST(ROUND(AVG(e.price)) AS INTEGER), "
+               "MIN(e.arrive_at - e.depart_at), MIN(e.depart_at) "
+        "FROM eligible e GROUP BY e.airline_code, e.name ORDER BY MIN(e.price), e.airline_code LIMIT ?8";
+
+    sqlite3_stmt *stmt = NULL;
+    int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, NULL);
+    if (rc != SQLITE_OK) {
+        log_info("flight: prepare COMPARE: %s", sqlite3_errmsg(db));
+        return STATUS_INTERNAL_ERROR;
+    }
+    sqlite3_bind_text(stmt, 1, seat_class, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 2, origin, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 3, destination, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int64(stmt, 4, day_start);
+    sqlite3_bind_int64(stmt, 5, day_start + SECONDS_PER_DAY);
+    sqlite3_bind_int64(stmt, 6, (sqlite3_int64)time(NULL) + BOOKABLE_LEAD_SECONDS);
+    sqlite3_bind_int(stmt, 7, passengers);
+    sqlite3_bind_int64(stmt, 8, (sqlite3_int64)max_rows);
+
+    size_t count = 0;
+    while ((rc = sqlite3_step(stmt)) == SQLITE_ROW && count < max_rows) {
+        flight_compare_row_t *row = &rows[count];
+        copy_column_text(stmt, 0, row->airline_code, sizeof(row->airline_code));
+        copy_column_text(stmt, 1, row->airline_name, sizeof(row->airline_name));
+        row->flight_count = sqlite3_column_int(stmt, 2);
+        row->min_price = sqlite3_column_int64(stmt, 3);
+        row->avg_price = sqlite3_column_int64(stmt, 4);
+        row->shortest_minutes = (int)(sqlite3_column_int64(stmt, 5) / 60);
+        row->earliest_depart_at = sqlite3_column_int64(stmt, 6);
+        count++;
+    }
+    status_t status = STATUS_OK;
+    if (rc != SQLITE_ROW && rc != SQLITE_DONE) {
+        log_info("flight: step COMPARE: %s", sqlite3_errmsg(db));
+        status = db_status_from_sqlite(rc);
+    }
+    sqlite3_finalize(stmt);
+    if (status == STATUS_OK) *row_count = count;
+    return status;
+}
+
 status_t flight_get_bookable(sqlite3 *db, int64_t flight_id, flight_brief_t *brief) {
     sqlite3_stmt *stmt = NULL;
     const char *sql = "SELECT origin, destination, depart_at, arrive_at, status FROM flights WHERE id = ?1";
@@ -237,4 +299,58 @@ status_t flight_hold_seat(sqlite3 *db, int64_t flight_id, const char *seat_class
         return db_status_from_sqlite(rc);
     }
     return sqlite3_changes(db) == 1 ? STATUS_OK : STATUS_SEAT_UNAVAILABLE;
+}
+
+status_t flight_count_free_seats(sqlite3 *db, int64_t flight_id, const char *seat_class, int *count) {
+    sqlite3_stmt *stmt = NULL;
+    const char *sql = "SELECT COUNT(*) FROM seats WHERE flight_id = ?1 AND seat_class = ?2 AND status = 'AVAILABLE'";
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK) {
+        log_info("flight: prepare count_free_seats: %s", sqlite3_errmsg(db));
+        return STATUS_INTERNAL_ERROR;
+    }
+    sqlite3_bind_int64(stmt, 1, flight_id);
+    sqlite3_bind_text(stmt, 2, seat_class, -1, SQLITE_TRANSIENT);
+    int rc = sqlite3_step(stmt);
+    status_t status = STATUS_OK;
+    if (rc == SQLITE_ROW) {
+        *count = sqlite3_column_int(stmt, 0);
+    }
+    else {
+        log_info("flight: step count_free_seats: %s", sqlite3_errmsg(db));
+        status = db_status_from_sqlite(rc);
+    }
+    sqlite3_finalize(stmt);
+    return status;
+}
+
+// Chạy một câu UPDATE seats có một tham số là id ghế; trả số dòng bị đổi qua changed.
+static status_t update_seat(sqlite3 *db, const char *sql, int64_t seat_id, int *changed) {
+    sqlite3_stmt *stmt = NULL;
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK) {
+        log_info("flight: prepare update_seat: %s", sqlite3_errmsg(db));
+        return STATUS_INTERNAL_ERROR;
+    }
+    sqlite3_bind_int64(stmt, 1, seat_id);
+    int rc = sqlite3_step(stmt);
+    sqlite3_finalize(stmt);
+    if (rc != SQLITE_DONE) {
+        log_info("flight: step update_seat: %s", sqlite3_errmsg(db));
+        return db_status_from_sqlite(rc);
+    }
+    *changed = sqlite3_changes(db);
+    return STATUS_OK;
+}
+
+status_t flight_sell_seat(sqlite3 *db, int64_t seat_id) {
+    int changed = 0;
+    status_t status = update_seat(db, "UPDATE seats SET status = 'SOLD', hold_order_id = NULL "
+                                      "WHERE id = ?1 AND status = 'HELD'", seat_id, &changed);
+    if (status != STATUS_OK) return status;
+    return changed == 1 ? STATUS_OK : STATUS_SEAT_UNAVAILABLE;
+}
+
+status_t flight_release_seat(sqlite3 *db, int64_t seat_id) {
+    int changed = 0;
+    return update_seat(db, "UPDATE seats SET status = 'AVAILABLE', hold_order_id = NULL WHERE id = ?1",
+                       seat_id, &changed);
 }
