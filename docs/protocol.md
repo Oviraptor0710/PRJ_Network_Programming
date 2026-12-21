@@ -301,7 +301,24 @@ Server không phân biệt "đang giữ" với "đã bán" trong sơ đồ ghế
 
 **`BOOK|<id>|<hạng>|<email liên hệ>|<flight id đi>|[flight id về]|<n>|` + `n` nhóm 5 trường hành khách** — phiên AUTHENTICATED.
 
-Mỗi nhóm hành khách: `<họ tên>|[ngày sinh]|[số giấy tờ]|[ghế chiều đi]|[ghế chiều về]`. Ghế để rỗng thì server tự chọn ghế trống đầu tiên. Không có chiều về thì để rỗng `flight id về` và các `ghế chiều về`. Tổng số trường phải đúng `7 + 5 × n` (n tối đa 9 → 52 trường).
+Mỗi nhóm hành khách: `<họ tên>|[ngày sinh]|<số giấy tờ>|[ghế chiều đi]|[ghế chiều về]`. Ghế để rỗng thì server tự chọn ghế trống đầu tiên. Không có chiều về thì để rỗng `flight id về` và các `ghế chiều về`. Tổng số trường phải đúng `7 + 5 × n` (n tối đa 9 → 52 trường).
+
+Kiểm tra giá trị (vi phạm một điều thì cả lần đặt bị từ chối với `200`, không giữ ghế nào):
+
+| Trường | Quy tắc |
+|---|---|
+| `hạng` | `ECONOMY` hoặc `BUSINESS` |
+| `email liên hệ` | Đúng dạng: một `@`, sau `@` có dấu chấm không đứng đầu và không đứng cuối, không có khoảng trắng |
+| `flight id đi` | Lớn hơn 0 |
+| `flight id về` | Rỗng (một chiều), hoặc lớn hơn 0 và khác `flight id đi` |
+| `n` | Từ 1 đến 9 |
+| `họ tên` | **Bắt buộc**, tối đa 150 byte |
+| `ngày sinh` | Được rỗng; có điền thì phải là ngày hợp lệ `YYYY-MM-DD` |
+| `số giấy tờ` | **Bắt buộc** (CCCD hoặc hộ chiếu), tối đa 20 byte; server không kiểm tra định dạng |
+| `ghế chiều đi` | Được rỗng (server tự chọn); tối đa 4 byte; ghế không tồn tại hoặc đã có người thì báo `220` khi giữ ghế |
+| `ghế chiều về` | Được rỗng; **phải rỗng nếu không có chiều về** |
+
+Trong nhóm hành khách, `họ tên` và `số giấy tờ` là bắt buộc; ba trường còn lại (ngày sinh, hai ghế) để rỗng vẫn phải giữ đủ dấu `|`. Ngày sinh không được kiểm tra có nằm trong quá khứ hay không, và server không phát hiện hai hành khách trùng thông tin.
 
 ```
 RES|<id>|101|OK|<số dòng>|<mã đặt chỗ>|<order id>|<tổng tiền>|<hạn giữ ghế>
@@ -413,7 +430,7 @@ C: SEARCH|3|HAN|SGN|2026-12-16||2|ECONOMY|PRICE|
 S: RES|3|101|OK|2
 S: ROW|3|OUT|101|VJ|Vietjet Air|VJ123|HAN|SGN|1797382800|1797390600|130|ECONOMY|1250000|96|SCHEDULED
 S: ROW|3|OUT|87|VN|Vietnam Airlines|VN213|HAN|SGN|1797390000|1797397800|130|ECONOMY|2100000|110|SCHEDULED
-C: BOOK|4|ECONOMY|hien@example.com|101||2|Nguyễn Văn An|2004-03-15|001204000123|12A||Trần Thị Bình|||12B|
+C: BOOK|4|ECONOMY|hien@example.com|101||2|Nguyễn Văn An|2004-03-15|001204000123|12A||Trần Thị Bình||001304000456|12B|
 S: RES|4|101|OK|2|K7Q2MX|55|2500000|1797301000
 S: ROW|4|1|OUT|101|12A|1250000
 S: ROW|4|2|OUT|101|12B|1250000
