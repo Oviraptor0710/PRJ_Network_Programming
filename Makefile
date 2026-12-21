@@ -21,12 +21,13 @@ db:
 	rm -f build/flight.db
 	sqlite3 build/flight.db < db/schema.sql
 
-test: build/test_log build/test_tickets build/test_payment build/test_notify build/test_push
+test: build/test_log build/test_tickets build/test_payment build/test_notify build/test_push build/test_admin
 	./build/test_log
 	./build/test_tickets
 	./build/test_payment
 	./build/test_notify
 	./build/test_push
+	./build/test_admin
 
 build/test_log: tests/test_log.c server/core/log.c server/core/log.h common/size_limits.h
 	mkdir -p build
@@ -54,3 +55,8 @@ build/test_notify: tests/test_notify.c $(SRC) $(HDR) db/schema.sql
 build/test_push: tests/test_push.c $(SRC) $(HDR) db/schema.sql
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_push.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c,$(SRC)) -o build/test_push $(LDLIBS)
+
+# Kiểm thử ADMIN_FLIGHT (đổi chuyến, thông báo, email, tin PUSH|FLIGHT) trên database thật; chạy từ thư mục gốc dự án
+build/test_admin: tests/test_admin.c $(SRC) $(HDR) db/schema.sql
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_admin.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c,$(SRC)) -o build/test_admin $(LDLIBS)
