@@ -240,6 +240,28 @@ Một lỗi chỉ có một mã. Nếu một yêu cầu sai nhiều chỗ, serve
 
 Quy ước trong bảng: `<id>` là `request id`; trường trong `[...]` được để **rỗng** (vẫn giữ dấu `|`); "**Phiên**" là trạng thái tối thiểu (mục 5.1).
 
+### 7.0. Các trường dùng chung: ý nghĩa và nguồn gốc
+
+Nhiều trường xuất hiện ở nhiều lệnh. Bảng này nói mỗi trường là gì, **ai tạo ra**, client **lấy ở đâu** và dùng vào việc gì. Client không tự đặt giá trị cho các trường do server cấp; chỉ dùng lại giá trị đã nhận.
+
+| Trường | Là gì | Ai tạo, lấy từ đâu | Dùng để |
+|---|---|---|---|
+| `<id>` (`request id`) | Số nguyên đánh dấu một yêu cầu | **Client** tự tạo: bắt đầu từ 1, tăng 1 sau mỗi yêu cầu (mục 5.3). Server chép nguyên vào phản hồi (`RES`, `ROW`); chỉ dùng `0` khi không đọc được request id của yêu cầu (mục 4). Tin `PUSH` không có | Khớp phản hồi với đúng yêu cầu, nhất là khi gửi nhiều yêu cầu liền nhau. Không lưu vào database, không có nghĩa nghiệp vụ, chỉ có giá trị trong một kết nối |
+| `user id` | Số định danh người dùng | **Server** cấp khi `REGISTER` (khóa chính bảng `users`); client nhận trong phản hồi `REGISTER` và `LOGIN` | Client biết mình là ai; các lệnh sau không gửi lại vì server đã gắn kết nối với người dùng (mục 5.2) |
+| `token` | Chuỗi bí mật 32 ký tự hex đại diện một phiên đăng nhập | **Server** sinh ngẫu nhiên ở `LOGIN`/`RESUME` (mục 5.2) | Chỉ để gửi lại cho `RESUME` sau khi rớt mạng; không gắn vào các lệnh khác; không ghi vào log |
+| `flight id` | Số định danh một chuyến bay cụ thể (một giờ bay của một số hiệu), khác với số hiệu `VN213` vốn lặp lại hằng ngày | **Server**, khóa chính bảng `flights`. Client lấy từ cột `flight id` của `ROW` trong `SEARCH` | Chọn chuyến cho `SEATMAP`, `BOOK`, `CHANGE_QUOTE`, `CHANGE`, `ADMIN_FLIGHT` |
+| `mã đặt chỗ` | Mã 6 ký tự cho cả một lần đặt (có thể nhiều hành khách, khứ hồi), người dùng đọc và nhớ được, ví dụ `K7Q2MX` | **Server** sinh ngẫu nhiên khi `BOOK` thành công, dùng bảng chữ bỏ `I`, `O`, `0`, `1` để khỏi nhầm; trùng thì sinh lại. Client nhận trong phản hồi `BOOK` hoặc `BOOKINGS` | Xem các vé của lần đặt đó (`TICKETS`) |
+| `order id` | Số định danh một **đơn thanh toán** (đặt mới `BOOKING` hoặc đổi vé `CHANGE`) | **Server** tạo khi `BOOK`, hoặc khi `CHANGE` phải trả thêm tiền (phản hồi `PAYMENT_REQUIRED`) | `PAY` để lấy link thanh toán, `ORDER` để hỏi trạng thái. Một mã đặt chỗ có thể có nhiều đơn (đặt, rồi đổi vé) |
+| `số vé` | Số 13 chữ số của **một vé**: một hành khách trên một chặng | **Server** cấp khi đơn được thanh toán xong (vé thành `ISSUED`); chưa thanh toán thì chưa có. Client lấy từ `TICKETS` | `TICKET`, `CANCEL_QUOTE`, `CANCEL`, `CHANGE_QUOTE`, `CHANGE` |
+| `notification id` | Số định danh một thông báo | **Server** tạo khi lưu thông báo; client lấy từ `NOTIFICATIONS` hoặc từ tin `PUSH` | `NOTIFY_READ` để đánh dấu đã đọc |
+| `username`, `email`, `password`, `phone` | Thông tin tài khoản | **Người dùng nhập** | Đăng ký, đăng nhập. Mật khẩu chỉ đi trên đường truyền ở `REGISTER`/`LOGIN`, server băm trước khi lưu, bị che khi ghi log (mục 11) |
+| `from`, `to`, `mã hãng` | Mã sân bay (3 chữ, `HAN`), mã hãng (2 chữ, `VN`) theo IATA | **Người dùng chọn** từ danh mục có sẵn trong database (`airports`, `airlines`) | Điều kiện tìm kiếm; cũng có trong kết quả |
+| `hạng` | Hạng ghế `ECONOMY` hoặc `BUSINESS` | **Người dùng chọn** | Giá, số ghế, quy tắc hủy và đổi đều phụ thuộc hạng |
+| `giờ server` | Thời điểm hiện tại của server, giờ Unix | **Server** | Client tính độ lệch đồng hồ để hiện đếm ngược giữ ghế cho đúng |
+| `hạn giữ ghế` | Thời điểm đơn hết hạn giữ ghế | **Server** tính = lúc tạo đơn + `HOLD_SECONDS` | Client hiện đếm ngược; qua mốc này chưa trả tiền thì đơn `EXPIRED` |
+
+Ba loại định danh hay bị nhầm: `order id` là đơn thanh toán (tiền), `mã đặt chỗ` là lần đặt (người dùng đọc), `số vé` là một vé của một hành khách trên một chặng. Quan hệ: mỗi đơn thuộc về một mã đặt chỗ; một mã đặt chỗ có một hoặc nhiều vé.
+
 ### 7.1. Kết nối và tài khoản
 
 | Lệnh | Phiên | Phản hồi thành công |
