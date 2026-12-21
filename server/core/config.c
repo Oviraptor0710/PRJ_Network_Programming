@@ -5,6 +5,7 @@
 #define DEFAULT_HOLD_SECONDS 900
 #define DEFAULT_LOG_PATH "server.log"
 #define DEFAULT_DB_PATH "build/flight.db"
+#define DEFAULT_VNPAY_PAY_URL "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"
 
 int config_hold_seconds(void) {
     const char *text = getenv("HOLD_SECONDS");
@@ -29,4 +30,27 @@ const char *config_db_path(void) {
     const char *path = getenv("DB_PATH");
     if (path == NULL || path[0] == '\0') return DEFAULT_DB_PATH;
     return path;
+}
+
+// Giá trị của biến môi trường, hoặc NULL nếu không có hay rỗng
+static const char *env_or_null(const char *name) {
+    const char *value = getenv(name);
+    return (value == NULL || value[0] == '\0') ? NULL : value;
+}
+
+const char *config_vnpay_tmn_code(void) {
+    return env_or_null("VNPAY_TMN_CODE");
+}
+
+const char *config_vnpay_hash_secret(void) {
+    return env_or_null("VNPAY_HASH_SECRET");
+}
+
+const char *config_vnpay_return_url(void) {
+    return env_or_null("VNPAY_RETURN_URL");
+}
+
+const char *config_vnpay_pay_url(void) {
+    const char *url = env_or_null("VNPAY_PAY_URL");
+    return url == NULL ? DEFAULT_VNPAY_PAY_URL : url;
 }
