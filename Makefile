@@ -37,14 +37,14 @@ clean:
 # Kiểm thử quản lý vé trên database thật tạo từ db/schema.sql; chạy từ thư mục gốc dự án
 build/test_tickets: tests/test_tickets.c $(SRC) $(HDR) db/schema.sql
 	mkdir -p build
-	$(CC) $(CFLAGS) tests/test_tickets.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c common/codec.c,$(SRC)) -o build/test_tickets $(LDLIBS)
+	$(CC) $(CFLAGS) tests/test_tickets.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c,$(SRC)) -o build/test_tickets $(LDLIBS)
 
 # Kiểm thử ORDER và PAY trên database thật; chạy từ thư mục gốc dự án
 build/test_payment: tests/test_payment.c $(SRC) $(HDR) db/schema.sql
 	mkdir -p build
-	$(CC) $(CFLAGS) tests/test_payment.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c common/codec.c,$(SRC)) -o build/test_payment $(LDLIBS)
+	$(CC) $(CFLAGS) tests/test_payment.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c,$(SRC)) -o build/test_payment $(LDLIBS)
 
 # Kiểm thử NOTIFICATIONS và NOTIFY_READ trên database thật; chạy từ thư mục gốc dự án
 build/test_notify: tests/test_notify.c $(SRC) $(HDR) db/schema.sql
 	mkdir -p build
-	$(CC) $(CFLAGS) tests/test_notify.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c common/codec.c,$(SRC)) -o build/test_notify $(LDLIBS)
+	$(CC) $(CFLAGS) tests/test_notify.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c,$(SRC)) -o build/test_notify $(LDLIBS)
