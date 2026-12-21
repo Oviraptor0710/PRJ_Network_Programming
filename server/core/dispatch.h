@@ -19,6 +19,7 @@ typedef struct {
     int socket;
     session_state_t state;
     int64_t user_id;     // người dùng của kết nối; chỉ có nghĩa khi state == STATE_AUTHENTICATED
+    bool is_admin;       // tài khoản quản trị; chỉ có nghĩa khi state == STATE_AUTHENTICATED
     bool should_close;   // đặt true khi QUIT hoặc gửi lỗi: vòng nhận dừng và đóng kết nối
     char peer[PEER_ADDRESS_SIZE];      // "ip:cổng" của client, dùng cho log
 } client_t;

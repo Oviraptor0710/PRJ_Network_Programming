@@ -1,3 +1,4 @@
+#include <string.h>
 #include <stdio.h>
 #include "notify.h"
 #include "db.h"
@@ -62,4 +63,59 @@ status_t notify_mark_read(int64_t user_id, int64_t notification_id, int64_t now)
         return db_status_from_sqlite(rc);
     }
     return sqlite3_changes(db) == 1 ? STATUS_OK : STATUS_NOTIFICATION_NOT_FOUND;
+}
+
+status_t notify_create(sqlite3 *db, int64_t user_id, const char *kind, const char *message, int64_t flight_id,
+                       int64_t now, int64_t *notification_id) {
+    sqlite3_stmt *stmt = NULL;
+    int rc = sqlite3_prepare_v2(db,
+        "INSERT INTO notifications (user_id, kind, message, flight_id, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+        -1, &stmt, NULL);
+    if (rc != SQLITE_OK) {
+        log_info("notify: prepare create: %s", sqlite3_errmsg(db));
+        return STATUS_INTERNAL_ERROR;
+    }
+    // Cắt ở NOTIFICATION_MESSAGE_SIZE - 1 byte để khớp notification_info_t.message; có thể cắt giữa một chữ UTF-8,
+    // nên lùi về ranh giới ký tự
+    size_t length = strlen(message);
+    if (length > NOTIFICATION_MESSAGE_SIZE - 1) {
+        length = NOTIFICATION_MESSAGE_SIZE - 1;
+        while (length > 0 && ((unsigned char)message[length] & 0xC0) == 0x80) length--;
+    }
+    sqlite3_bind_int64(stmt, 1, user_id);
+    sqlite3_bind_text(stmt, 2, kind, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 3, message, (int)length, SQLITE_TRANSIENT);
+    if (flight_id == 0) sqlite3_bind_null(stmt, 4);
+    else sqlite3_bind_int64(stmt, 4, flight_id);
+    sqlite3_bind_int64(stmt, 5, now);
+    rc = sqlite3_step(stmt);
+    sqlite3_finalize(stmt);
+    if (rc != SQLITE_DONE) {
+        log_info("notify: step create: %s", sqlite3_errmsg(db));
+        return db_status_from_sqlite(rc);
+    }
+    *notification_id = sqlite3_last_insert_rowid(db);
+    return STATUS_OK;
+}
+
+status_t notify_queue_email(sqlite3 *db, const char *to_email, const char *subject, const char *body, int64_t now) {
+    sqlite3_stmt *stmt = NULL;
+    int rc = sqlite3_prepare_v2(db,
+        "INSERT INTO email_outbox (to_email, subject, body, next_try_at, created_at) VALUES (?1, ?2, ?3, ?4, ?4)",
+        -1, &stmt, NULL);
+    if (rc != SQLITE_OK) {
+        log_info("notify: prepare queue_email: %s", sqlite3_errmsg(db));
+        return STATUS_INTERNAL_ERROR;
+    }
+    sqlite3_bind_text(stmt, 1, to_email, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 2, subject, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 3, body, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int64(stmt, 4, now);
+    rc = sqlite3_step(stmt);
+    sqlite3_finalize(stmt);
+    if (rc != SQLITE_DONE) {
+        log_info("notify: step queue_email: %s", sqlite3_errmsg(db));
+        return db_status_from_sqlite(rc);
+    }
+    return STATUS_OK;
 }
