@@ -343,3 +343,18 @@ void auth_detach(int64_t user_id, int socket) {
     }
     pthread_mutex_unlock(&sessions_lock);
 }
+
+bool auth_send_line(int64_t user_id, const char *line, size_t length) {
+    bool sent = false;
+    pthread_mutex_lock(&sessions_lock);
+    for (int i = 0; i < MAX_CLIENTS; i++) {
+        if (sessions[i].in_use && sessions[i].user_id == user_id && sessions[i].socket >= 0) {
+            // Giữ khóa trong lúc gửi để luồng khác không đóng phiên giữa chừng; MSG_DONTWAIT để không chờ máy chậm
+            ssize_t result = send(sessions[i].socket, line, length, MSG_NOSIGNAL | MSG_DONTWAIT);
+            sent = result >= 0 && (size_t)result == length;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&sessions_lock);
+    return sent;
+}
