@@ -59,11 +59,192 @@ erDiagram
 
 Theo quy tắc modular monolith: module khác muốn đọc/ghi bảng của module nào thì gọi hàm của module đó, không tự viết SQL vào bảng đó. `seats` thuộc `flight` (kho chỗ của chuyến bay, tìm kiếm cần đếm ghế trống); `booking` giữ ghế bằng cách gọi hàm của `flight` trong cùng một transaction. Xem [architecture.md](architecture.md).
 
+### 3.1. Chi tiết từng bảng
+
+Quy ước chung: mọi bảng có khóa chính `id` kiểu `INTEGER PRIMARY KEY` (SQLite tự cấp số tăng dần khi thêm dòng, nên **server không tự đặt id**); tiền là số nguyên VND; mọi `..._at` là giờ Unix (giây, UTC); "nguồn" là nơi giá trị của cột được sinh ra. Cột `NULL` được ghi rõ; cột không ghi là bắt buộc có giá trị.
+
+**`users`**: tài khoản (module auth)
+
+| Cột | Ý nghĩa | Nguồn / ràng buộc |
+|---|---|---|
+| `id` | Số định danh người dùng, chính là `user id` ở protocol.md | Database cấp khi `REGISTER` |
+| `username` | Tên đăng nhập | Người dùng nhập; duy nhất, 4–32 ký tự |
+| `email` | Email tài khoản | Người dùng nhập; duy nhất |
+| `phone` | Số điện thoại, có thể `NULL` | Người dùng nhập, không bắt buộc |
+| `password_hash`, `password_salt` | Mật khẩu đã băm bằng PBKDF2-HMAC-SHA256 và chuỗi muối ngẫu nhiên riêng của tài khoản | Server tính khi `REGISTER`; không bao giờ lưu mật khẩu rõ |
+| `is_admin` | `1` là quản trị viên, `0` là người thường | Tài khoản quản trị tạo từ cấu hình `ADMIN_PASSWORD`; mặc định `0` |
+| `created_at` | Lúc tạo tài khoản | Server |
+
+**`airlines`, `airports`**: danh mục có sẵn (dữ liệu mẫu, xem [sample-data.md](sample-data.md))
+
+| Bảng.cột | Ý nghĩa |
+|---|---|
+| `airlines.code` | Mã hãng 2 ký tự theo IATA (`VN`, `VJ`, `QH`), là khóa chính |
+| `airlines.name` | Tên hãng, ví dụ `Vietnam Airlines` |
+| `airports.code` | Mã sân bay 3 ký tự theo IATA (`HAN`, `SGN`), là khóa chính |
+| `airports.name`, `airports.city` | Tên sân bay và thành phố |
+
+**`flights`**: một chuyến bay cụ thể (module flight)
+
+| Cột | Ý nghĩa | Nguồn / ràng buộc |
+|---|---|---|
+| `id` | `flight id` ở protocol.md; phân biệt từng chuyến vì số hiệu lặp lại hằng ngày | Database cấp khi nạp dữ liệu mẫu |
+| `airline_code` | Hãng khai thác | Khóa ngoại tới `airlines.code` |
+| `flight_no` | Số hiệu **chuyến bay**, ví dụ `VN213`: mã của một dịch vụ bay (hãng + tuyến + khung giờ), lặp lại mỗi ngày. **Không phải** số hiệu máy bay (số đăng ký như `VN-A123`); project không lưu máy bay | Dữ liệu mẫu; cặp (`flight_no`, `depart_at`) duy nhất |
+| `origin`, `destination` | Sân bay đi và đến | Khóa ngoại tới `airports.code`; phải khác nhau |
+| `depart_at`, `arrive_at` | Giờ đi và giờ đến | Giờ đến phải sau giờ đi. `ADMIN_FLIGHT` sửa `depart_at` khi trễ hoặc đổi lịch |
+| `status` | `SCHEDULED` (đúng lịch), `DELAYED` (trễ), `RESCHEDULED` (đổi lịch), `CANCELLED` (hủy), `DEPARTED` (đã bay) | Mặc định `SCHEDULED`; đổi qua `ADMIN_FLIGHT` hoặc luồng nền khi đã bay |
+
+**`flight_fares`**: giá theo hạng. Khóa chính là cặp (`flight_id`, `seat_class`), nên mỗi chuyến có tối đa một giá cho mỗi hạng.
+
+| Cột | Ý nghĩa |
+|---|---|
+| `flight_id` | Chuyến, khóa ngoại tới `flights.id` |
+| `seat_class` | `ECONOMY` (phổ thông) hoặc `BUSINESS` (thương gia) |
+| `price` | Giá một khách một chặng, lớn hơn 0; dữ liệu mẫu |
+
+**`flight_events`**: nhật ký thay đổi do hãng, dùng để sinh thông báo
+
+| Cột | Ý nghĩa | Nguồn |
+|---|---|---|
+| `flight_id` | Chuyến bị thay đổi | Khóa ngoại |
+| `kind` | `DELAYED`, `RESCHEDULED`, `CANCELLED` | Từ tham số của `ADMIN_FLIGHT` |
+| `old_depart_at` | Giờ đi trước khi đổi | Server chép từ `flights.depart_at` |
+| `new_depart_at` | Giờ đi mới; `NULL` khi hủy chuyến | Từ `ADMIN_FLIGHT` |
+| `reason` | Lý do, có thể `NULL` | Quản trị viên nhập |
+| `created_at` | Lúc ghi nhận | Server |
+
+**`seats`**: từng ghế của từng chuyến. Đây là **nơi duy nhất** quyết định ghế còn trống hay không.
+
+| Cột | Ý nghĩa | Nguồn / ràng buộc |
+|---|---|---|
+| `id` | Số định danh ghế (khác với số ghế `12A`) | Database cấp |
+| `flight_id` | Ghế thuộc chuyến nào | Khóa ngoại |
+| `seat_no` | Số ghế `12A` hiện cho người dùng | Dữ liệu mẫu; (`flight_id`, `seat_no`) duy nhất |
+| `seat_class` | Hạng của ghế | `ECONOMY` hoặc `BUSINESS` |
+| `status` | `AVAILABLE` (trống), `HELD` (đang giữ chờ thanh toán), `SOLD` (đã bán) | Mặc định `AVAILABLE`; `booking` đổi trong transaction |
+| `hold_order_id` | Đơn đang giữ ghế; `NULL` nếu ghế không ở trạng thái `HELD` | Có giá trị khi và chỉ khi `status = 'HELD'` |
+
+**`bookings`**: một lần đặt (module booking)
+
+| Cột | Ý nghĩa | Nguồn / ràng buộc |
+|---|---|---|
+| `id` | Khóa chính nội bộ; không đưa ra giao thức | Database cấp |
+| `code` | `mã đặt chỗ`, 6 ký tự, giống mã đặt chỗ trên vé hãng bay | Server sinh ngẫu nhiên khi `BOOK`; duy nhất, trùng thì sinh lại |
+| `user_id` | Người đặt | Khóa ngoại tới `users.id`, lấy từ phiên đăng nhập |
+| `trip_type` | `ONE_WAY` (một chiều) hoặc `ROUND_TRIP` (khứ hồi) | Suy ra từ việc có `flight id về` trong `BOOK` hay không |
+| `contact_email` | Email nhận thông báo và vé | Người dùng nhập trong `BOOK` |
+| `created_at` | Lúc đặt | Server |
+
+**`passengers`**: hành khách của một lần đặt
+
+| Cột | Ý nghĩa | Nguồn |
+|---|---|---|
+| `booking_id` | Lần đặt chứa hành khách này | Khóa ngoại |
+| `full_name` | Họ tên | Người dùng nhập trong `BOOK` |
+| `birth_date` | Ngày sinh `YYYY-MM-DD`, có thể `NULL` | Người dùng nhập, không bắt buộc |
+| `id_number` | Số CCCD (căn cước công dân) hoặc hộ chiếu. Cột cho phép `NULL`, nhưng lệnh `BOOK` bắt buộc có giá trị | Người dùng nhập; là dữ liệu cá nhân nên bị che khi ghi log (protocol.md mục 11) |
+
+**`orders`**: mỗi lần thu tiền là một đơn
+
+| Cột | Ý nghĩa | Nguồn / ràng buộc |
+|---|---|---|
+| `id` | `order id` ở protocol.md | Database cấp khi `BOOK`, hoặc khi `CHANGE` phải trả thêm tiền |
+| `booking_id` | Đơn thuộc lần đặt nào | Khóa ngoại; một lần đặt có thể có nhiều đơn |
+| `kind` | `BOOKING` (đặt mới) hoặc `CHANGE` (đổi vé) | Server đặt theo lệnh tạo đơn |
+| `status` | `HOLD` (đang giữ ghế, chưa tạo link), `PENDING_PAYMENT` (đã tạo link thanh toán), `VERIFYING` (đang hỏi lại VNPAY kết quả), `PAID`, `FAILED`, `EXPIRED` | Mặc định `HOLD`; chuyển trạng thái theo [business-rules.md](business-rules.md) |
+| `amount` | Tổng tiền phải trả, từ 0 trở lên | Server tính từ `order_items` |
+| `hold_expires_at` | Hạn giữ ghế = lúc tạo + `HOLD_SECONDS` | Server tính; luồng nền dùng để chuyển đơn sang `EXPIRED` |
+| `verify_deadline` | Hạn cuối còn hỏi lại VNPAY khi `VERIFYING`; `NULL` ở các trạng thái khác | Server |
+| `created_at`, `updated_at` | Lúc tạo, lúc đổi gần nhất | Server |
+
+**`order_items`**: dòng hàng của đơn = một hành khách × một chặng × một ghế
+
+| Cột | Ý nghĩa | Nguồn / ràng buộc |
+|---|---|---|
+| `order_id`, `passenger_id`, `flight_id`, `seat_id` | Dòng này thuộc đơn nào, của ai, chặng nào, ghế nào | Khóa ngoại; một đơn không chọn cùng ghế hai lần |
+| `seat_class` | Hạng đã chọn | Người dùng chọn |
+| `fare_price` | Giá vé chặng này **tại lúc đặt** | Chép từ `flight_fares.price`; giữ nguyên dù giá sau này đổi (mục 1) |
+| `change_fee` | Phí đổi vé, mặc định `0` | Server tính ở đơn `CHANGE` |
+| `replaces_ticket_id` | Vé cũ bị thay thế; `NULL` nếu không phải đơn `CHANGE` | Từ `CHANGE` |
+
+**`tickets`**: vé đã cấp, chỉ tạo khi đơn `PAID`
+
+| Cột | Ý nghĩa | Nguồn / ràng buộc |
+|---|---|---|
+| `ticket_no` | `số vé`, 13 chữ số, người dùng nhìn thấy | Server sinh khi đơn `PAID`; duy nhất |
+| `order_item_id` | Dòng hàng đã sinh ra vé này | Khóa ngoại; mỗi dòng hàng có tối đa một vé |
+| `seat_id` | Ghế của vé | Chép từ dòng hàng; chỉ mục `uq_tickets_active_seat` đảm bảo một ghế chỉ có một vé `ISSUED` |
+| `status` | `ISSUED` (đang hiệu lực), `CANCEL_REQUESTED` (đã yêu cầu hủy, chờ hoàn tiền), `REFUNDING` (đang hoàn), `REFUNDED` (đã hoàn), `REFUND_REJECTED` (VNPAY từ chối hoàn), `EXCHANGED` (đã đổi sang vé khác) | Mặc định `ISSUED` |
+| `exchanged_to` | Vé mới thay cho vé này; `NULL` nếu chưa đổi | Có giá trị khi `status = 'EXCHANGED'` |
+| `issued_at`, `updated_at` | Lúc cấp, lúc đổi trạng thái gần nhất | Server |
+
+**`payments`**: một lần giao dịch với VNPAY của một đơn
+
+| Cột | Ý nghĩa | Nguồn / ràng buộc |
+|---|---|---|
+| `order_id` | Đơn đang thanh toán | Khóa ngoại |
+| `txn_ref` | Mã giao dịch phía chúng ta, gửi VNPAY làm `vnp_TxnRef` | **Server sinh** khi `PAY`; duy nhất, để nhận biết và không xử lý trùng kết quả |
+| `amount` | Số tiền giao dịch, lớn hơn 0 | Bằng `orders.amount` |
+| `status` | `PENDING` (chờ), `SUCCESS`, `FAILED` | Mặc định `PENDING`; đổi khi nhận thông báo thanh toán từ VNPAY (IPN, Instant Payment Notification) |
+| `vnp_transaction_no` | Mã giao dịch phía VNPAY | **VNPAY** trả về; `NULL` đến khi có kết quả |
+| `bank_code` | Mã ngân hàng người dùng đã trả | VNPAY trả về; `NULL` đến khi có kết quả |
+| `response_code` | Mã kết quả VNPAY (`vnp_ResponseCode`) | VNPAY trả về; `NULL` đến khi có kết quả |
+| `paid_at` | Lúc thanh toán thành công; `NULL` nếu chưa | Từ kết quả VNPAY |
+| `ipn_received_at` | Lúc nhận thông báo thanh toán **đầu tiên**; thông báo đến lần hai thì bỏ qua (idempotent: xử lý nhiều lần cho cùng kết quả) | Server; `NULL` đến khi nhận |
+| `created_at` | Lúc tạo giao dịch | Server |
+
+**`refunds`**: một yêu cầu hoàn tiền
+
+| Cột | Ý nghĩa | Nguồn / ràng buộc |
+|---|---|---|
+| `payment_id` | Giao dịch gốc cần hoàn | Khóa ngoại |
+| `ticket_id` | Vé được hoàn; `NULL` khi hoàn cả đơn (thông báo thanh toán đến muộn sau khi đơn đã hết hạn) | Khóa ngoại |
+| `amount` | Số tiền hoàn cho khách | Server tính theo business-rules |
+| `fee` | Phí bị giữ lại, mặc định `0` | Server tính |
+| `reason` | `USER_CANCEL` (người dùng hủy), `AIRLINE_CHANGE` (hãng đổi hoặc hủy chuyến), `LATE_PAYMENT` (thanh toán đến sau hạn) | Server đặt theo tình huống |
+| `status` | `REQUESTED` (đã tạo), `SENT` (đã gửi VNPAY), `SUCCESS`, `REJECTED` | Mặc định `REQUESTED` |
+| `request_id` | Mã yêu cầu hoàn gửi VNPAY (`vnp_RequestId`); duy nhất để không hoàn hai lần. **Không liên quan** tới `request id` của giao thức client–server | Server sinh |
+| `response_code` | Mã kết quả VNPAY; `NULL` đến khi có | VNPAY trả về |
+| `created_at`, `updated_at` | Lúc tạo, lúc đổi gần nhất | Server |
+
+**`notifications`**: hộp thư trong ứng dụng
+
+| Cột | Ý nghĩa | Nguồn / ràng buộc |
+|---|---|---|
+| `id` | `notification id` ở protocol.md | Database cấp |
+| `user_id` | Người nhận | Khóa ngoại |
+| `kind` | `ORDER`, `TICKET`, `FLIGHT`, `REFUND`, `ACCOUNT` | Server đặt theo sự kiện |
+| `message` | Nội dung hiện cho người dùng | Server soạn |
+| `flight_id`, `ticket_id` | Chuyến hoặc vé liên quan; `NULL` nếu không có | Khóa ngoại |
+| `created_at` | Lúc tạo | Server |
+| `read_at` | Lúc đọc; `NULL` nghĩa là chưa đọc | Đặt khi `NOTIFY_READ` |
+
+**`email_outbox`**: hàng đợi email, luồng nền gửi dần và gửi lại khi lỗi
+
+| Cột | Ý nghĩa | Nguồn / ràng buộc |
+|---|---|---|
+| `to_email`, `subject`, `body` | Người nhận, tiêu đề, nội dung | Server soạn |
+| `status` | `PENDING` (chờ gửi), `SENT`, `FAILED` | Mặc định `PENDING` |
+| `attempts` | Số lần đã thử gửi, từ 0 đến 5 | Tăng mỗi lần gửi lỗi |
+| `next_try_at` | Sớm nhất lúc nào được thử lại | Server tính; luồng nền chỉ lấy dòng đã đến hạn |
+| `last_error` | Lỗi của lần thử gần nhất; `NULL` nếu chưa lỗi | Server ghi |
+| `created_at` | Lúc xếp hàng | Server |
+
 ### Vì sao tách `bookings`, `orders`, `tickets`?
 
 - **Đặt chỗ (`bookings`)** là thứ người dùng nhìn thấy: mã đặt chỗ, hành khách. Nó tồn tại lâu dài.
 - **Đơn (`orders`)** là mỗi lần thu tiền. Một đặt chỗ có thể có nhiều đơn: đơn đặt mới, rồi đơn đổi vé sau đó.
 - **Vé (`tickets`)** chỉ sinh ra khi đơn `PAID`. Đơn hết hạn thì không có vé nào, dữ liệu vé luôn sạch.
+
+### Vì sao không có bảng tuyến bay (`routes`)?
+
+> **Quyết định tạm thời:** tuyến bay **không có bảng riêng**. Một tuyến chính là **cặp sân bay** (`flights.origin`, `flights.destination`).
+
+- Mã sân bay theo IATA là mã chung toàn thế giới, không thuộc hãng nào. Nên `HAN → SGN` của Vietnam Airlines và của Vietjet tự nhiên là **cùng một tuyến**, và `COMPARE` chỉ cần nhóm các chuyến có cùng cặp sân bay theo hãng.
+- Tìm theo tuyến và ngày đã có chỉ mục `idx_flights_search` (`origin`, `destination`, `depart_at`).
+- Tuyến không có chuyến nào thì `SEARCH` và `COMPARE` trả `n = 0`, không phải lỗi.
+- Khi nào cần đổi: nếu phải lưu thông tin riêng của tuyến (khoảng cách, thời gian bay chuẩn) hoặc muốn chặn tuyến không tồn tại, thì thêm bảng `routes (origin, destination)` rồi cho `flights` tham chiếu tới nó.
 
 ## 4. Quy tắc nghiệp vụ được database bảo vệ
 
