@@ -44,6 +44,12 @@ typedef struct {
     int64_t earliest_depart_at;  // giờ đi sớm nhất (giờ Unix)
 } flight_compare_row_t;
 
+// Một ghế trong kết quả SEATMAP. HELD và SOLD đều coi là đã có người (không lộ đơn của người khác).
+typedef struct {
+    char seat_no[SEAT_NUMBER_SIZE];
+    bool is_free;
+} flight_seat_t;
+
 // Thông tin tối thiểu của một chuyến còn bán được, để module khác kiểm tra tuyến và giờ
 typedef struct {
     char origin[AIRPORT_CODE_SIZE];
@@ -69,6 +75,12 @@ status_t flight_search(const char *origin, const char *destination, int64_t day_
 // Lỗi: STATUS_DATABASE_BUSY, STATUS_INTERNAL_ERROR.
 status_t flight_compare(const char *origin, const char *destination, int64_t day_start, int passengers,
                         const char *seat_class, flight_compare_row_t rows[], size_t max_rows, size_t *row_count);
+
+// Sơ đồ ghế của một chuyến ở hạng seat_class, theo thứ tự ghế (id). Ghi tối đa max_rows ghế vào rows.
+// Hạng không có ghế nào thì row_count = 0.
+// Lỗi: STATUS_FLIGHT_NOT_FOUND, STATUS_DATABASE_BUSY, STATUS_INTERNAL_ERROR.
+status_t flight_seatmap(int64_t flight_id, const char *seat_class, flight_seat_t rows[], size_t max_rows,
+                        size_t *row_count);
 
 // Dưới đây là các hàm dùng chung một transaction với module gọi (booking mở transaction rồi truyền db xuống).
 
