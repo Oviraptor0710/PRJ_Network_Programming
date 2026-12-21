@@ -219,6 +219,8 @@ Server **KHÔNG ĐƯỢC** đóng kết nối vì lỗi 2xx, 3xx hay 9xx; client
 | 243 | `CHANGE_ROUTE_MISMATCH` | Chuyến mới khác tuyến |
 | 244 | `CHANGE_CLASS_DOWNGRADE` | Hạng mới thấp hơn hạng cũ |
 | 245 | `TICKET_STATE_INVALID` | Vé không ở trạng thái `ISSUED` |
+| **Thông báo** | | |
+| 250 | `NOTIFICATION_NOT_FOUND` | Không có thông báo, hoặc thông báo của người khác |
 | **Lỗi yêu cầu** | | |
 | 300 | `BAD_SYNTAX` | Sai cú pháp ABNF, `%` sai, `request id` sai |
 | 301 | `UNKNOWN_COMMAND` | Lệnh không tồn tại |
@@ -399,7 +401,7 @@ Trường hợp hãng hủy hoặc đổi lịch chuyến, `CANCEL_QUOTE`/`CHANG
 Cả hai lệnh cần phiên AUTHENTICATED.
 
 - **`NOTIFICATIONS`**: lấy danh sách thông báo của người dùng. `chỉ chưa đọc` = `1` thì chỉ trả thông báo chưa đọc, `0` thì trả tất cả. Loại thông báo cho biết nguồn: `ORDER` (đơn), `TICKET` (vé), `FLIGHT` (hãng đổi hoặc hủy chuyến), `REFUND` (hoàn tiền), `ACCOUNT` (tài khoản). Đây là kho lưu; tin `PUSH` (mục 8) chỉ là bản báo ngay lúc đang online của cùng thông báo.
-- **`NOTIFY_READ`**: đánh dấu một thông báo là đã đọc. Chỉ đánh dấu được thông báo của chính người dùng.
+- **`NOTIFY_READ`**: đánh dấu một thông báo là đã đọc. Chỉ đánh dấu được thông báo của chính người dùng; thông báo không có hoặc của người khác nhận `250`. Đánh dấu lại tin đã đọc vẫn trả `100|OK`. `notification id` sai định dạng nhận `200`.
 
 Sau khi đăng nhập, client **NÊN** gọi `NOTIFICATIONS|<id>|1` để nhận các thông báo phát sinh lúc offline.
 
