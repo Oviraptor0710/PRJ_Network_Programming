@@ -197,6 +197,9 @@ Thời gian chờ tối đa khi database đang bị luồng khác ghi, thay vì 
 **Mỗi luồng một connection**
 Mỗi luồng tự mở một kết nối SQLite của mình, không dùng chung một kết nối giữa các luồng.
 
+**IATA (International Air Transport Association, Hiệp hội Vận tải Hàng không Quốc tế)**
+Tổ chức của các hãng hàng không trên thế giới. Điều liên quan đến project: IATA cấp **mã hãng 2 ký tự** (`VN`, `VJ`) và **mã sân bay 3 chữ** (`HAN`, `SGN`) dùng chung toàn cầu, nên mọi hãng và mọi hệ thống đặt vé hiểu giống nhau. *Công dụng:* dùng làm khóa của `airlines` và `airports`, và làm chuẩn cho trường `from`, `to` trong `SEARCH`. Cần phân biệt với **ICAO** (cơ quan hàng không dân dụng của Liên Hợp Quốc), cấp mã 4 chữ cho sân bay (`VVNB`); project dùng mã IATA, không dùng mã ICAO. *Ví dụ:* mã sân bay giống như mã bưu chính: mọi nơi đều gọi Nội Bài là `HAN`.
+
 **Giữ ghế / nhả ghế**
 Giữ ghế là đánh dấu ghế tạm thời có chủ trong lúc chờ thanh toán. Nhả ghế là trả về trống nếu quá hạn mà chưa trả tiền.
 
