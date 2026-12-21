@@ -15,7 +15,7 @@
 #include "size_limits.h"
 #include "status.h"
 
-#define MAX_EXTRA_FIELDS 4
+#define MAX_EXTRA_FIELDS 16   // TICKET trả 15 trường sau mã 100|OK
 #define SERVER_VERSION "1.0"
 
 void send_response(client_t *client, const request_t *request, int code, const char *text,
