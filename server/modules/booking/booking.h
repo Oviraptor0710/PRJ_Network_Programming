@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <sqlite3.h>
 #include "size_limits.h"
 #include "status.h"
 
@@ -160,5 +161,13 @@ typedef struct {
 // Trạng thái hiện tại của một đơn của user_id; chỉ đọc. Đơn của người khác cũng trả STATUS_ORDER_NOT_FOUND.
 // Lỗi: STATUS_ORDER_NOT_FOUND, STATUS_DATABASE_BUSY, STATUS_INTERNAL_ERROR.
 status_t booking_get_order(int64_t user_id, int64_t order_id, order_info_t *order);
+
+// Dành cho module payment. Gọi bên trong transaction ghi của người gọi (BEGIN IMMEDIATE), vì hàm này đổi trạng thái đơn.
+// Kiểm tra đơn của user_id có thanh toán được không: HOLD hoặc PENDING_PAYMENT, còn hạn giữ ghế, số tiền lớn hơn 0.
+// Đơn HOLD được chuyển sang PENDING_PAYMENT và *became_pending = true; đơn đã PENDING_PAYMENT giữ nguyên, *became_pending = false.
+// Lỗi: STATUS_ORDER_NOT_FOUND, STATUS_ORDER_EXPIRED (trạng thái EXPIRED hoặc quá hạn giữ ghế),
+// STATUS_ORDER_STATE_INVALID (PAID, FAILED, VERIFYING hoặc số tiền 0), STATUS_DATABASE_BUSY, STATUS_INTERNAL_ERROR.
+status_t booking_begin_payment(sqlite3 *db, int64_t user_id, int64_t order_id, int64_t now, order_info_t *order,
+                               bool *became_pending);
 
 #endif

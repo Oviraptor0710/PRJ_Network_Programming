@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 #include "booking.h"
 #include "booking_internal.h"
 #include "db.h"
@@ -46,4 +47,31 @@ status_t booking_get_order(int64_t user_id, int64_t order_id, order_info_t *orde
     sqlite3 *db = db_get();
     if (db == NULL) return STATUS_INTERNAL_ERROR;
     return load_order(db, user_id, order_id, order);
+}
+
+status_t booking_begin_payment(sqlite3 *db, int64_t user_id, int64_t order_id, int64_t now, order_info_t *order,
+                               bool *became_pending) {
+    status_t status = load_order(db, user_id, order_id, order);
+    if (status != STATUS_OK) return status;
+
+    bool is_hold = strcmp(order->status, "HOLD") == 0;
+    bool is_pending = strcmp(order->status, "PENDING_PAYMENT") == 0;
+    if (strcmp(order->status, "EXPIRED") == 0) return STATUS_ORDER_EXPIRED;
+    if (!is_hold && !is_pending) return STATUS_ORDER_STATE_INVALID;
+    if (now >= order->hold_expires_at) return STATUS_ORDER_EXPIRED;
+    if (order->amount <= 0) return STATUS_ORDER_STATE_INVALID;
+
+    *became_pending = is_hold;
+    if (!is_hold) return STATUS_OK;
+
+    sqlite3_stmt *stmt = NULL;
+    status = booking_prepare(db,
+        "UPDATE orders SET status = 'PENDING_PAYMENT', updated_at = ?2 WHERE id = ?1 AND status = 'HOLD'", &stmt);
+    if (status != STATUS_OK) return status;
+    sqlite3_bind_int64(stmt, 1, order_id);
+    sqlite3_bind_int64(stmt, 2, now);
+    status = booking_finish(db, stmt);
+    if (status != STATUS_OK) return status;
+    snprintf(order->status, sizeof(order->status), "PENDING_PAYMENT");
+    return STATUS_OK;
 }
