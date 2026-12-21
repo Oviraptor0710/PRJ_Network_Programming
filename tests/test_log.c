@@ -58,6 +58,22 @@ int main(void) {
     check_redact("PING", "PING", false, "PING|3", "PING|3");
     check_redact("lệnh rỗng", "", false, "|||", "|||");
 
+    // Sai dạng: che cả phần dữ liệu, kể cả khi bí mật rơi vào ô không có trong bảng
+    check_redact("LOGIN thiếu request id", "LOGIN", false, "LOGIN|hien|matkhau123", "LOGIN|***");
+    check_redact("LOGIN thiếu password", "LOGIN", false, "LOGIN|2|hien", "LOGIN|***");
+    check_redact("LOGIN thừa trường", "LOGIN", false, "LOGIN|2|hien|pw|x", "LOGIN|***");
+    check_redact("LOGIN request id chữ", "LOGIN", false, "LOGIN|ab|hien|pw", "LOGIN|***");
+    check_redact("RESUME thiếu request id", "RESUME", false, "RESUME|abcd1234", "RESUME|***");
+    check_redact("REGISTER thiếu phone", "REGISTER", false, "REGISTER|1|hien|a@b.c|secret", "REGISTER|***");
+    check_redact("REGISTER thiếu request id", "REGISTER", false, "REGISTER|hien|a@b.c|secret|09", "REGISTER|***");
+    check_redact("BOOK thiếu request id", "BOOK", false, "BOOK|ECONOMY|a@b.c|10||1|An|2000-01-01|111|12A|", "BOOK|***");
+    check_redact("BOOK thiếu trường", "BOOK", false, "BOOK|4|ECONOMY|a@b.c|10||1|An|2000-01-01|111", "BOOK|***");
+    check_redact("BOOK n sai", "BOOK", false, "BOOK|4|ECONOMY|a@b.c|10||x|An|2000-01-01|111|12A|", "BOOK|***");
+    check_redact("login thường sai dạng", "login", false, "login|hien|pw", "login|***");
+    check_redact("BOOK đúng dạng vẫn che từng trường", "BOOK", false,
+                 "BOOK|4|ECONOMY|a@b.c|10||1|An|2000-01-01|111|12A|",
+                 "BOOK|4|ECONOMY|a@b.c|10||1|An|2000-01-01|***|12A|");
+
     // Hết chỗ: bỏ phần dữ liệu, không ghi dở
     char small[16];
     log_redact("LOGIN", false, "LOGIN|2|hien|matkhau", small, sizeof(small));
