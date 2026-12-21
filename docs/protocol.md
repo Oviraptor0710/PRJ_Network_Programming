@@ -415,6 +415,11 @@ RES|<id>|100|OK|<số vé bị ảnh hưởng>
 
 Server ghi `flight_events`, cập nhật chuyến, rồi gửi `PUSH|FLIGHT` cho mọi người có vé đang online, lưu thông báo và email cho tất cả (kể cả người offline).
 
+- `giờ đi mới` là thời điểm (giờ Unix, mục 9). `DELAY`: phải sau giờ đi cũ. `RESCHEDULE`: phải khác giờ đi cũ và ở tương lai. Giờ đến dời cùng khoảng với giờ đi.
+- `<lý do>` bắt buộc, tối đa 255 byte. Mỗi người có vé nhận **một** thông báo cho chuyến, dù có nhiều vé. Chỉ tính vé `ISSUED`.
+- Cả thay đổi, thông báo và email nằm trong một transaction: lỗi thì không có gì được ghi. Tin `PUSH` chỉ gửi sau khi đã lưu xong.
+- Lỗi: `306` không phải quản trị, `302` sai số trường, `200` sai định dạng, thiếu lý do, `giờ đi mới` sai quy tắc hoặc trùng giờ với chuyến khác cùng số hiệu, `210` không có chuyến, `211` chuyến đã hủy, đã bay hoặc quá giờ đi.
+
 ## 8. Tin đẩy (PUSH)
 
 Tin đẩy không có `request id` và không cần trả lời. Client **PHẢI** bỏ qua loại tin đẩy không biết. Mỗi tin (trừ `SESSION`) có `notification id` để client gọi `NOTIFY_READ`.
