@@ -21,9 +21,10 @@ db:
 	rm -f build/flight.db
 	sqlite3 build/flight.db < db/schema.sql
 
-test: build/test_log build/test_tickets
+test: build/test_log build/test_tickets build/test_payment
 	./build/test_log
 	./build/test_tickets
+	./build/test_payment
 
 build/test_log: tests/test_log.c server/core/log.c server/core/log.h common/size_limits.h
 	mkdir -p build
@@ -36,3 +37,8 @@ clean:
 build/test_tickets: tests/test_tickets.c $(SRC) $(HDR) db/schema.sql
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_tickets.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c common/codec.c,$(SRC)) -o build/test_tickets $(LDLIBS)
+
+# Kiểm thử ORDER và PAY trên database thật; chạy từ thư mục gốc dự án
+build/test_payment: tests/test_payment.c $(SRC) $(HDR) db/schema.sql
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_payment.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c common/codec.c,$(SRC)) -o build/test_payment $(LDLIBS)
