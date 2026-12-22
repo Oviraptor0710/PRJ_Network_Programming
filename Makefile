@@ -35,11 +35,12 @@ build/client_gtk: $(GTK_SRC) client/gtk/app.h $(CLIENT_CORE) client/client_core/
 gtk: build/client_gtk
 client: build/client
 
-# Tạo database rỗng từ db/schema.sql (xóa file cũ)
+# Tạo database từ db/schema.sql rồi nạp dữ liệu chuyến bay mẫu db/seed.sql (xóa file cũ)
 db:
 	mkdir -p build
 	rm -f build/flight.db
 	sqlite3 build/flight.db < db/schema.sql
+	sqlite3 build/flight.db < db/seed.sql
 
 test: build/test_log build/test_tickets build/test_payment build/test_notify build/test_push build/test_admin build/test_expire build/test_https build/test_settle build/test_query build/test_ipn build/test_refund build/test_mailer build/test_discovery build/test_client_core
 	./build/test_log
