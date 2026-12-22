@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 #include "booking.h"
 #include "booking_internal.h"
 #include "db.h"
@@ -85,6 +86,56 @@ static status_t exchange_old_ticket(sqlite3 *db, int64_t old_ticket_id, int64_t 
     return flight_release_seat(db, old_seat_id);
 }
 
+// Soạn email vé điện tử cho đơn vừa PAID và xếp vào email_outbox (luồng nền gửi, lỗi thì thử lại). Cùng transaction với
+// việc cấp vé: đơn PAID thì chắc chắn có email trong hàng đợi.
+#define TICKET_EMAIL_SIZE 4096
+#define VIETNAM_UTC_OFFSET_SECONDS (7 * 3600)
+
+static status_t queue_ticket_email(sqlite3 *db, int64_t order_id, const char *booking_code, int64_t now) {
+    sqlite3_stmt *stmt = NULL;
+    status_t status = booking_prepare(db,
+        "SELECT b.contact_email FROM orders o JOIN bookings b ON b.id = o.booking_id WHERE o.id = ?1", &stmt);
+    if (status != STATUS_OK) return status;
+    sqlite3_bind_int64(stmt, 1, order_id);
+    int rc = sqlite3_step(stmt);
+    char email[EMAIL_SIZE] = "";
+    if (rc == SQLITE_ROW) snprintf(email, sizeof(email), "%s", (const char *)sqlite3_column_text(stmt, 0));
+    sqlite3_finalize(stmt);
+    if (rc != SQLITE_ROW) return rc == SQLITE_DONE ? STATUS_INTERNAL_ERROR : db_status_from_sqlite(rc);
+
+    status = booking_prepare(db,
+        "SELECT t.ticket_no, p.full_name, f.flight_no, f.origin, f.destination, f.depart_at, s.seat_no, oi.seat_class "
+        "FROM order_items oi JOIN tickets t ON t.order_item_id = oi.id JOIN passengers p ON p.id = oi.passenger_id "
+        "JOIN flights f ON f.id = oi.flight_id JOIN seats s ON s.id = t.seat_id WHERE oi.order_id = ?1 ORDER BY t.id",
+        &stmt);
+    if (status != STATUS_OK) return status;
+    sqlite3_bind_int64(stmt, 1, order_id);
+
+    char body[TICKET_EMAIL_SIZE];
+    int used = snprintf(body, sizeof(body), "Cảm ơn bạn đã đặt vé. Mã đặt chỗ: %s\n\n", booking_code);
+    while ((rc = sqlite3_step(stmt)) == SQLITE_ROW && used > 0 && (size_t)used < sizeof(body)) {
+        time_t depart = (time_t)(sqlite3_column_int64(stmt, 5) + VIETNAM_UTC_OFFSET_SECONDS);
+        struct tm parts;
+        char depart_text[32] = "";
+        if (gmtime_r(&depart, &parts) != NULL) strftime(depart_text, sizeof(depart_text), "%d/%m/%Y %H:%M", &parts);
+        int written = snprintf(body + used, sizeof(body) - (size_t)used,
+                               "Vé %s - %s\n  Chuyến %s, %s -> %s, khởi hành %s (giờ Việt Nam)\n  Ghế %s, hạng %s\n\n",
+                               (const char *)sqlite3_column_text(stmt, 0), (const char *)sqlite3_column_text(stmt, 1),
+                               (const char *)sqlite3_column_text(stmt, 2), (const char *)sqlite3_column_text(stmt, 3),
+                               (const char *)sqlite3_column_text(stmt, 4), depart_text,
+                               (const char *)sqlite3_column_text(stmt, 6), (const char *)sqlite3_column_text(stmt, 7));
+        if (written < 0 || (size_t)written >= sizeof(body) - (size_t)used) break;   // thư quá dài: cắt bớt, vé vẫn có trong ứng dụng
+        used += written;
+    }
+    if (rc != SQLITE_ROW && rc != SQLITE_DONE) status = db_status_from_sqlite(rc);
+    sqlite3_finalize(stmt);
+    if (status != STATUS_OK) return status;
+
+    char subject[128];
+    snprintf(subject, sizeof(subject), "Vé điện tử, mã đặt chỗ %s", booking_code);
+    return notify_queue_email(db, email, subject, body, now);
+}
+
 status_t booking_mark_paid(sqlite3 *db, int64_t order_id, int64_t now, settled_order_t *settled) {
     status_t status = move_order_to(db, order_id, "PAID", now);
     if (status != STATUS_OK) return status;
@@ -113,7 +164,9 @@ status_t booking_mark_paid(sqlite3 *db, int64_t order_id, int64_t now, settled_o
     if (status != STATUS_OK) return status;
     snprintf(settled->message, sizeof(settled->message), "Đơn %lld (mã đặt chỗ %s) đã thanh toán, đã cấp %d vé",
              (long long)order_id, settled->booking_code, settled->ticket_count);
-    return notify_create(db, settled->user_id, "TICKET", settled->message, 0, now, &settled->notification_id);
+    status = notify_create(db, settled->user_id, "TICKET", settled->message, 0, now, &settled->notification_id);
+    if (status != STATUS_OK) return status;
+    return queue_ticket_email(db, order_id, settled->booking_code, now);
 }
 
 status_t booking_close_unpaid(sqlite3 *db, int64_t order_id, const char *final_status, int64_t now,

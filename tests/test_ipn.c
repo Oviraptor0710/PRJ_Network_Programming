@@ -135,10 +135,14 @@ static void test_ipn(void) {
                text, sizeof(text));
     check_text("thành công: mã giao dịch, ngân hàng, mã phản hồi", text, "14000001/NCB/00");
     check_int("thành công: thông báo TICKET", query_int("SELECT COUNT(*) FROM notifications WHERE kind = 'TICKET'"), 1);
+    check_int("thành công: một email trong hàng đợi", query_int("SELECT COUNT(*) FROM email_outbox WHERE to_email = 'a@x.vn' AND status = 'PENDING'"), 1);
+    query_text("SELECT body FROM email_outbox LIMIT 1", text, sizeof(text));
+    check_true("email có mã đặt chỗ", strstr(text, "BK0001") != NULL);
 
     // IPN lặp: không cấp vé lần hai
     check_ipn("lặp lại", query, "02");
     check_int("lặp lại: vẫn một vé", query_int("SELECT COUNT(*) FROM tickets"), 1);
+    check_int("lặp lại: vẫn một email", query_int("SELECT COUNT(*) FROM email_outbox"), 1);
     check_int("lặp lại: vẫn một thông báo", query_int("SELECT COUNT(*) FROM notifications"), 1);
 
     // Thất bại: FAILED và nhả ghế
