@@ -420,6 +420,17 @@ Server ghi `flight_events`, cập nhật chuyến, rồi gửi `PUSH|FLIGHT` cho
 - Cả thay đổi, thông báo và email nằm trong một transaction: lỗi thì không có gì được ghi. Tin `PUSH` chỉ gửi sau khi đã lưu xong.
 - Lỗi: `306` không phải quản trị, `302` sai số trường, `200` sai định dạng, thiếu lý do, `giờ đi mới` sai quy tắc hoặc trùng giờ với chuyến khác cùng số hiệu, `210` không có chuyến, `211` chuyến đã hủy, đã bay hoặc quá giờ đi.
 
+### 7.7. Tìm server trong mạng LAN (UDP)
+
+Không thuộc kết nối TCP và không cần `HELLO`. Server nghe thêm một cổng UDP (mặc định `5501`, biến `DISCOVERY_PORT`, `0` để tắt). Client gửi một datagram broadcast, server trả lời đúng người gửi:
+
+```
+C → 255.255.255.255:5501  DISCOVER|<id>\n
+S → client                RES|<id>|100|OK|<cổng TCP>\n
+```
+
+`<id>` là số nguyên dương 1–10 chữ số; dòng sai dạng bị bỏ qua, không trả lời (để cổng này không bị dùng làm công cụ phản xạ). Client lấy địa chỉ IP từ nguồn của datagram trả lời, rồi kết nối TCP tới `<IP>:<cổng TCP>` như bình thường. Không tìm thấy sau khoảng 1,5 giây thì người dùng nhập địa chỉ server.
+
 ## 8. Tin đẩy (PUSH)
 
 Tin đẩy không có `request id` và không cần trả lời. Client **PHẢI** bỏ qua loại tin đẩy không biết. Mỗi tin (trừ `SESSION`) có `notification id` để client gọi `NOTIFY_READ`.
