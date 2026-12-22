@@ -60,3 +60,8 @@ const char *config_vnpay_query_url(void) {
     const char *url = env_or_null("VNPAY_QUERY_URL");
     return url == NULL ? DEFAULT_VNPAY_QUERY_URL : url;
 }
+
+const char *config_vnpay_refund_url(void) {
+    const char *url = env_or_null("VNPAY_REFUND_URL");
+    return url == NULL ? config_vnpay_query_url() : url;
+}
