@@ -16,6 +16,9 @@ tsan: $(SRC) $(HDR)
 CLIENT_CORE = client/client_core/client_core.c client/client_core/client_discovery.c client/client_core/client_format.c common/codec.c common/framer.c
 CLIENT_CFLAGS = -std=gnu11 -Wall -Wextra -Wpedantic -Wshadow -g -O0 -pthread -Icommon -Iclient/client_core
 
+CLIENT_CORE = client/client_core/client_core.c client/client_core/client_discovery.c client/client_core/client_format.c common/codec.c common/framer.c
+CLIENT_CFLAGS = -std=gnu11 -Wall -Wextra -Wpedantic -Wshadow -g -O0 -pthread -Icommon -Iclient/client_core
+
 .PHONY: db test tsan clean
 
 # Tạo database rỗng từ db/schema.sql (xóa file cũ)
@@ -24,7 +27,7 @@ db:
 	rm -f build/flight.db
 	sqlite3 build/flight.db < db/schema.sql
 
-test: build/test_log build/test_tickets build/test_payment build/test_notify build/test_push build/test_admin build/test_expire build/test_https build/test_settle build/test_query build/test_ipn build/test_refund build/test_mailer build/test_discovery
+test: build/test_log build/test_tickets build/test_payment build/test_notify build/test_push build/test_admin build/test_expire build/test_https build/test_settle build/test_query build/test_ipn build/test_refund build/test_mailer build/test_discovery build/test_client_core
 	./build/test_log
 	./build/test_tickets
 	./build/test_payment
@@ -39,6 +42,7 @@ test: build/test_log build/test_tickets build/test_payment build/test_notify bui
 	./build/test_refund
 	./build/test_mailer
 	./build/test_discovery
+	./build/test_client_core
 
 build/test_log: tests/test_log.c server/core/log.c server/core/log.h common/size_limits.h
 	mkdir -p build
@@ -111,3 +115,8 @@ build/test_mailer: tests/test_mailer.c tests/fixture.h $(SRC) $(HDR) db/schema.s
 build/test_discovery: tests/test_discovery.c server/core/discovery.c server/core/log.c server/core/discovery.h
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_discovery.c server/core/discovery.c server/core/log.c -o build/test_discovery
+
+# Kiểm thử client_core (định dạng, vé HTML, tìm server qua UDP loopback); chạy từ thư mục gốc dự án
+build/test_client_core: tests/test_client_core.c $(CLIENT_CORE) server/core/discovery.c server/core/log.c client/client_core/client_core.h server/core/discovery.h
+	mkdir -p build
+	$(CC) $(CLIENT_CFLAGS) -Iserver/core tests/test_client_core.c $(CLIENT_CORE) server/core/discovery.c server/core/log.c -o build/test_client_core
