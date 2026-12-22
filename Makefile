@@ -13,10 +13,10 @@ tsan: $(SRC) $(HDR)
 	mkdir -p build
 	$(CC) $(CFLAGS) -fsanitize=thread $(SRC) -o build/server_tsan $(LDLIBS)
 
-CLIENT_CORE = client/client_core/client_core.c client/client_core/client_discovery.c common/codec.c common/framer.c
+CLIENT_CORE = client/client_core/client_core.c client/client_core/client_discovery.c client/client_core/client_format.c common/codec.c common/framer.c
 CLIENT_CFLAGS = -std=gnu11 -Wall -Wextra -Wpedantic -Wshadow -g -O0 -pthread -Icommon -Iclient/client_core
 
-CLIENT_CORE = client/client_core/client_core.c client/client_core/client_discovery.c common/codec.c common/framer.c
+CLIENT_CORE = client/client_core/client_core.c client/client_core/client_discovery.c client/client_core/client_format.c common/codec.c common/framer.c
 CLIENT_CFLAGS = -std=gnu11 -Wall -Wextra -Wpedantic -Wshadow -g -O0 -pthread -Icommon -Iclient/client_core
 
 .PHONY: db test tsan clean

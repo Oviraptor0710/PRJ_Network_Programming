@@ -81,4 +81,19 @@ void cc_destroy(cc_client_t *client);
 int cc_discover(const char *broadcast_address, int udp_port, int timeout_ms, char *host, size_t host_size,
                 int *tcp_port);
 
+// ---------- Tiện ích hiển thị ----------
+
+// Giờ Unix -> "dd/mm/yyyy HH:MM" theo giờ Việt Nam (GMT+7). Giá trị không phải số thì chép nguyên văn.
+void cc_format_time(const char *unix_text, char *out, size_t out_size);
+
+// Số tiền VND -> "1.250.000 đ". Giá trị không phải số thì chép nguyên văn.
+void cc_format_money(const char *amount_text, char *out, size_t out_size);
+
+// Dựng trang HTML in được của một vé từ phản hồi lệnh TICKET (protocol.md mục 7.4, phản hồi 100: 15 trường sau OK).
+// Trả 0 nếu thành công, -1 nếu phản hồi không phải vé hoặc out nhỏ.
+int cc_ticket_to_html(const cc_response_t *ticket, char *out, size_t out_size);
+
+// Ghi trang HTML của vé ra file path. Trả 0 nếu thành công, -1 nếu lỗi.
+int cc_export_ticket(const cc_response_t *ticket, const char *path);
+
 #endif
