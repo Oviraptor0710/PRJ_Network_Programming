@@ -17,6 +17,7 @@
 #include <openssl/ssl.h>
 #include <openssl/x509v3.h>
 #include "https.h"
+#include "tls_conn.h"
 #include "log.h"
 
 #define HOST_SIZE 256
@@ -32,12 +33,6 @@ typedef struct {
     char path[PATH_SIZE];
 } parsed_url_t;
 
-// Một kết nối đang mở: socket thường (ssl == NULL) hoặc socket đã bọc TLS
-typedef struct {
-    int fd;
-    SSL_CTX *context;
-    SSL *ssl;
-} connection_t;
 
 // ---------- Phân tích url ----------
 
@@ -93,136 +88,14 @@ static status_t parse_url(const char *url, parsed_url_t *parsed) {
     return STATUS_OK;
 }
 
-// ---------- Kết nối ----------
-
-static void set_timeouts(int fd, int timeout_seconds) {
-    struct timeval timeout = { .tv_sec = timeout_seconds, .tv_usec = 0 };
-    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
-    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
-}
-
-// Thử lần lượt từng địa chỉ getaddrinfo trả về. Trả socket đã connect, hoặc -1.
-static int connect_tcp(const char *host, const char *port, int timeout_seconds) {
-    struct addrinfo hints;
-    memset(&hints, 0, sizeof(hints));
-    hints.ai_family = AF_UNSPEC;
-    hints.ai_socktype = SOCK_STREAM;
-    struct addrinfo *list = NULL;
-    int rc = getaddrinfo(host, port, &hints, &list);
-    if (rc != 0) {
-        log_info("https: getaddrinfo %s: %s", host, gai_strerror(rc));
-        return -1;
-    }
-
-    int fd = -1;
-    for (struct addrinfo *item = list; item != NULL; item = item->ai_next) {
-        fd = socket(item->ai_family, item->ai_socktype, item->ai_protocol);
-        if (fd == -1) continue;
-        set_timeouts(fd, timeout_seconds);   // SO_SNDTIMEO cũng giới hạn thời gian connect trên Linux
-        if (connect(fd, item->ai_addr, item->ai_addrlen) == 0) break;
-        log_info("https: connect %s:%s: %s", host, port, strerror(errno));
-        close(fd);
-        fd = -1;
-    }
-    freeaddrinfo(list);
-    return fd;
-}
-
-static bool is_ip_literal(const char *host) {
-    unsigned char buffer[sizeof(struct in6_addr)];
-    return inet_pton(AF_INET, host, buffer) == 1 || inet_pton(AF_INET6, host, buffer) == 1;
-}
-
-// Bắt tay TLS: kiểm tra chuỗi chứng chỉ theo kho tin cậy của hệ thống và kiểm tra chứng chỉ đúng với host.
-static bool tls_open(connection_t *conn, const char *host) {
-    conn->context = SSL_CTX_new(TLS_client_method());
-    if (conn->context == NULL) return false;
-    SSL_CTX_set_min_proto_version(conn->context, TLS1_2_VERSION);
-#ifdef SSL_OP_IGNORE_UNEXPECTED_EOF
-    SSL_CTX_set_options(conn->context, SSL_OP_IGNORE_UNEXPECTED_EOF);   // nhiều máy chủ đóng mà không gửi close_notify
-#endif
-    SSL_CTX_set_verify(conn->context, SSL_VERIFY_PEER, NULL);
-    if (SSL_CTX_set_default_verify_paths(conn->context) != 1) {
-        log_info("https: không nạp được kho chứng chỉ tin cậy");
-        return false;
-    }
-
-    conn->ssl = SSL_new(conn->context);
-    if (conn->ssl == NULL || SSL_set_fd(conn->ssl, conn->fd) != 1) return false;
-
-    bool verified;
-    if (is_ip_literal(host)) {
-        verified = X509_VERIFY_PARAM_set1_ip_asc(SSL_get0_param(conn->ssl), host) == 1;
-    }
-    else {
-        SSL_set_tlsext_host_name(conn->ssl, host);   // SNI: để máy chủ chọn đúng chứng chỉ
-        verified = SSL_set1_host(conn->ssl, host) == 1;
-    }
-    if (!verified) return false;
-
-    if (SSL_connect(conn->ssl) != 1) {
-        char reason[160];
-        ERR_error_string_n(ERR_get_error(), reason, sizeof(reason));
-        log_info("https: SSL_connect %s: %s (kết quả kiểm tra chứng chỉ: %s)", host, reason,
-                 X509_verify_cert_error_string(SSL_get_verify_result(conn->ssl)));
-        return false;
-    }
-    return true;
-}
-
-static void connection_close(connection_t *conn) {
-    if (conn->ssl != NULL) {
-        SSL_shutdown(conn->ssl);
-        SSL_free(conn->ssl);
-    }
-    if (conn->context != NULL) SSL_CTX_free(conn->context);
-    if (conn->fd != -1) close(conn->fd);
-}
-
-// Gửi hết data; trả false nếu lỗi hoặc quá hạn
-static bool connection_write_all(connection_t *conn, const char *data, size_t size) {
-    size_t sent = 0;
-    while (sent < size) {
-        if (conn->ssl != NULL) {
-            int written = SSL_write(conn->ssl, data + sent, (int)(size - sent));
-            if (written <= 0) return false;
-            sent += (size_t)written;
-        }
-        else {
-            ssize_t written = send(conn->fd, data + sent, size - sent, MSG_NOSIGNAL);
-            if (written < 0 && errno == EINTR) continue;
-            if (written <= 0) return false;
-            sent += (size_t)written;
-        }
-    }
-    return true;
-}
-
-// Đọc một đoạn. Trả số byte (> 0), 0 khi bên kia đóng bình thường, -1 khi lỗi hoặc quá hạn.
-static ssize_t connection_read(connection_t *conn, char *buffer, size_t size) {
-    if (conn->ssl != NULL) {
-        int count = SSL_read(conn->ssl, buffer, (int)size);
-        if (count > 0) return count;
-        int error = SSL_get_error(conn->ssl, count);
-        if (error == SSL_ERROR_ZERO_RETURN) return 0;
-        if (error == SSL_ERROR_SYSCALL && errno == 0) return 0;   // OpenSSL 1.1: đóng không có close_notify
-        return -1;
-    }
-    for (;;) {
-        ssize_t count = recv(conn->fd, buffer, size, 0);
-        if (count < 0 && errno == EINTR) continue;
-        return count;
-    }
-}
-
 // ---------- Đọc phản hồi HTTP ----------
 
 // Đọc đến khi bên kia đóng (request gửi Connection: close nên hết thân phản hồi = đóng kết nối).
-static status_t read_until_close(connection_t *conn, char *raw, size_t raw_size, size_t *raw_length) {
+static status_t read_until_close(tls_conn_t *conn, char *raw, size_t raw_size, size_t *raw_length) {
     size_t used = 0;
     for (;;) {
         if (used + 1 >= raw_size) return STATUS_TRUNCATED;
-        ssize_t count = connection_read(conn, raw + used, raw_size - 1 - used);
+        ssize_t count = tls_conn_read(conn, raw + used, raw_size - 1 - used);
         if (count < 0) {
             log_info("https: đọc phản hồi lỗi hoặc quá hạn");
             return STATUS_GATEWAY_UNAVAILABLE;
@@ -310,18 +183,18 @@ static status_t exchange(const parsed_url_t *url, const char *content_type, cons
         "%s", url->path, url->host, content_type, strlen(body), body);
     if (request_length < 0 || (size_t)request_length >= sizeof(request)) return STATUS_TRUNCATED;
 
-    connection_t conn = { .fd = connect_tcp(url->host, url->port, timeout_seconds), .context = NULL, .ssl = NULL };
+    tls_conn_t conn = { .fd = tls_conn_connect_tcp(url->host, url->port, timeout_seconds), .context = NULL, .ssl = NULL };
     if (conn.fd == -1) return STATUS_GATEWAY_UNAVAILABLE;
 
     status_t status = STATUS_GATEWAY_UNAVAILABLE;
     char *raw = malloc(RAW_RESPONSE_SIZE);
     if (raw == NULL) {
-        connection_close(&conn);
+        tls_conn_close(&conn);
         return STATUS_OUT_OF_MEMORY;
     }
     size_t raw_length = 0;
-    if (url->secure && !tls_open(&conn, url->host)) goto done;
-    if (!connection_write_all(&conn, request, (size_t)request_length)) {
+    if (url->secure && !tls_conn_start_tls(&conn, url->host)) goto done;
+    if (!tls_conn_write_all(&conn, request, (size_t)request_length)) {
         log_info("https: gửi request lỗi hoặc quá hạn");
         goto done;
     }
@@ -329,7 +202,7 @@ static status_t exchange(const parsed_url_t *url, const char *content_type, cons
     if (status == STATUS_OK) status = extract_body(raw, raw_length, response, response_size);
 done:
     free(raw);
-    connection_close(&conn);
+    tls_conn_close(&conn);
     return status;
 }
 
