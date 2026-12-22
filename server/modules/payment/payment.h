@@ -64,4 +64,9 @@ status_t payment_parse_query_response(const char *hash_secret, const char *json,
 // không dùng được), STATUS_INVALID_VALUE, STATUS_INTERNAL_ERROR.
 status_t payment_query(const char *txn_ref, int64_t created_at, int64_t amount, payment_query_result_t *result);
 
+// Việc nền, đăng ký với scheduler mỗi 60 giây (docs/business-rules.md mục 3.4): hỏi VNPAY về các đơn VERIFYING rồi
+// chốt đơn: đã trả -> PAID và cấp vé; lỗi hoặc không có giao dịch -> FAILED hoặc EXPIRED và nhả ghế; chưa rõ -> giữ.
+// Mỗi lần chạy hỏi tối đa 10 đơn để không làm trễ việc nền khác. Lỗi mạng chỉ ghi log, lần sau hỏi lại.
+void payment_reconcile_orders(void);
+
 #endif
