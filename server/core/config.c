@@ -82,6 +82,10 @@ int config_http_port(void) {
     return env_int("HTTP_PORT", 0, 65535, 8080);
 }
 
+int config_discovery_port(void) {
+    return env_int("DISCOVERY_PORT", 0, 65535, 5501);
+}
+
 const char *config_smtp_host(void) {
     return env_or_null("SMTP_HOST");
 }

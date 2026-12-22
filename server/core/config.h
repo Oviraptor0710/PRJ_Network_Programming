@@ -33,6 +33,9 @@ const char *config_vnpay_refund_url(void);
 // Cổng HTTP nhận IPN và Return URL của VNPAY, đọc từ HTTP_PORT. Mặc định 8080. Trả 0 nếu HTTP_PORT=0: tắt luồng HTTP.
 int config_http_port(void);
 
+// Cổng UDP trả lời tin tìm server, đọc từ DISCOVERY_PORT. Mặc định 5501. Trả 0 nếu DISCOVERY_PORT=0: tắt.
+int config_discovery_port(void);
+
 // Cấu hình gửi email (docs/decisions.md ADR-011). Máy chủ, tài khoản và mật khẩu ứng dụng không có mặc định:
 // trả NULL nếu thiếu, và người gọi coi là chưa cấu hình email (thư ở lại hàng đợi).
 const char *config_smtp_host(void);        // SMTP_HOST
