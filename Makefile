@@ -24,7 +24,7 @@ db:
 	rm -f build/flight.db
 	sqlite3 build/flight.db < db/schema.sql
 
-test: build/test_log build/test_tickets build/test_payment build/test_notify build/test_push build/test_admin build/test_expire build/test_https build/test_settle build/test_query build/test_ipn build/test_refund build/test_mailer
+test: build/test_log build/test_tickets build/test_payment build/test_notify build/test_push build/test_admin build/test_expire build/test_https build/test_settle build/test_query build/test_ipn build/test_refund build/test_mailer build/test_discovery
 	./build/test_log
 	./build/test_tickets
 	./build/test_payment
@@ -38,6 +38,7 @@ test: build/test_log build/test_tickets build/test_payment build/test_notify bui
 	./build/test_ipn
 	./build/test_refund
 	./build/test_mailer
+	./build/test_discovery
 
 build/test_log: tests/test_log.c server/core/log.c server/core/log.h common/size_limits.h
 	mkdir -p build
@@ -105,3 +106,8 @@ build/test_refund: tests/test_refund.c tests/fixture.h tests/mock_server.h $(SRC
 build/test_mailer: tests/test_mailer.c tests/fixture.h $(SRC) $(HDR) db/schema.sql
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_mailer.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c,$(SRC)) -o build/test_mailer $(LDLIBS)
+
+# Kiểm thử trả lời tin tìm server bằng UDP; chạy từ thư mục gốc dự án
+build/test_discovery: tests/test_discovery.c server/core/discovery.c server/core/log.c server/core/discovery.h
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_discovery.c server/core/discovery.c server/core/log.c -o build/test_discovery
