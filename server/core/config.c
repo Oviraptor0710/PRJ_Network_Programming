@@ -1,5 +1,6 @@
 #include <errno.h>
 #include <stdlib.h>
+#include <string.h>
 #include "config.h"
 
 #define DEFAULT_HOLD_SECONDS 900
@@ -79,4 +80,30 @@ static int env_int(const char *name, int min, int max, int fallback) {
 
 int config_http_port(void) {
     return env_int("HTTP_PORT", 0, 65535, 8080);
+}
+
+const char *config_smtp_host(void) {
+    return env_or_null("SMTP_HOST");
+}
+
+const char *config_smtp_username(void) {
+    return env_or_null("SMTP_USERNAME");
+}
+
+const char *config_smtp_password(void) {
+    return env_or_null("SMTP_APP_PASSWORD");
+}
+
+const char *config_smtp_from(void) {
+    const char *from = env_or_null("SMTP_FROM");
+    return from == NULL ? config_smtp_username() : from;
+}
+
+int config_smtp_port(void) {
+    return env_int("SMTP_PORT", 1, 65535, 465);
+}
+
+bool config_smtp_use_tls(void) {
+    const char *text = getenv("SMTP_TLS");
+    return text == NULL || strcmp(text, "0") != 0;
 }
