@@ -19,7 +19,13 @@ CLIENT_CFLAGS = -std=gnu11 -Wall -Wextra -Wpedantic -Wshadow -g -O0 -pthread -Ic
 CLIENT_CORE = client/client_core/client_core.c client/client_core/client_discovery.c client/client_core/client_format.c common/codec.c common/framer.c
 CLIENT_CFLAGS = -std=gnu11 -Wall -Wextra -Wpedantic -Wshadow -g -O0 -pthread -Icommon -Iclient/client_core
 
-.PHONY: db test tsan clean
+# Client dòng lệnh (dùng client_core, cùng lõi với client GTK)
+build/client: client/cli/main.c $(CLIENT_CORE) client/client_core/client_core.h
+	mkdir -p build
+	$(CC) $(CLIENT_CFLAGS) client/cli/main.c $(CLIENT_CORE) -o build/client
+
+.PHONY: db test tsan clean client
+client: build/client
 
 # Tạo database rỗng từ db/schema.sql (xóa file cũ)
 db:
