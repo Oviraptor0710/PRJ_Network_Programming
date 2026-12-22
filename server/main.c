@@ -3,6 +3,7 @@
 #include "booking.h"
 #include "config.h"
 #include "db.h"
+#include "http.h"
 #include "scheduler.h"
 #include "log.h"
 #include "net.h"
@@ -38,6 +39,11 @@ int main(int argc, char *argv[]) {
     scheduler_register("payment_send_refunds", payment_send_refunds, 5);
     if (scheduler_start() == -1) {
         fprintf(stderr, "Khong chay duoc luong nen, ghe het han se khong duoc nha\n");
+        return 1;
+    }
+    // Cổng HTTP cho IPN và Return URL của VNPAY (HTTP_PORT, mặc định 8080; 0 để tắt)
+    if (http_start(config_http_port(), payment_http_handler) == -1) {
+        fprintf(stderr, "Khong mo duoc cong HTTP %d cho IPN/Return\n", config_http_port());
         return 1;
     }
     log_info("Server chạy ở cổng %d", port);
