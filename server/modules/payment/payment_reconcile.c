@@ -126,15 +126,16 @@ static status_t settle_in_transaction(sqlite3 *db, const verifying_order_t *orde
     return status;
 }
 
-// Tiền đã vào nhưng đơn không còn chờ thanh toán (hết hạn giữa lúc hỏi): không cấp vé. Ghi nhận khoản tiền để
-// còn có thể hoàn (quy tắc 5), việc tạo yêu cầu hoàn tiền chưa làm.
+// Tiền đã vào nhưng đơn không còn chờ thanh toán (hết hạn giữa lúc hỏi): không cấp vé. Ghi nhận khoản tiền và tạo
+// yêu cầu hoàn tiền toàn bộ (quy tắc 5); việc nền hoàn tiền sẽ gửi sang VNPAY.
 static void record_late_payment(sqlite3 *db, const verifying_order_t *order, const payment_query_result_t *result,
                                 int64_t now) {
     bool changed = false;
     if (begin_write(db) != STATUS_OK) return;
     status_t status = update_payment(db, order, result, "SUCCESS", now, &changed);
+    if (status == STATUS_OK && changed) status = payment_request_late_refund(db, order->payment_id, order->amount, now);
     end_write(db, status);
-    log_info("payment: ĐƠN %lld ĐÃ TRẢ TIỀN (giao dịch %s) NHƯNG ĐƠN KHÔNG CÒN CHỜ THANH TOÁN: cần hoàn tiền, chưa tự động",
+    log_info("payment: đơn %lld đã trả tiền (giao dịch %s) nhưng không còn chờ thanh toán: đã tạo yêu cầu hoàn tiền",
              (long long)order->order_id, order->txn_ref);
 }
 

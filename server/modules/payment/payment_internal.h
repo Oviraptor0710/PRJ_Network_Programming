@@ -4,7 +4,10 @@
 
 // Hàm dùng chung giữa các file .c bên trong module payment. Module khác không được #include file này.
 
+#include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
+#include <sqlite3.h>
 #include <openssl/evp.h>
 #include "status.h"
 
@@ -17,5 +20,13 @@ status_t payment_format_vietnam_time(int64_t unix_time, char out[DATE_TIME_SIZE]
 
 // HMAC-SHA512 của data bằng khóa secret, viết dạng 128 ký tự hex thường
 status_t payment_sign(const char *secret, const char *data, char hex[SIGNATURE_HEX_SIZE]);
+
+// Ghi nhận khoản tiền đã vào mà đơn không còn chờ thanh toán (IPN hoặc querydr đến sau khi đơn hết hạn): tạo yêu cầu
+// hoàn tiền toàn bộ (refunds.reason = LATE_PAYMENT) cho payment_id. Chạy trong transaction của người gọi.
+status_t payment_request_late_refund(sqlite3 *db, int64_t payment_id, int64_t amount, int64_t now);
+
+// Lấy giá trị của "name" trong JSON phẳng một tầng của VNPAY: chuỗi "..." hoặc số. Trả false nếu không có khóa.
+// Giá trị dài quá out_size thì bị cắt.
+bool payment_json_field(const char *json, const char *name, char *out, size_t out_size);
 
 #endif

@@ -34,6 +34,8 @@ int main(int argc, char *argv[]) {
     scheduler_register("booking_expire_orders", booking_expire_orders, 1);
     // Việc nền: hỏi VNPAY (querydr) về các đơn chưa rõ kết quả, mỗi phút một lần
     scheduler_register("payment_reconcile_orders", payment_reconcile_orders, 60);
+    // Việc nền: gửi yêu cầu hoàn tiền sang VNPAY (hủy vé chỉ ghi yêu cầu rồi trả lời client ngay)
+    scheduler_register("payment_send_refunds", payment_send_refunds, 5);
     if (scheduler_start() == -1) {
         fprintf(stderr, "Khong chay duoc luong nen, ghe het han se khong duoc nha\n");
         return 1;
