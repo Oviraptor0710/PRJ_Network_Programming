@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 #include "booking.h"
 #include "booking_internal.h"
 #include "db.h"
@@ -113,4 +114,30 @@ status_t booking_mark_paid(sqlite3 *db, int64_t order_id, int64_t now, settled_o
     snprintf(settled->message, sizeof(settled->message), "Đơn %lld (mã đặt chỗ %s) đã thanh toán, đã cấp %d vé",
              (long long)order_id, settled->booking_code, settled->ticket_count);
     return notify_create(db, settled->user_id, "TICKET", settled->message, 0, now, &settled->notification_id);
+}
+
+status_t booking_close_unpaid(sqlite3 *db, int64_t order_id, const char *final_status, int64_t now,
+                              settled_order_t *settled) {
+    if (strcmp(final_status, "FAILED") != 0 && strcmp(final_status, "EXPIRED") != 0) return STATUS_INVALID_VALUE;
+
+    status_t status = move_order_to(db, order_id, final_status, now);
+    if (status != STATUS_OK) return status;
+    status = booking_release_order_seats(db, order_id);
+    if (status != STATUS_OK) return status;
+
+    settled->order_id = order_id;
+    settled->ticket_count = 0;
+    status = booking_load_owner(db, order_id, &settled->user_id, settled->booking_code);
+    if (status != STATUS_OK) return status;
+    if (strcmp(final_status, "FAILED") == 0) {
+        snprintf(settled->message, sizeof(settled->message),
+                 "Đơn %lld (mã đặt chỗ %s) thanh toán không thành công, ghế đã được nhả",
+                 (long long)order_id, settled->booking_code);
+    }
+    else {
+        snprintf(settled->message, sizeof(settled->message),
+                 "Đơn %lld (mã đặt chỗ %s) đã hết hạn thanh toán, ghế đã được nhả",
+                 (long long)order_id, settled->booking_code);
+    }
+    return notify_create(db, settled->user_id, "ORDER", settled->message, 0, now, &settled->notification_id);
 }

@@ -188,6 +188,13 @@ typedef struct {
 // STATUS_INTERNAL_ERROR.
 status_t booking_mark_paid(sqlite3 *db, int64_t order_id, int64_t now, settled_order_t *settled);
 
+// Dành cho module payment. Gọi bên trong transaction ghi của người gọi.
+// Đơn PENDING_PAYMENT hoặc VERIFYING mà VNPAY xác nhận chưa trả tiền -> final_status ("FAILED" hoặc "EXPIRED"),
+// nhả ghế, lưu thông báo ORDER cho chủ đơn. Lỗi: STATUS_INVALID_VALUE (final_status sai), STATUS_ORDER_STATE_INVALID,
+// STATUS_DATABASE_BUSY, STATUS_INTERNAL_ERROR.
+status_t booking_close_unpaid(sqlite3 *db, int64_t order_id, const char *final_status, int64_t now,
+                              settled_order_t *settled);
+
 // Việc nền, đăng ký với scheduler chạy mỗi giây (docs/business-rules.md mục 3.4): đơn HOLD quá hạn -> EXPIRED
 // và nhả ghế; PENDING_PAYMENT quá hạn -> VERIFYING (vẫn giữ ghế); VERIFYING quá verify_deadline -> EXPIRED
 // và nhả ghế. Mỗi đơn EXPIRED có thông báo ORDER và tin PUSH|ORDER cho người đang online.
