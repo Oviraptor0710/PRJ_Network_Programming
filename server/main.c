@@ -3,8 +3,11 @@
 #include "booking.h"
 #include "config.h"
 #include "db.h"
+#include "discovery.h"
+#include "http.h"
 #include "scheduler.h"
 #include "log.h"
+#include "mailer.h"
 #include "net.h"
 #include "payment.h"
 #include "size_limits.h"
@@ -34,9 +37,22 @@ int main(int argc, char *argv[]) {
     scheduler_register("booking_expire_orders", booking_expire_orders, 1);
     // Việc nền: hỏi VNPAY (querydr) về các đơn chưa rõ kết quả, mỗi phút một lần
     scheduler_register("payment_reconcile_orders", payment_reconcile_orders, 60);
+    // Việc nền: gửi yêu cầu hoàn tiền sang VNPAY (hủy vé chỉ ghi yêu cầu rồi trả lời client ngay)
+    scheduler_register("payment_send_refunds", payment_send_refunds, 5);
+    // Việc nền: gửi email trong hàng đợi, lỗi thì thử lại sau
+    scheduler_register("mailer_send_pending", mailer_send_pending, 30);
     if (scheduler_start() == -1) {
         fprintf(stderr, "Khong chay duoc luong nen, ghe het han se khong duoc nha\n");
         return 1;
+    }
+    // Cổng HTTP cho IPN và Return URL của VNPAY (HTTP_PORT, mặc định 8080; 0 để tắt)
+    if (http_start(config_http_port(), payment_http_handler) == -1) {
+        fprintf(stderr, "Khong mo duoc cong HTTP %d cho IPN/Return\n", config_http_port());
+        return 1;
+    }
+    // Trả lời tin tìm server bằng UDP (DISCOVERY_PORT, mặc định 5501; 0 để tắt). Lỗi không làm server dừng.
+    if (discovery_start(config_discovery_port(), port) == -1) {
+        fprintf(stderr, "Khong mo duoc cong UDP discovery %d, client phai nhap dia chi server\n", config_discovery_port());
     }
     log_info("Server chạy ở cổng %d", port);
     printf("Server dang chay o cong %d\n", port);

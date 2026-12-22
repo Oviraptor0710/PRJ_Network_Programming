@@ -29,7 +29,7 @@ status_t payment_format_vietnam_time(int64_t unix_time, char out[DATE_TIME_SIZE]
 
 // Thêm "name=value&" vào query, với value mã hóa phần trăm (chữ và số, - _ . ~ giữ nguyên; khoảng trắng thành +),
 // đúng cách mã hóa trong mã mẫu của VNPAY. Chữ ký tính trên đúng chuỗi này nên mã hóa phải ổn định.
-static status_t append_parameter(char *query, size_t query_size, size_t *length, const char *name, const char *value) {
+status_t payment_append_parameter(char *query, size_t query_size, size_t *length, const char *name, const char *value) {
     static const char hex_digits[] = "0123456789ABCDEF";
     size_t used = *length;
     size_t name_length = strlen(name);
@@ -110,7 +110,7 @@ status_t payment_build_url(const char *pay_url, const char *tmn_code, const char
     size_t query_length = 0;
     query[0] = '\0';
     for (size_t i = 0; i < sizeof(parameters) / sizeof(parameters[0]); i++) {
-        status = append_parameter(query, sizeof(query), &query_length, parameters[i][0], parameters[i][1]);
+        status = payment_append_parameter(query, sizeof(query), &query_length, parameters[i][0], parameters[i][1]);
         if (status != STATUS_OK) return status;
     }
 

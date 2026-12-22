@@ -1,5 +1,6 @@
 #include <errno.h>
 #include <stdlib.h>
+#include <string.h>
 #include "config.h"
 
 #define DEFAULT_HOLD_SECONDS 900
@@ -59,4 +60,54 @@ const char *config_vnpay_pay_url(void) {
 const char *config_vnpay_query_url(void) {
     const char *url = env_or_null("VNPAY_QUERY_URL");
     return url == NULL ? DEFAULT_VNPAY_QUERY_URL : url;
+}
+
+const char *config_vnpay_refund_url(void) {
+    const char *url = env_or_null("VNPAY_REFUND_URL");
+    return url == NULL ? config_vnpay_query_url() : url;
+}
+
+// Đọc số nguyên trong [min, max] từ biến môi trường; không có hoặc sai thì trả fallback
+static int env_int(const char *name, int min, int max, int fallback) {
+    const char *text = getenv(name);
+    if (text == NULL || text[0] == '\0') return fallback;
+    char *end;
+    errno = 0;
+    long value = strtol(text, &end, 10);
+    if (errno != 0 || end == text || *end != '\0' || value < min || value > max) return fallback;
+    return (int)value;
+}
+
+int config_http_port(void) {
+    return env_int("HTTP_PORT", 0, 65535, 8080);
+}
+
+int config_discovery_port(void) {
+    return env_int("DISCOVERY_PORT", 0, 65535, 5501);
+}
+
+const char *config_smtp_host(void) {
+    return env_or_null("SMTP_HOST");
+}
+
+const char *config_smtp_username(void) {
+    return env_or_null("SMTP_USERNAME");
+}
+
+const char *config_smtp_password(void) {
+    return env_or_null("SMTP_APP_PASSWORD");
+}
+
+const char *config_smtp_from(void) {
+    const char *from = env_or_null("SMTP_FROM");
+    return from == NULL ? config_smtp_username() : from;
+}
+
+int config_smtp_port(void) {
+    return env_int("SMTP_PORT", 1, 65535, 465);
+}
+
+bool config_smtp_use_tls(void) {
+    const char *text = getenv("SMTP_TLS");
+    return text == NULL || strcmp(text, "0") != 0;
 }

@@ -75,7 +75,7 @@ status_t payment_build_query_request(const char *tmn_code, const char *hash_secr
 
 // Lấy giá trị của "name" trong JSON phẳng một tầng: chuỗi "..." hoặc số. Không giải mã \uXXXX (VNPAY trả ASCII).
 // Trả false nếu không có khóa. Giá trị dài quá out_size thì bị cắt.
-static bool json_field(const char *json, const char *name, char *out, size_t out_size) {
+bool payment_json_field(const char *json, const char *name, char *out, size_t out_size) {
     char key[64];
     snprintf(key, sizeof(key), "\"%s\"", name);
     const char *cursor = strstr(json, key);
@@ -119,7 +119,7 @@ static bool signature_matches(const char *hash_secret, const char *json) {
     size_t used = 0;
     for (size_t i = 0; i < RESPONSE_HASH_FIELD_COUNT; i++) {
         char value[FIELD_SIZE] = "";
-        json_field(json, RESPONSE_HASH_FIELDS[i], value, sizeof(value));
+        payment_json_field(json, RESPONSE_HASH_FIELDS[i], value, sizeof(value));
         int written = snprintf(hash_input + used, sizeof(hash_input) - used, "%s%s", i == 0 ? "" : "|", value);
         if (written < 0 || (size_t)written >= sizeof(hash_input) - used) return false;
         used += (size_t)written;
@@ -128,7 +128,7 @@ static bool signature_matches(const char *hash_secret, const char *json) {
     if (payment_sign(hash_secret, hash_input, expected) != STATUS_OK) return false;
 
     char received[SIGNATURE_HEX_SIZE] = "";
-    if (!json_field(json, "vnp_SecureHash", received, sizeof(received))) return false;
+    if (!payment_json_field(json, "vnp_SecureHash", received, sizeof(received))) return false;
     for (char *c = received; *c != '\0'; c++) *c = (char)tolower((unsigned char)*c);
     size_t length = strlen(expected);
     return strlen(received) == length && CRYPTO_memcmp(expected, received, length) == 0;
@@ -141,7 +141,7 @@ status_t payment_parse_query_response(const char *hash_secret, const char *json,
         return STATUS_GATEWAY_UNAVAILABLE;
     }
     char response_code[FIELD_SIZE] = "";
-    json_field(json, "vnp_ResponseCode", response_code, sizeof(response_code));
+    payment_json_field(json, "vnp_ResponseCode", response_code, sizeof(response_code));
 
     memset(result, 0, sizeof(*result));
     if (strcmp(response_code, "91") == 0) {
@@ -155,8 +155,8 @@ status_t payment_parse_query_response(const char *hash_secret, const char *json,
 
     // Đúng mã giao dịch và đúng số tiền (docs/business-rules.md mục 3.4, quy tắc 3)
     char txn_ref[FIELD_SIZE] = "", amount_text[FIELD_SIZE] = "";
-    json_field(json, "vnp_TxnRef", txn_ref, sizeof(txn_ref));
-    json_field(json, "vnp_Amount", amount_text, sizeof(amount_text));
+    payment_json_field(json, "vnp_TxnRef", txn_ref, sizeof(txn_ref));
+    payment_json_field(json, "vnp_Amount", amount_text, sizeof(amount_text));
     char *end = NULL;
     long long amount = strtoll(amount_text, &end, 10);
     if (strcmp(txn_ref, expected_txn_ref) != 0 || amount_text[0] == '\0' || *end != '\0'
@@ -166,9 +166,9 @@ status_t payment_parse_query_response(const char *hash_secret, const char *json,
         return STATUS_GATEWAY_UNAVAILABLE;
     }
 
-    json_field(json, "vnp_TransactionNo", result->transaction_no, sizeof(result->transaction_no));
-    json_field(json, "vnp_BankCode", result->bank_code, sizeof(result->bank_code));
-    json_field(json, "vnp_TransactionStatus", result->status_code, sizeof(result->status_code));
+    payment_json_field(json, "vnp_TransactionNo", result->transaction_no, sizeof(result->transaction_no));
+    payment_json_field(json, "vnp_BankCode", result->bank_code, sizeof(result->bank_code));
+    payment_json_field(json, "vnp_TransactionStatus", result->status_code, sizeof(result->status_code));
 
     // 00 thành công; 02 lỗi, không thu tiền. Mọi mã khác (01 chưa hoàn tất, 04 đảo: có thể đã trừ tiền, 07 nghi gian
     // lận, mã lạ...) chưa đủ chắc để nhả ghế hoặc cấp vé nên giữ nguyên chờ lần hỏi sau.
