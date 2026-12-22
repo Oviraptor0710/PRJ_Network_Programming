@@ -108,7 +108,7 @@ static status_t update_order_status(sqlite3 *db, int64_t order_id, const char *f
 }
 
 // Nhả mọi ghế đơn đang giữ (HELD với hold_order_id = đơn này). Ghế đã SOLD hay của đơn khác không bị đụng.
-static status_t release_order_seats(sqlite3 *db, int64_t order_id) {
+status_t booking_release_order_seats(sqlite3 *db, int64_t order_id) {
     sqlite3_stmt *stmt = NULL;
     status_t status = booking_prepare(db,
         "SELECT s.id FROM order_items oi JOIN seats s ON s.id = oi.seat_id "
@@ -135,7 +135,7 @@ static status_t release_order_seats(sqlite3 *db, int64_t order_id) {
 }
 
 // Đọc chủ đơn và mã đặt chỗ để soạn thông báo.
-static status_t load_owner(sqlite3 *db, int64_t order_id, int64_t *user_id, char code[BOOKING_CODE_SIZE]) {
+status_t booking_load_owner(sqlite3 *db, int64_t order_id, int64_t *user_id, char code[BOOKING_CODE_SIZE]) {
     sqlite3_stmt *stmt = NULL;
     status_t status = booking_prepare(db,
         "SELECT b.user_id, b.code FROM orders o JOIN bookings b ON b.id = o.booking_id WHERE o.id = ?1", &stmt);
@@ -171,11 +171,11 @@ static status_t expire_one(sqlite3 *db, const due_order_t *due, int64_t now, boo
     status = update_order_status(db, due->order_id, due->status, "EXPIRED", 0, now, &changed);
     if (status != STATUS_OK || !changed) return status;   // !changed: luồng khác đã xử lý đơn này
 
-    status = release_order_seats(db, due->order_id);
+    status = booking_release_order_seats(db, due->order_id);
     if (status != STATUS_OK) return status;
 
     char code[BOOKING_CODE_SIZE];
-    status = load_owner(db, due->order_id, &expired->user_id, code);
+    status = booking_load_owner(db, due->order_id, &expired->user_id, code);
     if (status != STATUS_OK) return status;
     expired->order_id = due->order_id;
     snprintf(expired->message, sizeof(expired->message), "Đơn %lld (mã đặt chỗ %s) đã hết hạn thanh toán, ghế đã được nhả",

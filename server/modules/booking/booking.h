@@ -170,6 +170,31 @@ status_t booking_get_order(int64_t user_id, int64_t order_id, order_info_t *orde
 status_t booking_begin_payment(sqlite3 *db, int64_t user_id, int64_t order_id, int64_t now, order_info_t *order,
                                bool *became_pending);
 
+// Kết quả khi đơn được chốt (PAID, FAILED hoặc EXPIRED) trong transaction của người gọi. Người gọi đẩy PUSH sau COMMIT.
+typedef struct {
+    int64_t user_id;
+    int64_t order_id;
+    char booking_code[BOOKING_CODE_SIZE];
+    int ticket_count;                 // số vé vừa cấp; 0 khi đơn không được thanh toán
+    int64_t notification_id;
+    char message[NOTIFICATION_MESSAGE_SIZE];
+} settled_order_t;
+
+// Dành cho module payment. Gọi bên trong transaction ghi của người gọi (BEGIN IMMEDIATE).
+// Đơn PENDING_PAYMENT hoặc VERIFYING đã được VNPAY xác nhận trả tiền -> PAID: ghế HELD thành SOLD, mỗi dòng hàng được
+// cấp một vé ISSUED; đơn CHANGE thì vé cũ thành EXCHANGED và nhả ghế cũ. Lưu thông báo TICKET cho chủ đơn.
+// Lỗi: STATUS_ORDER_STATE_INVALID (đơn không còn PENDING_PAYMENT hoặc VERIFYING, ví dụ đã EXPIRED: tiền đã nhận
+// nhưng không cấp vé, người gọi phải tính chuyện hoàn tiền), STATUS_SEAT_UNAVAILABLE, STATUS_DATABASE_BUSY,
+// STATUS_INTERNAL_ERROR.
+status_t booking_mark_paid(sqlite3 *db, int64_t order_id, int64_t now, settled_order_t *settled);
+
+// Dành cho module payment. Gọi bên trong transaction ghi của người gọi.
+// Đơn PENDING_PAYMENT hoặc VERIFYING mà VNPAY xác nhận chưa trả tiền -> final_status ("FAILED" hoặc "EXPIRED"),
+// nhả ghế, lưu thông báo ORDER cho chủ đơn. Lỗi: STATUS_INVALID_VALUE (final_status sai), STATUS_ORDER_STATE_INVALID,
+// STATUS_DATABASE_BUSY, STATUS_INTERNAL_ERROR.
+status_t booking_close_unpaid(sqlite3 *db, int64_t order_id, const char *final_status, int64_t now,
+                              settled_order_t *settled);
+
 // Việc nền, đăng ký với scheduler chạy mỗi giây (docs/business-rules.md mục 3.4): đơn HOLD quá hạn -> EXPIRED
 // và nhả ghế; PENDING_PAYMENT quá hạn -> VERIFYING (vẫn giữ ghế); VERIFYING quá verify_deadline -> EXPIRED
 // và nhả ghế. Mỗi đơn EXPIRED có thông báo ORDER và tin PUSH|ORDER cho người đang online.
