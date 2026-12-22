@@ -1,7 +1,9 @@
 #include <ctype.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <openssl/crypto.h>
 #include "payment.h"
 #include "payment_internal.h"
 #include "log.h"
@@ -14,6 +16,7 @@
 #define QUERY_IP_ADDRESS "127.0.0.1"
 #define HASH_INPUT_SIZE 1536
 #define FIELD_SIZE 256
+#define VNPAY_AMOUNT_FACTOR 100     // vnp_Amount = số tiền VND × 100
 
 // ---------- Dựng request ----------
 
@@ -57,4 +60,111 @@ status_t payment_build_query_request(const char *tmn_code, const char *hash_secr
         "\"vnp_SecureHash\":\"%s\"}",
         request_id, QUERY_VERSION, tmn_code, txn_ref, order_info, transaction_date, create_date, ip_address, signature);
     return length < 0 || (size_t)length >= json_size ? STATUS_TRUNCATED : STATUS_OK;
+}
+
+// ---------- Đọc phản hồi ----------
+
+// Lấy giá trị của "name" trong JSON phẳng một tầng: chuỗi "..." hoặc số. Không giải mã \uXXXX (VNPAY trả ASCII).
+// Trả false nếu không có khóa. Giá trị dài quá out_size thì bị cắt.
+static bool json_field(const char *json, const char *name, char *out, size_t out_size) {
+    char key[64];
+    snprintf(key, sizeof(key), "\"%s\"", name);
+    const char *cursor = strstr(json, key);
+    if (cursor == NULL) return false;
+    cursor += strlen(key);
+    while (*cursor == ' ' || *cursor == '\t' || *cursor == '\n' || *cursor == '\r') cursor++;
+    if (*cursor != ':') return false;
+    cursor++;
+    while (*cursor == ' ' || *cursor == '\t' || *cursor == '\n' || *cursor == '\r') cursor++;
+
+    size_t used = 0;
+    if (*cursor == '"') {
+        cursor++;
+        while (*cursor != '\0' && *cursor != '"') {
+            if (*cursor == '\\' && (cursor[1] == '"' || cursor[1] == '\\')) cursor++;   // bỏ dấu gạch chéo của chuỗi thoát (dấu nháy kép, gạch chéo ngược)
+            if (used + 1 < out_size) out[used++] = *cursor;
+            cursor++;
+        }
+        if (*cursor != '"') return false;   // chuỗi không đóng: JSON hỏng
+    }
+    else {
+        while (*cursor != '\0' && *cursor != ',' && *cursor != '}' && !isspace((unsigned char)*cursor)) {
+            if (used + 1 < out_size) out[used++] = *cursor;
+            cursor++;
+        }
+    }
+    out[used] = '\0';
+    return true;
+}
+
+// Các trường tham gia chữ ký phản hồi, theo thứ tự tài liệu VNPAY. Trường không có được coi là chuỗi rỗng.
+static const char *const RESPONSE_HASH_FIELDS[] = {
+    "vnp_ResponseId", "vnp_Command", "vnp_ResponseCode", "vnp_Message", "vnp_TmnCode", "vnp_TxnRef", "vnp_Amount",
+    "vnp_BankCode", "vnp_PayDate", "vnp_TransactionNo", "vnp_TransactionType", "vnp_TransactionStatus",
+    "vnp_OrderInfo", "vnp_PromotionCode", "vnp_PromotionAmount",
+};
+#define RESPONSE_HASH_FIELD_COUNT (sizeof(RESPONSE_HASH_FIELDS) / sizeof(RESPONSE_HASH_FIELDS[0]))
+
+static bool signature_matches(const char *hash_secret, const char *json) {
+    char hash_input[HASH_INPUT_SIZE];
+    size_t used = 0;
+    for (size_t i = 0; i < RESPONSE_HASH_FIELD_COUNT; i++) {
+        char value[FIELD_SIZE] = "";
+        json_field(json, RESPONSE_HASH_FIELDS[i], value, sizeof(value));
+        int written = snprintf(hash_input + used, sizeof(hash_input) - used, "%s%s", i == 0 ? "" : "|", value);
+        if (written < 0 || (size_t)written >= sizeof(hash_input) - used) return false;
+        used += (size_t)written;
+    }
+    char expected[SIGNATURE_HEX_SIZE];
+    if (payment_sign(hash_secret, hash_input, expected) != STATUS_OK) return false;
+
+    char received[SIGNATURE_HEX_SIZE] = "";
+    if (!json_field(json, "vnp_SecureHash", received, sizeof(received))) return false;
+    for (char *c = received; *c != '\0'; c++) *c = (char)tolower((unsigned char)*c);
+    size_t length = strlen(expected);
+    return strlen(received) == length && CRYPTO_memcmp(expected, received, length) == 0;
+}
+
+status_t payment_parse_query_response(const char *hash_secret, const char *json, const char *expected_txn_ref,
+                                      int64_t expected_amount, payment_query_result_t *result) {
+    if (!signature_matches(hash_secret, json)) {
+        log_info("payment: phản hồi querydr sai chữ ký, bỏ qua");
+        return STATUS_GATEWAY_UNAVAILABLE;
+    }
+    char response_code[FIELD_SIZE] = "";
+    json_field(json, "vnp_ResponseCode", response_code, sizeof(response_code));
+
+    memset(result, 0, sizeof(*result));
+    if (strcmp(response_code, "91") == 0) {
+        result->outcome = PAYMENT_QUERY_NOT_FOUND;
+        return STATUS_OK;
+    }
+    if (strcmp(response_code, "00") != 0) {
+        log_info("payment: querydr trả mã lỗi truy vấn %s", response_code);
+        return STATUS_GATEWAY_UNAVAILABLE;
+    }
+
+    // Đúng mã giao dịch và đúng số tiền (docs/business-rules.md mục 3.4, quy tắc 3)
+    char txn_ref[FIELD_SIZE] = "", amount_text[FIELD_SIZE] = "";
+    json_field(json, "vnp_TxnRef", txn_ref, sizeof(txn_ref));
+    json_field(json, "vnp_Amount", amount_text, sizeof(amount_text));
+    char *end = NULL;
+    long long amount = strtoll(amount_text, &end, 10);
+    if (strcmp(txn_ref, expected_txn_ref) != 0 || amount_text[0] == '\0' || *end != '\0'
+        || amount != (long long)expected_amount * VNPAY_AMOUNT_FACTOR) {
+        log_info("payment: phản hồi querydr không khớp giao dịch %s (mã %s, số tiền %s)", expected_txn_ref, txn_ref,
+                 amount_text);
+        return STATUS_GATEWAY_UNAVAILABLE;
+    }
+
+    json_field(json, "vnp_TransactionNo", result->transaction_no, sizeof(result->transaction_no));
+    json_field(json, "vnp_BankCode", result->bank_code, sizeof(result->bank_code));
+    json_field(json, "vnp_TransactionStatus", result->status_code, sizeof(result->status_code));
+
+    // 00 thành công; 02 lỗi, không thu tiền. Mọi mã khác (01 chưa hoàn tất, 04 đảo: có thể đã trừ tiền, 07 nghi gian
+    // lận, mã lạ...) chưa đủ chắc để nhả ghế hoặc cấp vé nên giữ nguyên chờ lần hỏi sau.
+    if (strcmp(result->status_code, "00") == 0) result->outcome = PAYMENT_QUERY_PAID;
+    else if (strcmp(result->status_code, "02") == 0) result->outcome = PAYMENT_QUERY_FAILED;
+    else result->outcome = PAYMENT_QUERY_PENDING;
+    return STATUS_OK;
 }

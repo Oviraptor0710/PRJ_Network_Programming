@@ -31,11 +31,31 @@ status_t payment_build_url(const char *pay_url, const char *tmn_code, const char
 
 // ---------- Đối soát đơn bằng API querydr của VNPAY ----------
 
+typedef enum {
+    PAYMENT_QUERY_PAID,        // VNPAY xác nhận đã trả tiền (vnp_TransactionStatus = 00)
+    PAYMENT_QUERY_FAILED,      // VNPAY xác nhận giao dịch lỗi, không thu tiền (vnp_TransactionStatus = 02)
+    PAYMENT_QUERY_NOT_FOUND,   // VNPAY không có giao dịch này (vnp_ResponseCode = 91): khách chưa từng trả
+    PAYMENT_QUERY_PENDING      // chưa kết luận được (chưa hoàn tất, đảo, nghi gian lận...): giữ nguyên, hỏi lại sau
+} payment_query_outcome_t;
+
+typedef struct {
+    payment_query_outcome_t outcome;
+    char transaction_no[16];   // vnp_TransactionNo; rỗng nếu VNPAY không trả
+    char bank_code[24];        // vnp_BankCode; rỗng nếu VNPAY không trả
+    char status_code[4];       // vnp_TransactionStatus; rỗng nếu NOT_FOUND
+} payment_query_result_t;
+
 // Dựng body JSON của request querydr, đã ký (HMAC-SHA512 trên chuỗi nối bằng "|", theo tài liệu VNPAY).
 // transaction_time: giờ tạo link thanh toán (payments.created_at, trùng vnp_CreateDate lúc PAY); now: giờ gọi.
 // Lỗi: STATUS_INVALID_VALUE (txn_ref có ký tự ngoài chữ, số, '-', '_'), STATUS_TRUNCATED, STATUS_INTERNAL_ERROR.
 status_t payment_build_query_request(const char *tmn_code, const char *hash_secret, const char *request_id,
                                      const char *txn_ref, int64_t transaction_time, int64_t now,
                                      const char *ip_address, char *json, size_t json_size);
+
+// Kiểm tra và đọc phản hồi querydr: đúng chữ ký, đúng mã giao dịch expected_txn_ref, đúng số tiền expected_amount (VND).
+// Phản hồi sai một điều kiện thì không dùng được. Lỗi: STATUS_GATEWAY_UNAVAILABLE (sai chữ ký, sai mã giao dịch,
+// sai số tiền, hoặc vnp_ResponseCode báo lỗi truy vấn khác 00 và 91), STATUS_INTERNAL_ERROR.
+status_t payment_parse_query_response(const char *hash_secret, const char *json, const char *expected_txn_ref,
+                                      int64_t expected_amount, payment_query_result_t *result);
 
 #endif
