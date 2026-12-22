@@ -9,7 +9,7 @@
 // SSL_connect, SSL_write, SSL_read. Dùng để server gọi API của VNPAY (querydr). Mỗi lần gọi mở một kết nối mới,
 // gửi một request rồi đóng (Connection: close), nên không giữ trạng thái giữa các lần gọi và dùng được từ nhiều luồng.
 
-// Gửi POST tới url và ghi phần thân phản hồi (đã bỏ header) vào response, kết thúc bằng '\0'.
+// Gửi POST tới url và ghi phần thân phản hồi (đã bỏ header, đã ghép chunked) vào response, kết thúc bằng '\0'.
 // url có dạng http://host[:cổng]/đường-dẫn hoặc https://host[:cổng]/đường-dẫn (https là cách dùng thật;
 // http chỉ để kiểm thử với máy chủ giả trên máy mình). Với https, chứng chỉ của máy chủ bắt buộc hợp lệ và đúng tên host;
 // đặt SSL_CERT_FILE để tin thêm một chứng chỉ riêng (kiểm thử).

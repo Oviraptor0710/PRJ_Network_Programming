@@ -2,6 +2,8 @@
 #include <arpa/inet.h>
 #include <errno.h>
 #include <netdb.h>
+#include <pthread.h>
+#include <signal.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,6 +11,7 @@
 #include <strings.h>
 #include <sys/socket.h>
 #include <sys/time.h>
+#include <time.h>
 #include <unistd.h>
 #include <openssl/err.h>
 #include <openssl/ssl.h>
@@ -232,6 +235,31 @@ static status_t read_until_close(connection_t *conn, char *raw, size_t raw_size,
     return STATUS_OK;
 }
 
+// Ghép thân phản hồi dạng chunked (RFC 9112 mục 7.1): <kích thước hex>\r\n<dữ liệu>\r\n ... 0\r\n\r\n
+static status_t decode_chunked(const char *body, size_t body_length, char *out, size_t out_size) {
+    const char *cursor = body;
+    const char *end = body + body_length;
+    size_t used = 0;
+    for (;;) {
+        char *after_size = NULL;
+        unsigned long chunk = strtoul(cursor, &after_size, 16);
+        if (after_size == cursor) return STATUS_GATEWAY_UNAVAILABLE;
+        const char *line_end = strstr(after_size, "\r\n");   // bỏ qua chunk extension nếu có
+        if (line_end == NULL || line_end >= end) return STATUS_GATEWAY_UNAVAILABLE;
+        cursor = line_end + 2;
+        if (chunk == 0) break;
+        if (chunk > (unsigned long)(end - cursor)) return STATUS_GATEWAY_UNAVAILABLE;
+        if (used + chunk + 1 > out_size) return STATUS_TRUNCATED;
+        memcpy(out + used, cursor, chunk);
+        used += chunk;
+        cursor += chunk;
+        if (end - cursor < 2 || cursor[0] != '\r' || cursor[1] != '\n') return STATUS_GATEWAY_UNAVAILABLE;
+        cursor += 2;
+    }
+    out[used] = '\0';
+    return STATUS_OK;
+}
+
 // raw là toàn bộ phản hồi (header + thân), đã kết thúc bằng '\0'. Ghi thân vào response nếu mã HTTP là 2xx.
 static status_t extract_body(char *raw, size_t raw_length, char *response, size_t response_size) {
     int http_code = 0;
@@ -247,8 +275,19 @@ static status_t extract_body(char *raw, size_t raw_length, char *response, size_
     char *header_end = strstr(raw, "\r\n\r\n");
     if (header_end == NULL) return STATUS_GATEWAY_UNAVAILABLE;
     *header_end = '\0';   // để tìm header chỉ trong phần header
+    const char *transfer_encoding = strcasestr(raw, "\r\ntransfer-encoding:");
+    bool chunked = false;
+    if (transfer_encoding != NULL) {
+        size_t line_length = strcspn(transfer_encoding + 2, "\r");
+        char line[128];
+        snprintf(line, sizeof(line), "%.*s", (int)(line_length < sizeof(line) - 1 ? line_length : sizeof(line) - 1),
+                 transfer_encoding + 2);
+        chunked = strcasestr(line, "chunked") != NULL;
+    }
+
     const char *body = header_end + 4;
     size_t body_length = raw_length - (size_t)(body - raw);
+    if (chunked) return decode_chunked(body, body_length, response, response_size);
     if (body_length + 1 > response_size) return STATUS_TRUNCATED;
     memcpy(response, body, body_length);
     response[body_length] = '\0';
@@ -305,7 +344,21 @@ status_t https_post(const char *url, const char *content_type, const char *body,
     status_t status = parse_url(url, &parsed);
     if (status != STATUS_OK) return status;
 
+    // SSL_write dùng write(), không có MSG_NOSIGNAL: chặn SIGPIPE ở luồng này để bên kia đóng đột ngột
+    // không giết cả server.
+    sigset_t block, previous;
+    sigemptyset(&block);
+    sigaddset(&block, SIGPIPE);
+    pthread_sigmask(SIG_BLOCK, &block, &previous);
+
     status = exchange(&parsed, content_type, body, timeout_seconds, response, response_size);
 
+    sigset_t pending;
+    sigpending(&pending);
+    if (sigismember(&pending, SIGPIPE) && !sigismember(&previous, SIGPIPE)) {
+        struct timespec no_wait = { 0, 0 };
+        sigtimedwait(&block, NULL, &no_wait);   // nhận SIGPIPE đang chờ để nó không bị gửi khi bỏ chặn
+    }
+    pthread_sigmask(SIG_SETMASK, &previous, NULL);
     return status;
 }
