@@ -6,6 +6,7 @@
 #include "http.h"
 #include "scheduler.h"
 #include "log.h"
+#include "mailer.h"
 #include "net.h"
 #include "payment.h"
 #include "size_limits.h"
@@ -37,6 +38,8 @@ int main(int argc, char *argv[]) {
     scheduler_register("payment_reconcile_orders", payment_reconcile_orders, 60);
     // Việc nền: gửi yêu cầu hoàn tiền sang VNPAY (hủy vé chỉ ghi yêu cầu rồi trả lời client ngay)
     scheduler_register("payment_send_refunds", payment_send_refunds, 5);
+    // Việc nền: gửi email trong hàng đợi, lỗi thì thử lại sau
+    scheduler_register("mailer_send_pending", mailer_send_pending, 30);
     if (scheduler_start() == -1) {
         fprintf(stderr, "Khong chay duoc luong nen, ghe het han se khong duoc nha\n");
         return 1;
