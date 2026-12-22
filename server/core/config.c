@@ -65,3 +65,18 @@ const char *config_vnpay_refund_url(void) {
     const char *url = env_or_null("VNPAY_REFUND_URL");
     return url == NULL ? config_vnpay_query_url() : url;
 }
+
+// Đọc số nguyên trong [min, max] từ biến môi trường; không có hoặc sai thì trả fallback
+static int env_int(const char *name, int min, int max, int fallback) {
+    const char *text = getenv(name);
+    if (text == NULL || text[0] == '\0') return fallback;
+    char *end;
+    errno = 0;
+    long value = strtol(text, &end, 10);
+    if (errno != 0 || end == text || *end != '\0' || value < min || value > max) return fallback;
+    return (int)value;
+}
+
+int config_http_port(void) {
+    return env_int("HTTP_PORT", 0, 65535, 8080);
+}

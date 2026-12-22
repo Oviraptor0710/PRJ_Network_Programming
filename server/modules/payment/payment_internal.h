@@ -21,6 +21,10 @@ status_t payment_format_vietnam_time(int64_t unix_time, char out[DATE_TIME_SIZE]
 // HMAC-SHA512 của data bằng khóa secret, viết dạng 128 ký tự hex thường
 status_t payment_sign(const char *secret, const char *data, char hex[SIGNATURE_HEX_SIZE]);
 
+// Thêm "name=value&" vào query với value mã hóa phần trăm đúng cách của VNPAY (khoảng trắng thành '+').
+// Dùng cả khi dựng link và khi kiểm tra chữ ký IPN/Return, nên hai bên luôn mã hóa giống nhau.
+status_t payment_append_parameter(char *query, size_t query_size, size_t *length, const char *name, const char *value);
+
 // Ghi nhận khoản tiền đã vào mà đơn không còn chờ thanh toán (IPN hoặc querydr đến sau khi đơn hết hạn): tạo yêu cầu
 // hoàn tiền toàn bộ (refunds.reason = LATE_PAYMENT) cho payment_id. Chạy trong transaction của người gọi.
 status_t payment_request_late_refund(sqlite3 *db, int64_t payment_id, int64_t amount, int64_t now);
