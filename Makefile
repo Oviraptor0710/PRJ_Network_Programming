@@ -31,7 +31,12 @@ build/client_gtk: $(GTK_SRC) client/gtk/app.h $(CLIENT_CORE) client/client_core/
 	mkdir -p build
 	$(CC) $(CLIENT_CFLAGS) $(GTK_SRC) $(CLIENT_CORE) -Iclient/gtk -o build/client_gtk `pkg-config --cflags --libs gtk+-3.0`
 
-.PHONY: db test tsan clean client gtk
+# Kiểm thử tích hợp nhiều client; --tsan chạy server dựng bằng ThreadSanitizer
+integration:
+	bash tests/integration.sh
+	bash tests/integration.sh --tsan
+
+.PHONY: db test tsan clean client gtk integration
 gtk: build/client_gtk
 client: build/client
 
