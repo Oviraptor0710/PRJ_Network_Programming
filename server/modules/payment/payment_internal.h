@@ -4,7 +4,10 @@
 
 // Hàm dùng chung giữa các file .c bên trong module payment. Module khác không được #include file này.
 
+#include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
+#include <sqlite3.h>
 #include <openssl/evp.h>
 #include "status.h"
 
@@ -17,5 +20,9 @@ status_t payment_format_vietnam_time(int64_t unix_time, char out[DATE_TIME_SIZE]
 
 // HMAC-SHA512 của data bằng khóa secret, viết dạng 128 ký tự hex thường
 status_t payment_sign(const char *secret, const char *data, char hex[SIGNATURE_HEX_SIZE]);
+
+// Lấy giá trị của "name" trong JSON phẳng một tầng của VNPAY: chuỗi "..." hoặc số. Trả false nếu không có khóa.
+// Giá trị dài quá out_size thì bị cắt.
+bool payment_json_field(const char *json, const char *name, char *out, size_t out_size);
 
 #endif
