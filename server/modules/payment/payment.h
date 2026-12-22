@@ -69,4 +69,13 @@ status_t payment_query(const char *txn_ref, int64_t created_at, int64_t amount, 
 // Mỗi lần chạy hỏi tối đa 10 đơn để không làm trễ việc nền khác. Lỗi mạng chỉ ghi log, lần sau hỏi lại.
 void payment_reconcile_orders(void);
 
+// ---------- Hoàn tiền (docs/business-rules.md mục 4.4, 5) ----------
+
+// Dựng body JSON của request refund, đã ký. transaction_type: "02" hoàn toàn phần, "03" hoàn một phần.
+// Lỗi: STATUS_INVALID_VALUE (trường có ký tự ngoài chữ, số, '-', '_'), STATUS_TRUNCATED, STATUS_INTERNAL_ERROR.
+status_t payment_build_refund_request(const char *tmn_code, const char *hash_secret, const char *request_id,
+                                      const char *transaction_type, const char *txn_ref, int64_t amount,
+                                      const char *transaction_no, int64_t transaction_time, const char *create_by,
+                                      int64_t now, const char *ip_address, char *json, size_t json_size);
+
 #endif
