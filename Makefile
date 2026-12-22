@@ -2,8 +2,8 @@ CC = gcc
 CFLAGS = -std=gnu11 -Wall -Wextra -Wpedantic -Wshadow -g -O0 -pthread -Icommon -Iserver -Iserver/core -Iserver/modules/auth -Iserver/modules/flight -Iserver/modules/booking -Iserver/modules/payment -Iserver/modules/notify -Iserver/modules/push -Iserver/modules/admin -Iserver/modules/mailer
 LDLIBS = -lsqlite3 -lssl -lcrypto
 
-SRC = server/main.c server/client.c server/core/config.c server/core/dispatch.c server/core/log.c server/core/net.c server/core/db.c server/core/https.c server/core/scheduler.c server/core/tls_conn.c server/core/http.c server/modules/auth/auth.c server/modules/flight/flight.c server/modules/booking/booking_create.c server/modules/booking/booking_expire.c server/modules/booking/booking_manage.c server/modules/booking/booking_order.c server/modules/booking/booking_paid.c server/modules/payment/payment.c server/modules/payment/payment_query.c server/modules/payment/payment_reconcile.c server/modules/payment/payment_ipn.c server/modules/payment/payment_refund.c server/modules/mailer/mailer.c server/modules/mailer/mailer_outbox.c server/modules/notify/notify.c server/modules/push/push.c server/modules/admin/admin.c common/framer.c common/codec.c
-HDR = common/codec.h common/framer.h common/protocol.h common/size_limits.h common/status.h server/core/config.h server/core/dispatch.h server/core/log.h server/core/net.h server/core/db.h server/core/https.h server/core/scheduler.h server/core/tls_conn.h server/core/http.h server/modules/auth/auth.h server/modules/flight/flight.h server/modules/booking/booking.h server/modules/booking/booking_internal.h server/modules/payment/payment.h server/modules/payment/payment_internal.h server/modules/notify/notify.h server/modules/push/push.h server/modules/admin/admin.h server/modules/mailer/mailer.h
+SRC = server/main.c server/client.c server/core/config.c server/core/dispatch.c server/core/log.c server/core/net.c server/core/db.c server/core/https.c server/core/scheduler.c server/core/tls_conn.c server/core/http.c server/core/discovery.c server/modules/auth/auth.c server/modules/flight/flight.c server/modules/booking/booking_create.c server/modules/booking/booking_expire.c server/modules/booking/booking_manage.c server/modules/booking/booking_order.c server/modules/booking/booking_paid.c server/modules/payment/payment.c server/modules/payment/payment_query.c server/modules/payment/payment_reconcile.c server/modules/payment/payment_ipn.c server/modules/payment/payment_refund.c server/modules/mailer/mailer.c server/modules/mailer/mailer_outbox.c server/modules/notify/notify.c server/modules/push/push.c server/modules/admin/admin.c common/framer.c common/codec.c
+HDR = common/codec.h common/framer.h common/protocol.h common/size_limits.h common/status.h server/core/config.h server/core/dispatch.h server/core/log.h server/core/net.h server/core/db.h server/core/https.h server/core/scheduler.h server/core/tls_conn.h server/core/http.h server/core/discovery.h server/modules/auth/auth.h server/modules/flight/flight.h server/modules/booking/booking.h server/modules/booking/booking_internal.h server/modules/payment/payment.h server/modules/payment/payment_internal.h server/modules/notify/notify.h server/modules/push/push.h server/modules/admin/admin.h server/modules/mailer/mailer.h
 
 build/server: $(SRC) $(HDR)
 	mkdir -p build
@@ -24,7 +24,7 @@ db:
 	rm -f build/flight.db
 	sqlite3 build/flight.db < db/schema.sql
 
-test: build/test_log build/test_tickets build/test_payment build/test_notify build/test_push build/test_admin build/test_expire build/test_https build/test_settle build/test_query build/test_ipn build/test_refund build/test_mailer
+test: build/test_log build/test_tickets build/test_payment build/test_notify build/test_push build/test_admin build/test_expire build/test_https build/test_settle build/test_query build/test_ipn build/test_refund build/test_mailer build/test_discovery
 	./build/test_log
 	./build/test_tickets
 	./build/test_payment
@@ -38,6 +38,7 @@ test: build/test_log build/test_tickets build/test_payment build/test_notify bui
 	./build/test_ipn
 	./build/test_refund
 	./build/test_mailer
+	./build/test_discovery
 
 build/test_log: tests/test_log.c server/core/log.c server/core/log.h common/size_limits.h
 	mkdir -p build
@@ -105,3 +106,8 @@ build/test_refund: tests/test_refund.c tests/fixture.h tests/mock_server.h $(SRC
 build/test_mailer: tests/test_mailer.c tests/fixture.h $(SRC) $(HDR) db/schema.sql
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_mailer.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c,$(SRC)) -o build/test_mailer $(LDLIBS)
+
+# Kiểm thử trả lời tin tìm server bằng UDP; chạy từ thư mục gốc dự án
+build/test_discovery: tests/test_discovery.c server/core/discovery.c server/core/log.c server/core/discovery.h
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_discovery.c server/core/discovery.c server/core/log.c -o build/test_discovery
