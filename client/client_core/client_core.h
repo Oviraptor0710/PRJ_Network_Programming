@@ -74,4 +74,11 @@ void cc_close(cc_client_t *client);
 // cc_close rồi giải phóng client. Không dùng client sau đó.
 void cc_destroy(cc_client_t *client);
 
+// ---------- Tìm server trong LAN bằng UDP broadcast (docs/protocol.md mục 7.7) ----------
+
+// Gửi "DISCOVER|<id>" tới 255.255.255.255:udp_port (hoặc broadcast_address nếu không NULL, ví dụ "127.0.0.1" khi kiểm thử)
+// và chờ timeout_ms mili giây. Trả 0 và điền host (địa chỉ người trả lời) và *tcp_port nếu tìm được, -1 nếu không.
+int cc_discover(const char *broadcast_address, int udp_port, int timeout_ms, char *host, size_t host_size,
+                int *tcp_port);
+
 #endif
