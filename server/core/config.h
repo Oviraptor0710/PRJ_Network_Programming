@@ -28,4 +28,7 @@ const char *config_vnpay_query_url(void);
 // khác vnp_Command). Kiểm thử trỏ biến này về máy chủ giả.
 const char *config_vnpay_refund_url(void);
 
+// Cổng HTTP nhận IPN và Return URL của VNPAY, đọc từ HTTP_PORT. Mặc định 8080. Trả 0 nếu HTTP_PORT=0: tắt luồng HTTP.
+int config_http_port(void);
+
 #endif
