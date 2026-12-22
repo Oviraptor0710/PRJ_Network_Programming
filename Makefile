@@ -21,7 +21,7 @@ db:
 	rm -f build/flight.db
 	sqlite3 build/flight.db < db/schema.sql
 
-test: build/test_log build/test_tickets build/test_payment build/test_notify build/test_push build/test_admin build/test_expire build/test_https build/test_settle
+test: build/test_log build/test_tickets build/test_payment build/test_notify build/test_push build/test_admin build/test_expire build/test_https build/test_settle build/test_query
 	./build/test_log
 	./build/test_tickets
 	./build/test_payment
@@ -31,6 +31,7 @@ test: build/test_log build/test_tickets build/test_payment build/test_notify bui
 	./build/test_expire
 	./build/test_https
 	./build/test_settle
+	./build/test_query
 
 build/test_log: tests/test_log.c server/core/log.c server/core/log.h common/size_limits.h
 	mkdir -p build
@@ -78,3 +79,8 @@ build/test_https: tests/test_https.c tests/mock_server.h $(SRC) $(HDR)
 build/test_settle: tests/test_settle.c $(SRC) $(HDR) db/schema.sql
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_settle.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c,$(SRC)) -o build/test_settle $(LDLIBS)
+
+# Kiểm thử request, phản hồi querydr và việc nền đối soát với máy chủ VNPAY giả; chạy từ thư mục gốc dự án
+build/test_query: tests/test_query.c tests/mock_server.h $(SRC) $(HDR) db/schema.sql
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_query.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c,$(SRC)) -o build/test_query $(LDLIBS)
