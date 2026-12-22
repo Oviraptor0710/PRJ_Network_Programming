@@ -32,4 +32,10 @@ status_t booking_insert_order_item(sqlite3 *db, int64_t order_id, int64_t passen
 status_t booking_issue_ticket(sqlite3 *db, int64_t order_item_id, int64_t seat_id, int64_t now,
                               char ticket_no[TICKET_NUMBER_SIZE], int64_t *ticket_id);
 
+// Nhả mọi ghế HELD của đơn order_id (ghế -> AVAILABLE). Dùng chung cho đơn hết hạn và đơn thanh toán thất bại.
+status_t booking_release_order_seats(sqlite3 *db, int64_t order_id);
+
+// Đọc chủ đơn và mã đặt chỗ để soạn thông báo.
+status_t booking_load_owner(sqlite3 *db, int64_t order_id, int64_t *user_id, char code[BOOKING_CODE_SIZE]);
+
 #endif
