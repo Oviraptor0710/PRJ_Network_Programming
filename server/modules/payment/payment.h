@@ -71,6 +71,12 @@ void payment_reconcile_orders(void);
 
 // ---------- Hoàn tiền (docs/business-rules.md mục 4.4, 5) ----------
 
+// Việc nền, đăng ký với scheduler: gửi các yêu cầu hoàn tiền REQUESTED sang API refund của VNPAY. Kết quả rõ ràng
+// (00 thành công; mã từ chối) ghi vào refunds, đổi vé sang REFUNDED hoặc REFUND_REJECTED, lưu thông báo REFUND và
+// đẩy PUSH|REFUND sau COMMIT. Lỗi mạng hoặc phản hồi không dùng được: giữ REQUESTED, lần sau gửi lại với cùng
+// vnp_RequestId. Mỗi lần chạy gửi tối đa 5 yêu cầu.
+void payment_send_refunds(void);
+
 // Dựng body JSON của request refund, đã ký. transaction_type: "02" hoàn toàn phần, "03" hoàn một phần.
 // Lỗi: STATUS_INVALID_VALUE (trường có ký tự ngoài chữ, số, '-', '_'), STATUS_TRUNCATED, STATUS_INTERNAL_ERROR.
 status_t payment_build_refund_request(const char *tmn_code, const char *hash_secret, const char *request_id,
