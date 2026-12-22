@@ -24,7 +24,15 @@ build/client: client/cli/main.c $(CLIENT_CORE) client/client_core/client_core.h
 	mkdir -p build
 	$(CC) $(CLIENT_CFLAGS) client/cli/main.c $(CLIENT_CORE) -o build/client
 
-.PHONY: db test tsan clean client
+# Client GTK 3 (cần libgtk-3-dev; xem README)
+GTK_SRC = client/gtk/main.c client/gtk/util.c client/gtk/login.c client/gtk/search.c client/gtk/tickets.c client/gtk/notify.c client/gtk/admin.c
+
+build/client_gtk: $(GTK_SRC) client/gtk/app.h $(CLIENT_CORE) client/client_core/client_core.h
+	mkdir -p build
+	$(CC) $(CLIENT_CFLAGS) $(GTK_SRC) $(CLIENT_CORE) -Iclient/gtk -o build/client_gtk `pkg-config --cflags --libs gtk+-3.0`
+
+.PHONY: db test tsan clean client gtk
+gtk: build/client_gtk
 client: build/client
 
 # Tạo database rỗng từ db/schema.sql (xóa file cũ)
