@@ -1,11 +1,16 @@
 #include <ctype.h>
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
+#include <time.h>
 #include <openssl/crypto.h>
 #include "payment.h"
 #include "payment_internal.h"
+#include "config.h"
+#include "https.h"
 #include "log.h"
 
 // ---------- querydr (API truy vấn giao dịch của VNPAY) ----------
@@ -14,6 +19,10 @@
 
 #define QUERY_VERSION "2.1.0"
 #define QUERY_IP_ADDRESS "127.0.0.1"
+#define QUERY_TIMEOUT_SECONDS 5
+#define QUERY_REQUEST_ID_SIZE 33          // vnp_RequestId tối đa 32 ký tự
+#define REQUEST_JSON_SIZE 1536
+#define RESPONSE_SIZE 4096
 #define HASH_INPUT_SIZE 1536
 #define FIELD_SIZE 256
 #define VNPAY_AMOUNT_FACTOR 100     // vnp_Amount = số tiền VND × 100
@@ -167,4 +176,36 @@ status_t payment_parse_query_response(const char *hash_secret, const char *json,
     else if (strcmp(result->status_code, "02") == 0) result->outcome = PAYMENT_QUERY_FAILED;
     else result->outcome = PAYMENT_QUERY_PENDING;
     return STATUS_OK;
+}
+
+// ---------- Gọi VNPAY ----------
+
+status_t payment_query(const char *txn_ref, int64_t created_at, int64_t amount, payment_query_result_t *result) {
+    const char *tmn_code = config_vnpay_tmn_code();
+    const char *hash_secret = config_vnpay_hash_secret();
+    if (tmn_code == NULL || hash_secret == NULL) {
+        log_info("payment: chưa cấu hình VNPAY_TMN_CODE hoặc VNPAY_HASH_SECRET, chưa hỏi được querydr");
+        return STATUS_GATEWAY_UNAVAILABLE;
+    }
+
+    // vnp_RequestId không được trùng trong ngày: giờ Unix + bộ đếm của tiến trình
+    static atomic_uint counter;
+    int64_t now = (int64_t)time(NULL);
+    char request_id[QUERY_REQUEST_ID_SIZE];
+    snprintf(request_id, sizeof(request_id), "%lld%u", (long long)now, atomic_fetch_add(&counter, 1U));
+
+    char request[REQUEST_JSON_SIZE];
+    status_t status = payment_build_query_request(tmn_code, hash_secret, request_id, txn_ref, created_at, now,
+                                                  QUERY_IP_ADDRESS, request, sizeof(request));
+    if (status != STATUS_OK) return status;
+
+    char response[RESPONSE_SIZE];
+    status = https_post(config_vnpay_query_url(), "application/json", request, QUERY_TIMEOUT_SECONDS, response,
+                        sizeof(response));
+    if (status != STATUS_OK) {
+        log_info("payment: gọi querydr cho %s lỗi (mã %d)", txn_ref, (int)status);
+        return status == STATUS_TRUNCATED || status == STATUS_OUT_OF_MEMORY ? STATUS_INTERNAL_ERROR
+                                                                              : STATUS_GATEWAY_UNAVAILABLE;
+    }
+    return payment_parse_query_response(hash_secret, response, txn_ref, amount, result);
 }

@@ -58,4 +58,10 @@ status_t payment_build_query_request(const char *tmn_code, const char *hash_secr
 status_t payment_parse_query_response(const char *hash_secret, const char *json, const char *expected_txn_ref,
                                       int64_t expected_amount, payment_query_result_t *result);
 
+// Hỏi VNPAY kết quả của giao dịch txn_ref (HTTPS, chặn luồng gọi tới 5 giây): không gọi khi đang giữ transaction.
+// created_at: payments.created_at; amount: số tiền VND của giao dịch.
+// Lỗi: STATUS_GATEWAY_UNAVAILABLE (chưa cấu hình VNPAY_TMN_CODE hoặc VNPAY_HASH_SECRET, lỗi mạng, TLS, hoặc phản hồi
+// không dùng được), STATUS_INVALID_VALUE, STATUS_INTERNAL_ERROR.
+status_t payment_query(const char *txn_ref, int64_t created_at, int64_t amount, payment_query_result_t *result);
+
 #endif
