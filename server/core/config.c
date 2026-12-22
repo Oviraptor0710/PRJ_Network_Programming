@@ -6,6 +6,7 @@
 #define DEFAULT_LOG_PATH "server.log"
 #define DEFAULT_DB_PATH "build/flight.db"
 #define DEFAULT_VNPAY_PAY_URL "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"
+#define DEFAULT_VNPAY_QUERY_URL "https://sandbox.vnpayment.vn/merchant_webapi/api/transaction"
 
 int config_hold_seconds(void) {
     const char *text = getenv("HOLD_SECONDS");
@@ -53,4 +54,9 @@ const char *config_vnpay_return_url(void) {
 const char *config_vnpay_pay_url(void) {
     const char *url = env_or_null("VNPAY_PAY_URL");
     return url == NULL ? DEFAULT_VNPAY_PAY_URL : url;
+}
+
+const char *config_vnpay_query_url(void) {
+    const char *url = env_or_null("VNPAY_QUERY_URL");
+    return url == NULL ? DEFAULT_VNPAY_QUERY_URL : url;
 }

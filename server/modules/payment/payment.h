@@ -2,6 +2,7 @@
 #ifndef SERVER_MODULES_PAYMENT_PAYMENT_H
 #define SERVER_MODULES_PAYMENT_PAYMENT_H
 
+#include <stddef.h>
 #include <stdint.h>
 #include "size_limits.h"
 #include "status.h"
@@ -27,5 +28,45 @@ status_t payment_create_link(int64_t user_id, int64_t order_id, const char *clie
 status_t payment_build_url(const char *pay_url, const char *tmn_code, const char *hash_secret, const char *return_url,
                            const char *txn_ref, int64_t order_id, int64_t amount, int64_t created_at,
                            int64_t expires_at, const char *client_ip, char *url, size_t url_size);
+
+// ---------- Đối soát đơn bằng API querydr của VNPAY ----------
+
+typedef enum {
+    PAYMENT_QUERY_PAID,        // VNPAY xác nhận đã trả tiền (vnp_TransactionStatus = 00)
+    PAYMENT_QUERY_FAILED,      // VNPAY xác nhận giao dịch lỗi, không thu tiền (vnp_TransactionStatus = 02)
+    PAYMENT_QUERY_NOT_FOUND,   // VNPAY không có giao dịch này (vnp_ResponseCode = 91): khách chưa từng trả
+    PAYMENT_QUERY_PENDING      // chưa kết luận được (chưa hoàn tất, đảo, nghi gian lận...): giữ nguyên, hỏi lại sau
+} payment_query_outcome_t;
+
+typedef struct {
+    payment_query_outcome_t outcome;
+    char transaction_no[16];   // vnp_TransactionNo; rỗng nếu VNPAY không trả
+    char bank_code[24];        // vnp_BankCode; rỗng nếu VNPAY không trả
+    char status_code[4];       // vnp_TransactionStatus; rỗng nếu NOT_FOUND
+} payment_query_result_t;
+
+// Dựng body JSON của request querydr, đã ký (HMAC-SHA512 trên chuỗi nối bằng "|", theo tài liệu VNPAY).
+// transaction_time: giờ tạo link thanh toán (payments.created_at, trùng vnp_CreateDate lúc PAY); now: giờ gọi.
+// Lỗi: STATUS_INVALID_VALUE (txn_ref có ký tự ngoài chữ, số, '-', '_'), STATUS_TRUNCATED, STATUS_INTERNAL_ERROR.
+status_t payment_build_query_request(const char *tmn_code, const char *hash_secret, const char *request_id,
+                                     const char *txn_ref, int64_t transaction_time, int64_t now,
+                                     const char *ip_address, char *json, size_t json_size);
+
+// Kiểm tra và đọc phản hồi querydr: đúng chữ ký, đúng mã giao dịch expected_txn_ref, đúng số tiền expected_amount (VND).
+// Phản hồi sai một điều kiện thì không dùng được. Lỗi: STATUS_GATEWAY_UNAVAILABLE (sai chữ ký, sai mã giao dịch,
+// sai số tiền, hoặc vnp_ResponseCode báo lỗi truy vấn khác 00 và 91), STATUS_INTERNAL_ERROR.
+status_t payment_parse_query_response(const char *hash_secret, const char *json, const char *expected_txn_ref,
+                                      int64_t expected_amount, payment_query_result_t *result);
+
+// Hỏi VNPAY kết quả của giao dịch txn_ref (HTTPS, chặn luồng gọi tới 5 giây): không gọi khi đang giữ transaction.
+// created_at: payments.created_at; amount: số tiền VND của giao dịch.
+// Lỗi: STATUS_GATEWAY_UNAVAILABLE (chưa cấu hình VNPAY_TMN_CODE hoặc VNPAY_HASH_SECRET, lỗi mạng, TLS, hoặc phản hồi
+// không dùng được), STATUS_INVALID_VALUE, STATUS_INTERNAL_ERROR.
+status_t payment_query(const char *txn_ref, int64_t created_at, int64_t amount, payment_query_result_t *result);
+
+// Việc nền, đăng ký với scheduler mỗi 60 giây (docs/business-rules.md mục 3.4): hỏi VNPAY về các đơn VERIFYING rồi
+// chốt đơn: đã trả -> PAID và cấp vé; lỗi hoặc không có giao dịch -> FAILED hoặc EXPIRED và nhả ghế; chưa rõ -> giữ.
+// Mỗi lần chạy hỏi tối đa 10 đơn để không làm trễ việc nền khác. Lỗi mạng chỉ ghi log, lần sau hỏi lại.
+void payment_reconcile_orders(void);
 
 #endif

@@ -5,6 +5,7 @@
 #include <openssl/evp.h>
 #include <openssl/hmac.h>
 #include "payment.h"
+#include "payment_internal.h"
 #include "booking.h"
 #include "config.h"
 #include "db.h"
@@ -13,14 +14,11 @@
 #define VIETNAM_UTC_OFFSET_SECONDS (7 * 3600)   // VNPAY yêu cầu vnp_CreateDate và vnp_ExpireDate theo GMT+7
 #define VNPAY_AMOUNT_FACTOR 100                 // vnp_Amount = số tiền VND × 100 (business-rules.md mục 1)
 #define QUERY_SIZE 1900                         // phần tham số của link, chưa kể chữ ký
-#define DATE_TIME_SIZE 15                       // yyyyMMddHHmmss
-#define SIGNATURE_HEX_SIZE (2 * EVP_MAX_MD_SIZE + 1)
-#define TXN_REF_SIZE 48
 
 // ---------- Dựng link ----------
 
 // Ghi giờ Unix thành yyyyMMddHHmmss theo giờ Việt Nam
-static status_t format_vietnam_time(int64_t unix_time, char out[DATE_TIME_SIZE]) {
+status_t payment_format_vietnam_time(int64_t unix_time, char out[DATE_TIME_SIZE]) {
     time_t shifted = (time_t)(unix_time + VIETNAM_UTC_OFFSET_SECONDS);
     struct tm parts;
     if (gmtime_r(&shifted, &parts) == NULL || strftime(out, DATE_TIME_SIZE, "%Y%m%d%H%M%S", &parts) == 0) {
@@ -65,7 +63,7 @@ static status_t append_parameter(char *query, size_t query_size, size_t *length,
 }
 
 // HMAC-SHA512 của data bằng khóa secret, viết dạng 128 ký tự hex thường
-static status_t sign(const char *secret, const char *data, char hex[SIGNATURE_HEX_SIZE]) {
+status_t payment_sign(const char *secret, const char *data, char hex[SIGNATURE_HEX_SIZE]) {
     unsigned char digest[EVP_MAX_MD_SIZE];
     unsigned int digest_length = 0;
     if (HMAC(EVP_sha512(), secret, (int)strlen(secret), (const unsigned char *)data, strlen(data), digest,
@@ -83,9 +81,9 @@ status_t payment_build_url(const char *pay_url, const char *tmn_code, const char
                            const char *txn_ref, int64_t order_id, int64_t amount, int64_t created_at,
                            int64_t expires_at, const char *client_ip, char *url, size_t url_size) {
     char create_date[DATE_TIME_SIZE], expire_date[DATE_TIME_SIZE];
-    status_t status = format_vietnam_time(created_at, create_date);
+    status_t status = payment_format_vietnam_time(created_at, create_date);
     if (status != STATUS_OK) return status;
-    status = format_vietnam_time(expires_at, expire_date);
+    status = payment_format_vietnam_time(expires_at, expire_date);
     if (status != STATUS_OK) return status;
 
     char amount_text[32], order_info[64];
@@ -117,7 +115,7 @@ status_t payment_build_url(const char *pay_url, const char *tmn_code, const char
     }
 
     char signature[SIGNATURE_HEX_SIZE];
-    status = sign(hash_secret, query, signature);
+    status = payment_sign(hash_secret, query, signature);
     if (status != STATUS_OK) return status;
 
     int written = snprintf(url, url_size, "%s?%s&vnp_SecureHash=%s", pay_url, query, signature);

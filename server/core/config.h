@@ -21,4 +21,7 @@ const char *config_vnpay_return_url(void);    // VNPAY_RETURN_URL
 // Địa chỉ trang thanh toán của VNPAY, đọc từ VNPAY_PAY_URL. Mặc định là trang sandbox.
 const char *config_vnpay_pay_url(void);
 
+// Địa chỉ API querydr của VNPAY, đọc từ VNPAY_QUERY_URL. Mặc định là API sandbox. Kiểm thử trỏ biến này về máy chủ giả.
+const char *config_vnpay_query_url(void);
+
 #endif

@@ -16,9 +16,9 @@
 // PENDING_PAYMENT quá hạn -> VERIFYING: có thể khách đã trả mà thông báo chưa tới, vẫn giữ ghế.
 // VERIFYING quá verify_deadline -> EXPIRED, nhả ghế.
 //
-// Chưa có bước hỏi VNPAY bằng querydr (chưa làm payment_query): đơn VERIFYING chỉ chờ đến verify_deadline rồi
-// EXPIRED. IPN đến sau đó vẫn được hoàn tiền theo quy tắc 5. Khi có payment_query, gọi nó trong expire_one
-// cho đơn VERIFYING trước khi quyết định EXPIRED.
+// Việc này không hỏi VNPAY. Việc hỏi querydr cho đơn VERIFYING nằm ở payment_reconcile_orders (module payment, mỗi
+// phút một lần, chốt đơn PAID hoặc EXPIRED trước khi đến verify_deadline). Đơn nào chưa được chốt đến verify_deadline
+// thì ở đây thành EXPIRED; IPN hoặc querydr đến sau đó vẫn được hoàn tiền theo quy tắc 5.
 
 #define MAX_ORDERS_PER_TICK 50
 #define MAX_SEATS_PER_ORDER (2 * MAX_PASSENGERS)
