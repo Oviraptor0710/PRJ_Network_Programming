@@ -15,6 +15,11 @@
 // không kết nối được, TLS lỗi, máy chủ từ chối), STATUS_TRUNCATED (thư quá lớn), STATUS_INTERNAL_ERROR.
 status_t mailer_send(const char *to, const char *subject, const char *body);
 
+// Việc nền, đăng ký với scheduler: gửi các email PENDING đến hạn trong email_outbox. Gửi được thì SENT; lỗi thì tăng
+// attempts và dời next_try_at (1, 2, 4, 8 phút), đủ 5 lần lỗi thì FAILED (vé vẫn còn trong ứng dụng).
+// Chưa cấu hình SMTP thì không làm gì: thư ở lại hàng đợi. Mỗi lần chạy gửi tối đa 5 thư.
+void mailer_send_pending(void);
+
 // Mã hóa base64 (RFC 4648, có '=' đệm) src[0..length) vào out. Trả số ký tự ghi (không tính '\0'), hoặc 0 nếu out nhỏ.
 // Công khai để kiểm thử.
 size_t mailer_base64(const unsigned char *src, size_t length, char *out, size_t out_size);
