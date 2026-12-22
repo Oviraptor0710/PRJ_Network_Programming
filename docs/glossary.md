@@ -92,6 +92,9 @@ Vì vậy server chỉ dùng Return URL để hiển thị. Việc cấp vé, gi
 **`querydr`**
 API của VNPAY để *hỏi lại* trạng thái một giao dịch. Dùng khi IPN không đến hoặc chưa rõ kết quả.
 
+**Đối soát đơn**
+Việc server tự hỏi VNPAY kết quả thật của những đơn chưa rõ trạng thái (đơn `VERIFYING`) rồi cập nhật đơn cho khớp, bằng `querydr`. Khác IPN: IPN là VNPAY chủ động báo vào server (VNPAY "đẩy"), còn đối soát là server chủ động hỏi VNPAY (server "kéo"). *Ví dụ:* nhà hàng không nghe điện thoại báo chuyển khoản nên tự mở app ngân hàng kiểm tra xem bàn 5 đã trả chưa.
+
 **`VERIFYING`**
 Trạng thái đơn hàng: đã gửi sang VNPAY nhưng chưa biết kết quả. Luồng nền sẽ gọi `querydr` cho các đơn này.
 

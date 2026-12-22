@@ -1,0 +1,21 @@
+// include guard
+#ifndef SERVER_MODULES_PAYMENT_PAYMENT_INTERNAL_H
+#define SERVER_MODULES_PAYMENT_PAYMENT_INTERNAL_H
+
+// Hàm dùng chung giữa các file .c bên trong module payment. Module khác không được #include file này.
+
+#include <stdint.h>
+#include <openssl/evp.h>
+#include "status.h"
+
+#define DATE_TIME_SIZE 15                         // yyyyMMddHHmmss
+#define SIGNATURE_HEX_SIZE (2 * EVP_MAX_MD_SIZE + 1)
+#define TXN_REF_SIZE 48                           // "<order id>-<giờ Unix>"
+
+// Ghi giờ Unix thành yyyyMMddHHmmss theo giờ Việt Nam (GMT+7)
+status_t payment_format_vietnam_time(int64_t unix_time, char out[DATE_TIME_SIZE]);
+
+// HMAC-SHA512 của data bằng khóa secret, viết dạng 128 ký tự hex thường
+status_t payment_sign(const char *secret, const char *data, char hex[SIGNATURE_HEX_SIZE]);
+
+#endif
