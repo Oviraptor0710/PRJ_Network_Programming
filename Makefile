@@ -24,7 +24,7 @@ db:
 	rm -f build/flight.db
 	sqlite3 build/flight.db < db/schema.sql
 
-test: build/test_log build/test_tickets build/test_payment build/test_notify build/test_push build/test_admin build/test_expire build/test_https build/test_settle build/test_query build/test_refund
+test: build/test_log build/test_tickets build/test_payment build/test_notify build/test_push build/test_admin build/test_expire build/test_https build/test_settle build/test_query build/test_ipn build/test_refund
 	./build/test_log
 	./build/test_tickets
 	./build/test_payment
@@ -35,6 +35,7 @@ test: build/test_log build/test_tickets build/test_payment build/test_notify bui
 	./build/test_https
 	./build/test_settle
 	./build/test_query
+	./build/test_ipn
 	./build/test_refund
 
 build/test_log: tests/test_log.c server/core/log.c server/core/log.h common/size_limits.h
@@ -88,6 +89,11 @@ build/test_settle: tests/test_settle.c $(SRC) $(HDR) db/schema.sql
 build/test_query: tests/test_query.c tests/mock_server.h $(SRC) $(HDR) db/schema.sql
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_query.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c,$(SRC)) -o build/test_query $(LDLIBS)
+
+# Kiểm thử IPN, Return URL của VNPAY và việc tách request-line HTTP; chạy từ thư mục gốc dự án
+build/test_ipn: tests/test_ipn.c tests/fixture.h $(SRC) $(HDR) db/schema.sql
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_ipn.c $(filter-out server/main.c server/client.c server/core/dispatch.c server/core/net.c common/framer.c,$(SRC)) -o build/test_ipn $(LDLIBS)
 
 # Kiểm thử hoàn tiền qua API refund với máy chủ VNPAY giả; chạy từ thư mục gốc dự án
 build/test_refund: tests/test_refund.c tests/fixture.h tests/mock_server.h $(SRC) $(HDR) db/schema.sql
