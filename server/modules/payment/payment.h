@@ -2,6 +2,7 @@
 #ifndef SERVER_MODULES_PAYMENT_PAYMENT_H
 #define SERVER_MODULES_PAYMENT_PAYMENT_H
 
+#include <stddef.h>
 #include <stdint.h>
 #include "size_limits.h"
 #include "status.h"
@@ -27,5 +28,14 @@ status_t payment_create_link(int64_t user_id, int64_t order_id, const char *clie
 status_t payment_build_url(const char *pay_url, const char *tmn_code, const char *hash_secret, const char *return_url,
                            const char *txn_ref, int64_t order_id, int64_t amount, int64_t created_at,
                            int64_t expires_at, const char *client_ip, char *url, size_t url_size);
+
+// ---------- Đối soát đơn bằng API querydr của VNPAY ----------
+
+// Dựng body JSON của request querydr, đã ký (HMAC-SHA512 trên chuỗi nối bằng "|", theo tài liệu VNPAY).
+// transaction_time: giờ tạo link thanh toán (payments.created_at, trùng vnp_CreateDate lúc PAY); now: giờ gọi.
+// Lỗi: STATUS_INVALID_VALUE (txn_ref có ký tự ngoài chữ, số, '-', '_'), STATUS_TRUNCATED, STATUS_INTERNAL_ERROR.
+status_t payment_build_query_request(const char *tmn_code, const char *hash_secret, const char *request_id,
+                                     const char *txn_ref, int64_t transaction_time, int64_t now,
+                                     const char *ip_address, char *json, size_t json_size);
 
 #endif
