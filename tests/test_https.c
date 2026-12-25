@@ -52,6 +52,7 @@ static void test_https_post(void) {
     check_true("http: request có Host", strstr(mock.last_request, "Host: 127.0.0.1\r\n") != NULL);
     check_true("http: request có Content-Type", strstr(mock.last_request, "Content-Type: application/json\r\n") != NULL);
     check_true("http: request có Content-Length 7", strstr(mock.last_request, "Content-Length: 7\r\n") != NULL);
+    check_true("http: request có User-Agent (thiếu thì VNPAY trả 403)", strstr(mock.last_request, "\r\nUser-Agent: ") != NULL);
 
     mock.chunked = true;
     status = https_post(url, "application/json", "{\"a\":1}", 3, response, sizeof(response));
