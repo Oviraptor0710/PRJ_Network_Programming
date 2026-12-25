@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Kiểm thử tích hợp nhiều client (docs/project-plan.md commit #18 và #31): chạy server thật và nhiều client dòng lệnh
 # qua socket, cùng một database mẫu. Phủ: tìm server bằng UDP, đăng ký/đăng nhập, nhiều client tranh một ghế,
-# thanh toán qua IPN (đúng, lặp, sai chữ ký), tin PUSH, vé và email, hủy vé và yêu cầu hoàn tiền, báo đổi giờ bay.
+# thanh toán qua IPN (đúng, lặp, sai chữ ký, đơn của người khác), tin PUSH, vé và email, hủy vé và yêu cầu hoàn tiền, báo đổi giờ bay.
 #
 #   bash tests/integration.sh          chạy với build/server
 #   bash tests/integration.sh --tsan   chạy với build/server_tsan (ThreadSanitizer) và báo cả cảnh báo race
@@ -50,10 +50,9 @@ else
     SERVER=build/server
 fi
 make build/client >/dev/null 2>&1 || { echo "make build/client lỗi"; exit 1; }
-make db >/dev/null 2>&1 || { echo "make db lỗi"; exit 1; }
 rm -rf "${WORK:?}"
 mkdir -p "$WORK"
-cp build/flight.db "$WORK/flight.db"
+cat db/schema.sql db/seed.sql | sqlite3 "$WORK/flight.db" >/dev/null || { echo "tạo database lỗi"; exit 1; }
 
 export DB_PATH="$WORK/flight.db" LOG_FILE="$WORK/server.log" HTTP_PORT DISCOVERY_PORT=$UDP_PORT
 export VNPAY_TMN_CODE=$TMN VNPAY_HASH_SECRET=$SECRET VNPAY_RETURN_URL="http://localhost:$HTTP_PORT/vnpay/return"
@@ -62,7 +61,7 @@ export TSAN_OPTIONS="log_path=$WORK/tsan halt_on_error=0"
 $SERVER $PORT >"$WORK/server.out" 2>&1 &
 SERVER_PID=$!
 for _ in $(seq 1 50); do
-    curl -s -o /dev/null "http://127.0.0.1:$HTTP_PORT/" && break
+    grep -q "Server chạy ở cổng" "$WORK/server.log" 2>/dev/null && break
     sleep 0.2
 done
 
@@ -90,15 +89,17 @@ until_match() {
 # Client ngắn: đọc lệnh từ stdin rồi thoát
 oneshot() { build/client 127.0.0.1 $PORT 2>&1; }
 
-# IPN giả: ipn TXN_REF SỐ_TIỀN_VND MÃ_PHẢN_HỒI TRẠNG_THÁI [bad: ký sai]
-ipn() {
+# signed_query TXN_REF SỐ_TIỀN_VND MÃ_PHẢN_HỒI TRẠNG_THÁI [bad: ký sai]: tham số đã ký như VNPAY gửi
+signed_query() {
     local ref=$1 amount=$(($2 * 100)) code=$3 status=$4 bad=${5:-}
     local signed="vnp_Amount=$amount&vnp_BankCode=NCB&vnp_CardType=ATM&vnp_OrderInfo=Thanh+toan&vnp_PayDate=20261222101010&vnp_ResponseCode=$code&vnp_TmnCode=$TMN&vnp_TransactionNo=14000001&vnp_TransactionStatus=$status&vnp_TxnRef=$ref"
     local hash
     hash=$(printf %s "$signed" | openssl dgst -sha512 -hmac "$SECRET" | awk '{print $NF}')
-    [ -n "$bad" ] && hash="0${hash:1}"
-    curl -s "http://127.0.0.1:$HTTP_PORT/vnpay/ipn?$signed&vnp_SecureHash=$hash&vnp_SecureHashType=HmacSHA512"
+    [ -n "$bad" ] && hash="$(printf %s "${hash:0:1}" | tr '0-9a-f' '1-9a-f0')${hash:1}"
+    echo "$signed&vnp_SecureHash=$hash&vnp_SecureHashType=HmacSHA512"
 }
+ipn() { curl -s "http://127.0.0.1:$HTTP_PORT/vnpay/ipn?$(signed_query "$@")"; }
+browser_return() { curl -s "http://127.0.0.1:$HTTP_PORT/vnpay/return?$(signed_query "$@")"; }
 
 echo "== Chế độ: $MODE (TCP $PORT, HTTP $HTTP_PORT, UDP $UDP_PORT)"
 
@@ -113,7 +114,16 @@ OUT=$(printf 'REGISTER nguoi1 u1@x.vn matkhau123 -\nREGISTER nguoi1 khac@x.vn ma
 check "đăng ký thành công" 'echo "$OUT" | grep -q "^OK  100 OK : 1$"'
 check "đăng ký trùng bị từ chối (201)" 'echo "$OUT" | grep -q "^ERR 201"'
 check "sai mật khẩu bị từ chối (203)" 'echo "$OUT" | grep -q "^ERR 203"'
+check "quên mật khẩu khi chưa cấu hình SMTP (902)" 'printf "FORGOT_PASSWORD u1@x.vn\nquit\n" | oneshot | grep -q "^ERR 902"'
+check "đặt lại mật khẩu với mã sai (206)" 'printf "RESET_PASSWORD u1@x.vn 000000 matkhaumoi\nquit\n" | oneshot | grep -q "^ERR 206"'
+check "đăng ký hỏi mật khẩu hai lần" 'printf "register\nnguoi9\nu9@x.vn\n\nmatkhau123\nmatkhau124\nquit\n" | oneshot | grep -q "không giống nhau"'
 check "lệnh cần đăng nhập bị chặn trước khi LOGIN (305)" 'printf "BOOKINGS\nquit\n" | oneshot | grep -q "^ERR 305"'
+check "PROFILE, UPDATE_PROFILE, CHANGE_PASSWORD qua socket" '
+    OUT_P=$(printf "LOGIN nguoi1 matkhau123\nPROFILE\nUPDATE_PROFILE u1@x.vn|0911222333|MR|Nguyen Van Mot|2000-01-01|001204000111\nPROFILE\nCHANGE_PASSWORD matkhau123 matkhaumoi9\nLOGOUT\nLOGIN nguoi1 matkhaumoi9\nCHANGE_PASSWORD matkhaumoi9 matkhau123\nQUIT\n" | oneshot)
+    echo "$OUT_P" | grep -q "0911222333 | MR | Nguyen Van Mot | 2000-01-01 | 001204000111" &&
+    [ "$(echo "$OUT_P" | grep -c "^OK  100 OK")" -ge 8 ]
+'
+check "log server không chứa mật khẩu đổi và số giấy tờ hồ sơ" '! grep -qE "matkhaumoi9|001204000111" "$WORK/server.log"'
 db "UPDATE users SET is_admin = 1 WHERE username = 'quantri'"
 
 # ---------- 3. Tìm kiếm và so sánh ----------
@@ -133,9 +143,17 @@ say r1 "LOGIN nguoi1 matkhau123"
 say r2 "LOGIN nguoi2 matkhau123"
 until_match r1 "^OK  100 OK : 1 \| nguoi1" && until_match r2 "^OK  100 OK : 2 \| nguoi2"
 check "hai client đăng nhập đồng thời" '[ $? -eq 0 ]'
+check "LOGIN trả email tài khoản để client điền sẵn" 'grep -q "^OK  100 OK : 1 | nguoi1 | 0 | .* | u1@x.vn" "$WORK/r1.out"'
+# Thông tin hành khách sai hoặc thiếu: bị từ chối, không giữ ghế
+say r1 "BOOK ECONOMY|u1@x.vn||$FLIGHT||1|MR|Khach Mot|2000-01-01|001204000111|10A|"
+say r1 "BOOK ECONOMY|u1@x.vn|0912345678|$FLIGHT||1||Khach Mot|2000-01-01|001204000111|10A|"
+say r1 "BOOK ECONOMY|u1@x.vn|0912345678|$FLIGHT||1|MR|Khach Mot||001204000111|10A|"
+say r1 "BOOK ECONOMY|u1@x.vn|0912345678|$FLIGHT||1|MR|Khach Mot|2999-01-01|001204000111|10A|"
+sleep 1
+check "thiếu điện thoại, danh xưng, ngày sinh hoặc ngày sinh ở tương lai bị từ chối (200)" '[ "$(grep -c "^ERR 200" "$WORK/r1.out")" -eq 4 ]'
 # Cùng lúc đặt ghế 10A của một chuyến
-say r1 "BOOK ECONOMY|u1@x.vn|$FLIGHT||1|Khach Mot||001204000111|10A|"
-say r2 "BOOK ECONOMY|u2@x.vn|$FLIGHT||1|Khach Hai||001204000222|10A|"
+say r1 "BOOK ECONOMY|u1@x.vn|0912345678|$FLIGHT||1|MR|Khach Mot|2000-01-01|001204000111|10A|"
+say r2 "BOOK ECONOMY|u2@x.vn|0912345678|$FLIGHT||1|MR|Khach Hai|2000-01-01|001204000222|10A|"
 sleep 1.5
 WON=$(cat "$WORK"/r1.out "$WORK"/r2.out | grep -c "^OK  101 OK : 1 |")
 LOST=$(cat "$WORK"/r1.out "$WORK"/r2.out | grep -c "^ERR 220")
@@ -143,32 +161,45 @@ check "đúng một client giữ được ghế" '[ "$WON" -eq 1 ]'
 check "client còn lại nhận 220 (ghế đã có người)" '[ "$LOST" -eq 1 ]'
 check "database chỉ có một ghế 10A bị giữ" '[ "$(db "SELECT COUNT(*) FROM seats WHERE flight_id=$FLIGHT AND seat_no=\"10A\" AND status=\"HELD\"")" -eq 1 ]'
 
+check "database lưu điện thoại, danh xưng và ngày sinh" '[ "$(db "SELECT b.contact_phone || p.title || p.birth_date FROM bookings b JOIN passengers p ON p.booking_id = b.id")" = 0912345678MR2000-01-01 ]'
+
 # ---------- 5. Thanh toán qua IPN ----------
 echo "-- Thanh toán"
-if grep -q "^OK  101 OK : 1 |" "$WORK/r1.out"; then BUYER=r1; else BUYER=r2; fi
+if grep -q "^OK  101 OK : 1 |" "$WORK/r1.out"; then BUYER=r1 LOSER=r2; else BUYER=r2 LOSER=r1; fi
 ORDER=$(db "SELECT id FROM orders ORDER BY id LIMIT 1")
-AMOUNT=$(db "SELECT amount FROM orders WHERE id=$ORDER")
+say $LOSER "PAY $ORDER"
+check "không trả được đơn của người khác (223)" 'until_match $LOSER "^ERR 223" 5'
+check "đơn vẫn HOLD" '[ "$(db "SELECT status FROM orders WHERE id=$ORDER")" = HOLD ]'
+BOOKING=$(db "SELECT b.code FROM bookings b JOIN orders o ON o.booking_id=b.id WHERE o.id=$ORDER")
+say $LOSER "BOOKING_CONTACT $BOOKING hack@x.vn 0999888777"
+check "không sửa được liên hệ đặt chỗ của người khác (240)" 'until_match $LOSER "^ERR 240" 5'
+say $BUYER "BOOKING_CONTACT $BOOKING buyer.new@x.vn 0988777666"
+check "chủ đặt chỗ cập nhật liên hệ thành công" 'until_match $BUYER "^OK  100 OK$" 5 && [ "$(db "SELECT contact_email || \"|\" || contact_phone FROM bookings WHERE code=\"$BOOKING\"")" = "buyer.new@x.vn|0988777666" ]'
 say $BUYER "PAY $ORDER"
-until_match $BUYER "vnp_TxnRef=" 5
-check "PAY trả link VNPAY có chữ ký" 'grep -q "vnp_SecureHash=" "$WORK/$BUYER.out"'
+check "PAY trả link VNPAY có chữ ký" 'until_match $BUYER "vnp_TxnRef=.*vnp_SecureHash=" 5'
 TXN=$(db "SELECT txn_ref FROM payments WHERE order_id=$ORDER")
+AMOUNT=$(db "SELECT amount FROM orders WHERE id=$ORDER")
 check "đơn sang PENDING_PAYMENT" '[ "$(db "SELECT status FROM orders WHERE id=$ORDER")" = PENDING_PAYMENT ]'
-
+check "log server không chứa link thanh toán" '! grep -q "vnp_SecureHash" "$WORK/server.log"'
 check "IPN sai chữ ký bị từ chối (97)" 'ipn "$TXN" "$AMOUNT" 00 00 bad | grep -q "\"RspCode\":\"97\""'
 check "IPN sai số tiền (04)" 'ipn "$TXN" $((AMOUNT + 1)) 00 00 | grep -q "\"RspCode\":\"04\""'
 check "đơn vẫn chưa PAID sau IPN sai" '[ "$(db "SELECT status FROM orders WHERE id=$ORDER")" = PENDING_PAYMENT ]'
+check "Return URL không tin trang thiếu chữ ký" 'curl -s "http://127.0.0.1:$HTTP_PORT/vnpay/return?vnp_ResponseCode=00" | grep -q "Không xác minh"'
+check "Return URL đúng chữ ký" 'browser_return "$TXN" "$AMOUNT" 00 00 | grep -q "Đã nhận thanh toán"'
+check "Return chỉ đưa đơn sang VERIFYING, chưa cấp vé" '[ "$(db "SELECT status || (SELECT COUNT(*) FROM tickets) FROM orders WHERE id=$ORDER")" = VERIFYING0 ]'
+say $BUYER "PAY $ORDER"
+check "PAY khi đang xác minh bị từ chối (225)" 'until_match $BUYER "^ERR 225" 5'
 check "IPN đúng được xác nhận (00)" 'ipn "$TXN" "$AMOUNT" 00 00 | grep -q "\"RspCode\":\"00\""'
+check "đơn sang PAID" '[ "$(db "SELECT status FROM orders WHERE id=$ORDER")" = PAID ]'
 check "IPN lặp trả 02" 'ipn "$TXN" "$AMOUNT" 00 00 | grep -q "\"RspCode\":\"02\""'
 check "client online nhận PUSH TICKET ngay" 'until_match $BUYER "^<< PUSH TICKET:" 5'
 check "client online nhận PUSH ORDER PAID" 'until_match $BUYER "^<< PUSH ORDER: .*PAID" 5'
 check "chỉ một vé được cấp dù IPN lặp" '[ "$(db "SELECT COUNT(*) FROM tickets")" -eq 1 ]'
 check "ghế thành SOLD" '[ "$(db "SELECT COUNT(*) FROM seats WHERE status=\"SOLD\"")" -eq 1 ]'
 check "email vé nằm trong hàng đợi" '[ "$(db "SELECT COUNT(*) FROM email_outbox")" -eq 1 ]'
-check "Return URL không tin trang thiếu chữ ký" 'curl -s "http://127.0.0.1:$HTTP_PORT/vnpay/return?vnp_ResponseCode=00" | grep -q "Không xác minh"'
 
 # ---------- 6. Vé, hủy vé và hoàn tiền ----------
 echo "-- Quản lý vé"
-BOOKING=$(db "SELECT b.code FROM bookings b JOIN orders o ON o.booking_id=b.id WHERE o.id=$ORDER")
 TICKET=$(db "SELECT ticket_no FROM tickets LIMIT 1")
 say $BUYER "TICKETS $BOOKING"
 until_match $BUYER "$TICKET" 5
@@ -180,8 +211,7 @@ say $BUYER "CANCEL_QUOTE $TICKET"
 until_match $BUYER "^OK  100 OK : 500000" 5
 check "báo giá hủy: phí 500.000 đ" 'grep -q "^OK  100 OK : 500000" "$WORK/$BUYER.out"'
 say $BUYER "CANCEL $TICKET"
-until_match $BUYER "CANCEL_REQUESTED" 5
-check "hủy vé: CANCEL_REQUESTED" 'grep -q "CANCEL_REQUESTED" "$WORK/$BUYER.out"'
+check "hủy vé: CANCEL_REQUESTED" 'until_match $BUYER "^OK  100 OK : CANCEL_REQUESTED" 5'
 check "ghế được nhả ngay" '[ "$(db "SELECT COUNT(*) FROM seats WHERE status=\"SOLD\"")" -eq 0 ]'
 sleep 7   # việc nền hoàn tiền chạy mỗi 5 giây; VNPAY (cổng đóng) lỗi mạng nên yêu cầu ở lại hàng đợi
 check "yêu cầu hoàn tiền còn REQUESTED khi VNPAY không trả lời" '[ "$(db "SELECT status FROM refunds LIMIT 1")" = REQUESTED ]'
@@ -193,14 +223,17 @@ FLIGHT2=$(db "SELECT id FROM flights WHERE origin='SGN' AND destination='DAD' OR
 start admin
 say admin "LOGIN quantri matkhau123"
 until_match admin "^OK  100 OK : 3 \| quantri \| 1"
-say $BUYER "BOOK ECONOMY|u1@x.vn|$FLIGHT2||1|Khach Ba||001204000333||"
-until_match $BUYER "OK  101 OK : 1 \| " 5
-ORDER2=$(db "SELECT MAX(id) FROM orders")
+LAST_ORDER=$(db "SELECT MAX(id) FROM orders")
+say $BUYER "BOOK ECONOMY|u1@x.vn|0912345678|$FLIGHT2||1|MR|Khach Ba|2000-01-01|001204000333||"
+# Chờ đơn mới trong database: đầu ra của client đã có sẵn dòng "OK 101" của lần đặt trước nên không dùng để chờ được
+for _ in $(seq 1 50); do
+    ORDER2=$(db "SELECT MAX(id) FROM orders")
+    [ "$ORDER2" -gt "$LAST_ORDER" ] && break
+    sleep 0.1
+done
 say $BUYER "PAY $ORDER2"
 sleep 1
-TXN2=$(db "SELECT txn_ref FROM payments WHERE order_id=$ORDER2")
-AMOUNT2=$(db "SELECT amount FROM orders WHERE id=$ORDER2")
-ipn "$TXN2" "$AMOUNT2" 00 00 >/dev/null
+ipn "$(db "SELECT txn_ref FROM payments WHERE order_id=$ORDER2")" "$(db "SELECT amount FROM orders WHERE id=$ORDER2")" 00 00 >/dev/null
 sleep 1
 NEWTIME=$(db "SELECT depart_at + 14400 FROM flights WHERE id=$FLIGHT2")
 say admin "ADMIN_FLIGHT $FLIGHT2|DELAY|$NEWTIME|Thoi tiet xau"
