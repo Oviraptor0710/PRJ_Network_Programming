@@ -10,13 +10,15 @@ Tài liệu này chi tiết hóa mục 4 của [project-plan.md](project-plan.md
 
 | Quy tắc | Giá trị |
 |---|---|
-| Tên đăng nhập | 4–32 ký tự, chữ, số, dấu `_`; không trùng |
-| Email | Bắt buộc, không trùng; dùng để nhận vé điện tử |
-| Mật khẩu | Tối thiểu 8 ký tự; lưu dạng băm PBKDF2 (Password-Based Key Derivation Function 2) kèm salt riêng, không bao giờ lưu dạng thô |
+| Tên đăng nhập | **Bắt buộc**, 4–32 ký tự chữ và số; không trùng, **không đổi được** sau khi đăng ký |
+| Email | **Bắt buộc**, không trùng (không phân biệt hoa thường); dùng để nhận vé điện tử và mã đặt lại mật khẩu. Chỉ kiểm tra định dạng, không xác minh hộp thư có thật. Có thể đổi qua `UPDATE_PROFILE` |
+| Mật khẩu | **Bắt buộc**, tối thiểu 8 ký tự (ký tự in được, không khoảng trắng); lưu dạng băm PBKDF2 (Password-Based Key Derivation Function 2) kèm salt riêng, không bao giờ lưu dạng thô. Khi đã đăng nhập có thể đổi bằng `CHANGE_PASSWORD` (phải nhập đúng mật khẩu cũ) |
+| Hồ sơ cá nhân mặc định | **Không bắt buộc** (có thể để trống hoặc xóa về trống bằng `UPDATE_PROFILE`), dùng để điền sẵn hành khách đầu tiên và thông tin liên hệ khi đặt vé: số điện thoại (tối đa 20 ký tự, chữ số, có thể bắt đầu bằng `+`), danh xưng (`MR`/`MS`), họ tên (tối đa 150 byte), ngày sinh (`YYYY-MM-DD`, từ `1900-01-01` đến hôm nay), số CCCD/hộ chiếu (tối đa 20 byte). Sửa hồ sơ **không** làm thay đổi thông tin trên các vé/đặt chỗ đã tạo trước đó |
+| Đặt lại mật khẩu | Server gửi mã 6 chữ số tới email đã đăng ký. Mã sống 10 phút, dùng một lần, sai 5 lần thì hỏng, mỗi phút gửi tối đa một mã. Mã chỉ nằm trong bộ nhớ server (và trong thư ở `email_outbox`), nên khởi động lại server thì phải xin mã mới. Đổi xong thì phiên đang mở bị ngắt |
 | Phiên đăng nhập | Mỗi tài khoản một phiên đang hoạt động. Đăng nhập ở nơi mới thì phiên cũ bị đóng và nhận thông báo đẩy |
-| Ghi log | Không ghi mật khẩu, không ghi chuỗi phiên (session token) |
+| Ghi log | Không ghi mật khẩu, không ghi chuỗi phiên (session token), không ghi số giấy tờ (CCCD/hộ chiếu) |
 
-Hầu hết các lệnh (trừ đăng ký, đăng nhập, tìm kiếm) yêu cầu đã đăng nhập. Người dùng chỉ được xem và thao tác trên đơn của chính mình.
+Hầu hết các lệnh (trừ đăng ký, đăng nhập, đặt lại mật khẩu, tìm kiếm) yêu cầu đã đăng nhập. Người dùng chỉ được xem và thao tác trên đơn của chính mình.
 
 ## 2. Tìm kiếm và so sánh
 
@@ -33,6 +35,11 @@ Hầu hết các lệnh (trừ đăng ký, đăng nhập, tìm kiếm) yêu cầ
 - **Đặt chỗ (booking)** có một **mã đặt chỗ** 6 ký tự (giống mã PNR — Passenger Name Record của hãng bay), gồm danh sách hành khách và một hoặc hai chặng bay.
 - Mỗi **hành khách × chặng bay** là một **vé** riêng, có số vé riêng và một ghế riêng. Ví dụ: 2 khách khứ hồi = 4 vé.
 - Mỗi lần cần thu tiền tạo một **đơn thanh toán (order)**: đơn đặt mới (`BOOKING`) hoặc đơn đổi vé (`CHANGE`).
+
+#### Thông tin phải nhập
+
+- **Liên hệ (một lần cho cả đặt chỗ)**: email và số điện thoại (**đều bắt buộc**). Client điền sẵn theo tài khoản, người đặt hộ sửa lại được. Email không cần trùng email đăng ký và không xác thực bằng mã: ghế chỉ được giữ 15 phút, và vé luôn xem lại được trong tài khoản. Sau khi đã đặt chỗ, chủ tài khoản vẫn có thể cập nhật lại email và số điện thoại liên hệ của đặt chỗ đó qua `BOOKING_CONTACT` (áp dụng cho các email vé/thông báo gửi sau đó).
+- **Mỗi hành khách**: danh xưng, họ tên, ngày sinh, số căn cước hoặc hộ chiếu. Tất cả đều bắt buộc.
 
 ### 3.2. Giữ ghế
 
@@ -70,8 +77,8 @@ HOLD ──tạo link VNPAY──► PENDING_PAYMENT ──hết 15 phút hoặc
 
 Quy tắc:
 
-1. **Nguồn sự thật về thanh toán** là IPN (Instant Payment Notification — VNPAY gọi vào server) và kết quả `querydr`. Return URL (trình duyệt quay về) chỉ để hiển thị, không bao giờ dùng để cấp vé hay nhả ghế.
-2. **Không nhả ghế khi chưa chắc chắn.** Hết 15 phút, đơn chuyển sang `VERIFYING` và vẫn giữ ghế cho đến khi `querydr` trả lời rõ ràng. Nếu `querydr` lỗi liên tục 15 phút, đơn chuyển `EXPIRED`.
+1. **Nguồn sự thật về thanh toán** là IPN (Instant Payment Notification — VNPAY gọi vào server) và kết quả `querydr`. Return URL (trình duyệt quay về) không bao giờ dùng để cấp vé hay nhả ghế; nếu đúng chữ ký và báo thành công thì chỉ đưa đơn sang `VERIFYING` để server hỏi VNPAY sớm hơn.
+2. **Không nhả ghế khi chưa chắc chắn.** Hết 15 phút, đơn đã có link chuyển sang `VERIFYING` và vẫn giữ ghế cho đến khi `querydr` trả lời rõ ràng (đơn chưa lấy link thì `EXPIRED` ngay). Nếu 15 phút nữa vẫn không có câu trả lời, đơn chuyển `EXPIRED`.
 3. **Kiểm tra IPN:** đúng chữ ký (khóa bí mật `vnp_HashSecret`), đúng mã giao dịch (`vnp_TxnRef`), đúng số tiền. Sai một điều kiện thì từ chối.
 4. **Idempotent (xử lý lặp không gây hại):** IPN cho đơn đã `PAID` thì trả lời "đã xác nhận", không cấp vé lần hai.
 5. **IPN đến sau khi đơn `EXPIRED` hoặc `FAILED`:** vẫn ghi nhận tiền, tạo yêu cầu hoàn 100%, không cấp vé, gửi thông báo cho người dùng (giữ nguyên quy tắc trong plan).
@@ -126,7 +133,7 @@ ISSUED ──yêu cầu hủy──► CANCEL_REQUESTED ──gửi lệnh hoàn
 ```
 
 - Ghế được nhả ngay khi vé chuyển sang `CANCEL_REQUESTED`, không chờ tiền hoàn xong.
-- Nếu sandbox không cho hoàn tiền: dừng ở `REFUNDING` và ghi rõ khi demo, không giả kết quả (theo mục "thứ tự cắt giảm" của plan).
+- Lỗi mạng khi gửi lệnh hoàn: vé trở lại `CANCEL_REQUESTED`, luồng nền gửi lại sau. VNPAY từ chối thì vé thành `REFUND_REJECTED`; không giả kết quả.
 
 ### 4.5. Không có mặt (no-show)
 
