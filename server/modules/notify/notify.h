@@ -34,8 +34,4 @@ status_t notify_mark_read(int64_t user_id, int64_t notification_id, int64_t now)
 status_t notify_create(sqlite3 *db, int64_t user_id, const char *kind, const char *message, int64_t flight_id,
                        int64_t now, int64_t *notification_id);
 
-// Xếp một email vào email_outbox để luồng nền gửi (docs/database.md), dùng chung transaction của người gọi.
-// Lỗi: STATUS_DATABASE_BUSY, STATUS_INTERNAL_ERROR.
-status_t notify_queue_email(sqlite3 *db, const char *to_email, const char *subject, const char *body, int64_t now);
-
 #endif
