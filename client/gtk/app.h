@@ -6,73 +6,162 @@
 #include <stdbool.h>
 #include "client_core.h"
 
-// Trạng thái dùng chung và hàm tiện ích của client GTK. Mỗi màn hình nằm trong một file riêng (login.c, search.c,
-// tickets.c, notify.c, admin.c) và chỉ nói chuyện với nhau qua các hàm khai báo ở đây.
+// Trạng thái dùng chung và hàm tiện ích của client GTK. Mỗi màn hình nằm trong một file riêng (login.c, search.c, booking.c,
+// payment.c, tickets.c, notify.c, admin.c) và chỉ nói chuyện với nhau qua các hàm khai báo ở đây.
+
+#define CLIENT_NAME "gtk-0.2"
 
 typedef struct {
     cc_client_t *client;
     GtkWidget *window;
     GtkWidget *stack;              // "login" hoặc "main"
-    GtkWidget *status;             // dòng trạng thái dưới cùng
-    GtkWidget *notebook;
-    GtkWidget *admin_page;
+    GtkWidget *pages;              // các trang trong "main": search, booking, payment, orders, notify, admin
     bool is_admin;
-    char username[64];
+    bool is_reconnecting;          // đang chạy cc_reconnect trên luồng phụ
+    int running_requests;          // số yêu cầu đang chạy trên luồng phụ
+    char username[64];             // rỗng khi chưa đăng nhập
+    char email[256], phone[32];    // của tài khoản, để điền sẵn khi đặt vé; phone có thể rỗng
+    char title[TITLE_SIZE], full_name[FULL_NAME_SIZE], birth_date[DATE_SIZE], identity_number[IDENTITY_NUMBER_SIZE];
 
     // Đăng nhập
-    GtkWidget *host_entry, *port_entry, *user_entry, *email_entry, *phone_entry, *password_entry;
-
-    // Tìm kiếm
-    GtkWidget *from_entry, *to_entry, *date_entry, *return_entry, *passengers_spin, *class_combo, *sort_combo;
-    GtkListStore *search_store, *compare_store;
-    GtkWidget *search_view;
-    char return_flight[16];        // chuyến về đã chọn (khứ hồi)
-
-    // Vé
-    GtkListStore *bookings_store, *tickets_store;
-    GtkWidget *bookings_view, *tickets_view;
-
-    // Thông báo
-    GtkListStore *notify_store;
-    GtkWidget *notify_view;
-
-    // Quản trị
-    GtkWidget *admin_flight, *admin_kind, *admin_time, *admin_reason;
+    GtkWidget *host_entry, *port_entry, *user_entry, *password_entry;
 } app_t;
 
 extern app_t app;
 
-// ---------- util.c ----------
-void set_status(const char *text);
-void show_message(GtkMessageType type, const char *text);
-bool confirm(const char *text);
-const char *entry_text(GtkWidget *entry);
-GtkWidget *labeled(GtkWidget *grid, int row, const char *label, GtkWidget *widget);
-GtkWidget *entry_with(const char *text);
-const char *combo_text(GtkWidget *combo);
-// Danh sách chỉ đọc nhiều cột chuỗi, bọc trong ô cuộn; store và view_out nhận GtkListStore và GtkTreeView
-GtkWidget *make_list(GtkListStore **store, const char *const titles[], size_t count, GtkWidget **view_out);
-// Giá trị cột col của dòng đang chọn (g_free sau khi dùng), hoặc NULL nếu chưa chọn dòng nào
-char *selected_value(GtkWidget *view, int col);
+// Một chuyến bay lấy từ ROW của SEARCH (protocol.md mục 7.2)
+typedef struct {
+    char id[24];
+    char airline_code[8];
+    char airline_name[48];
+    char number[16];
+    char from[8], to[8];
+    gint64 depart_at, arrive_at;   // giờ Unix
+    int minutes;
+    gint64 price;                  // giá một khách
+    int free_seats;
+    char status[16];
+} flight_t;
 
-// Phản hồi đã nhận, chạy trên luồng giao diện. response chỉ dùng được trong lúc hàm chạy.
+// ---------- util.c: hộp thoại, widget nhỏ ----------
+void show_message(GtkMessageType type, const char *text);
+// Báo ngắn trượt xuống từ mép trên rồi tự ẩn, không chặn thao tác
+void show_toast(const char *text, bool is_error);
+GtkWidget *build_toast(void);
+bool confirm(const char *text, const char *accept_label);
+const char *entry_text(GtkWidget *entry);
+// Gõ tiếng Việt kiểu Telex qua ibus-unikey, chỉ ở các ô tạo bằng vietnamese_entry_new; ô khác (email, tên đăng nhập, mật khẩu)
+// không qua bộ gõ. Máy chưa cài ibus-unikey thì ô vẫn gõ được chữ không dấu.
+void start_vietnamese_input(void);
+GtkWidget *vietnamese_entry_new(void);
+GtkWidget *combo_new(void);                                       // ô chọn; danh sách mở ngay dưới ô, rộng bằng ô
+const char *combo_text(GtkWidget *combo);
+GtkWidget *add_class(GtkWidget *widget, const char *css_class);   // trả lại chính widget
+void set_class(GtkWidget *widget, const char *css_class, bool is_on);
+GtkWidget *text_label(const char *text, const char *css_class);   // nhãn canh trái
+GtkWidget *wrap_label(const char *text, const char *css_class);   // nhãn canh trái, tự xuống dòng
+// Biểu tượng SVG Phosphor nhúng trong GResource (client/gtk/assets/icons/<name>.svg), tô đúng mã màu hex_color
+GdkPixbuf *icon_pixbuf(const char *name, int size, const char *hex_color);
+GtkWidget *svg_icon(const char *name, int size, const char *hex_color);
+void svg_icon_set(GtkImage *image, const char *name, int size, const char *hex_color);
+GtkWidget *icon_label(const char *icon_name, const char *text);   // biểu tượng rồi chữ
+GtkWidget *action_button(const char *text, const char *css_class, GCallback callback, gpointer data);
+// Nút quay lại có mũi tên trái; dùng trên nền sáng ("back-btn") hoặc trên ảnh bìa ("hero-btn")
+GtkWidget *back_button(const char *text, const char *css_class, GCallback back);
+// Đầu trang trên nền sáng: nút quay lại ở góc trên bên trái rồi tên trang. back(button, NULL) khi bấm.
+GtkWidget *page_head(const char *title, const char *back_text, GCallback back);
+// Đầu trang dạng ảnh bìa gọn khớp với trang chủ: nút quay lại, tiêu đề, phụ đề (trả về qua subtitle_out nếu cần cập nhật),
+// và vùng đặt nút hành động bên phải (right_action có thể NULL).
+GtkWidget *page_hero(const char *title, const char *subtitle, int max_width, GCallback back,
+                     GtkWidget *right_action, GtkWidget **subtitle_out);
+GtkWidget *field(const char *label, GtkWidget *widget);           // nhãn nhỏ nằm trên ô nhập
+GtkWidget *box_new(GtkOrientation orientation, int spacing, const char *css_class);
+void pack(GtkWidget *box, GtkWidget *child);                      // xếp sát đầu, không giãn
+void pack_fill(GtkWidget *box, GtkWidget *child);                 // xếp và giãn
+void clear_children(GtkWidget *container);
+GtkWidget *scrolled(GtkWidget *child);
+GtkWidget *clamp_new(GtkWidget *child, int max_width);            // giữ nội dung ở giữa, không giãn quá max_width
+// Cửa sổ hẹp (kéo nhỏ, ghim nửa màn hình): các khung đã đăng ký tự đổi bố cục, phóng to lại thì trở về như cũ
+void stack_when_narrow(GtkWidget *box, bool share_evenly);        // hộp ngang thành dọc; share_evenly: chia đều chiều cao
+void hide_when_narrow(GtkWidget *widget);
+void set_narrow(bool is_narrow);
+GtkWidget *stepper_new(int current);                              // các bước đặt vé; current tính từ 1
+GtkWidget *class_combo_new(void);                                 // hạng ghế; id là giá trị giao thức
+GtkWidget *airport_combo_new(const char *active_code);            // sân bay; id là mã IATA
+
+// ---------- util.c: giờ, tiền, tên gọi ----------
+#define VIETNAM_UTC_OFFSET_SECONDS (7 * 3600)
+void format_money(gint64 amount, char *out, size_t out_size);
+// Giờ Việt Nam theo mẫu strftime của GLib ("%H:%M")
+void format_clock(gint64 unix_time, const char *format, char *out, size_t out_size);
+void format_day(gint64 unix_time, char *out, size_t out_size);    // "T6, 26/12/2026"
+void format_duration(int minutes, char *out, size_t out_size);    // "2 giờ 10 phút"
+gint64 server_now(void);                                          // giờ Unix của server (đã bù lệch đồng hồ)
+const char *city_name(const char *airport_code);                  // không biết thì trả lại mã
+const char *seat_class_name(const char *seat_class);
+bool flight_from_row(const cc_response_t *response, size_t row, flight_t *flight);
+// Thẻ chuyến bay: hãng, giờ đi, giờ đến, giá và nút chọn. callback(button, data); lấy chuyến bằng button_flight(button).
+GtkWidget *flight_card(const flight_t *flight, const char *button_text, GCallback callback, gpointer data);
+GtkWidget *flight_button(const flight_t *flight, const char *text, GCallback callback, gpointer data);
+const flight_t *button_flight(GtkWidget *button);
+GtkWidget *airline_badge(const char *airline_code);
+void set_city_cover_class(GtkWidget *widget, const char *airport_code);
+// Đường bay có máy bay ở giữa; chữ trên và dưới có thể NULL
+GtkWidget *flight_path(const char *above, const char *below, const char *below_class);
+GtkWidget *empty_state(const char *icon_name, const char *title, const char *hint);
+
+// ---------- datepicker.c: nút mở lịch để chọn ngày ----------
+typedef void (*date_changed_fn)(GtkWidget *picker, gpointer data);
+GtkWidget *date_picker_new(date_changed_fn on_changed, gpointer data);   // ban đầu là ngày mai (giờ Việt Nam)
+void date_picker_set(GtkWidget *picker, const GDate *date);              // không gọi on_changed
+GDate date_picker_get(GtkWidget *picker);
+void date_picker_set_min(GtkWidget *picker, const GDate *date);          // ngày sớm hơn bị kéo về mốc này
+GtkWidget *birth_picker_new(void);                                       // ô nhập ngày/tháng/năm có nút mở lịch
+bool birth_picker_get_iso(GtkWidget *entry, char *out, size_t out_size); // false: trống, sai dạng hoặc ở tương lai
+void birth_picker_set_iso(GtkWidget *entry, const char *iso);            // "YYYY-MM-DD" -> "dd/mm/yyyy", rỗng -> ""
+GDate vietnam_date(gint64 unix_time);
+gint64 vietnam_midnight(const GDate *date);                              // giờ Unix của 00:00 ngày đó
+void format_iso_date(const GDate *date, char *out, size_t out_size);     // "2026-12-26", dạng của giao thức
+
+// ---------- util.c: yêu cầu bất đồng bộ ----------
+// Phản hồi đã nhận, chạy trên luồng giao diện; response chỉ dùng được trong lúc hàm chạy. Luôn được gọi đúng một lần:
+// mất kết nối hoặc quá hạn thì response->code là 0 (người dùng đã được báo), nên data luôn giải phóng được ở đây.
 typedef void (*done_fn)(const cc_response_t *response, gpointer data);
-// Gửi yêu cầu trên luồng phụ; done chạy trên luồng giao diện (có thể NULL). args là mảng count chuỗi, được chép lại.
+// Gửi yêu cầu trên luồng phụ; done có thể NULL. args là mảng count chuỗi, được chép lại.
 void request_start(done_fn done, gpointer data, const char *command, const char *const args[], size_t count);
 // Như request_start, đối số liệt kê và kết thúc bằng NULL
 void request_async(done_fn done, gpointer data, const char *command, ...) G_GNUC_NULL_TERMINATED;
-// Phản hồi lỗi: hiện hộp thoại với text của server; trả true nếu là lỗi
+// Phản hồi lỗi: báo người dùng bằng text của server; trả true nếu là lỗi
 bool report_error(const cc_response_t *response);
 
+// ---------- style.c ----------
+void load_style(void);
+
+// ---------- main.c ----------
+void show_page(const char *name);               // chuyển trang và tô đậm mục tương ứng trên thanh điều hướng
+void on_page_back(GtkButton *button, gpointer data);   // nút quay lại của Đơn của tôi, Thông báo, Quản trị: về trang trước đó
+void enter_session(const cc_response_t *login); // sau LOGIN: mở phần chính của ứng dụng
+void set_unread_count(int count);               // số trên mục "Thông báo"
+void connection_lost(void);                     // tự kết nối lại nếu đang đăng nhập
+
 // ---------- Các màn hình ----------
-GtkWidget *build_login_page(void);        // login.c
-GtkWidget *build_search_page(void);       // search.c
-void pay_done(const cc_response_t *response, gpointer data);   // search.c: mở link thanh toán VNPAY
-GtkWidget *build_tickets_page(void);      // tickets.c
+GtkWidget *build_login_page(void);              // login.c
+GtkWidget *build_profile_page(void);            // profile.c
+void refresh_profile(void);
+GtkWidget *build_search_page(void);             // search.c
+void reset_search(void);
+GtkWidget *build_booking_page(void);            // booking.c
+void reset_booking(void);
+void open_booking(const flight_t *outbound, const flight_t *inbound, int passengers, const char *seat_class);   // inbound NULL: một chiều
+GtkWidget *build_payment_page(void);            // payment.c
+void reset_payment(void);
+void open_payment(const char *order_id);
+void refresh_payment(void);                     // hỏi lại trạng thái đơn đang mở (sau khi kết nối lại)
+GtkWidget *build_tickets_page(void);            // tickets.c
 void refresh_bookings(void);
-GtkWidget *build_notify_page(void);       // notify.c
+void select_booking(const char *code);          // mở trang "Đơn của tôi" ở đặt chỗ này
+GtkWidget *build_notify_page(void);             // notify.c
 void refresh_notifications(void);
-void notifications_done(const cc_response_t *response, gpointer data);
-GtkWidget *build_admin_page(void);        // admin.c
+GtkWidget *build_admin_page(void);              // admin.c
 
 #endif

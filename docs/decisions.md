@@ -62,11 +62,9 @@ common/
 **Bối cảnh.** Nhiều quy tắc phụ thuộc thời gian: giữ ghế 15 phút, hủy trước 24 giờ, đổi trước 3 giờ, hết hạn token 24 giờ. Chờ 15 phút trong buổi demo là không thực tế; kiểm thử quy tắc 24 giờ cũng không thể đợi thật.
 
 **Quyết định.**
-- Mọi nghiệp vụ lấy giờ qua `clock_now()` của `core`, không gọi `time()` trực tiếp (c-conventions N3).
-- `clock_now()` = giờ hệ thống + `TIME_OFFSET_SECONDS` (đọc từ `.env`, mặc định 0). Dùng để "tua" tới gần giờ bay khi demo hủy/đổi vé.
-- Thời gian giữ ghế lấy từ `HOLD_SECONDS` (mặc định 900). Demo đặt 120. `core/config.c` đọc bằng `getenv`, không có bộ đọc file `.env`: nạp `.env` vào môi trường bằng `set -a; . ./.env; set +a` trước khi chạy server. Giá trị sai (không phải số nguyên từ 1 đến 86400) thì dùng mặc định.
+- Nghiệp vụ dùng giờ hệ thống `time(NULL)` (c-conventions N3). Không có cấu hình lệch giờ: khi demo quy tắc hủy/đổi vé gần giờ bay, sửa `flights.depart_at` trong database.
+- Thời gian giữ ghế lấy từ `HOLD_SECONDS` (mặc định 900). Demo đặt 120. `core/config.c` đọc bằng `getenv`, không có bộ đọc file `.env`: `make run` nạp `.env` vào môi trường rồi chạy server. Giá trị sai (không phải số nguyên từ 1 đến 86400) thì dùng mặc định.
 - Lệnh `HELLO` gửi số giây này cho client (`protocol.md` mục 7.1), nên client luôn biết đúng hạn giữ ghế của server đang chạy.
-- Server in ra log lúc khởi động nếu hai giá trị này khác mặc định, để không vô tình demo với giờ bị lệch.
 
 **Hệ quả.** Demo và kiểm thử được mọi quy tắc theo giờ. Link VNPAY dùng cùng `HOLD_SECONDS` cho hạn link (`vnp_ExpireDate`), nên giữ ghế và hạn thanh toán luôn khớp.
 
@@ -79,11 +77,11 @@ common/
 | Vấn đề | Quyết định | Lý do |
 |---|---|---|
 | `SIGPIPE` khi `send` vào socket client đã đóng | `signal(SIGPIPE, SIG_IGN)` một lần trong `main`; `send` trả `-1` và luồng đóng kết nối đó | Mặc định của Linux là giết cả tiến trình |
-| Số client tối đa | `MAX_CLIENTS` = 64 (cấu hình được). Client thứ 65 nhận `RES\|0\|903\|...` rồi bị đóng | Mỗi client một luồng; giới hạn để không cạn tài nguyên |
+| Số client tối đa | `MAX_CLIENTS` = 2000 (hằng số trong `common/size_limits.h`). Client thứ 2001 nhận `RES\|0\|903\|...` rồi bị đóng | Mỗi client một luồng; giới hạn để không cạn tài nguyên |
 | Client im lặng lâu | **Không** tự ngắt ở phiên bản 1. `recv` trả 0 hoặc -1 khi client đóng hay rớt mạng là đủ để dọn | Ngắt theo thời gian cần thêm tùy chọn socket hoặc luồng giám sát ngoài các kỹ thuật đã học; ghi lại là giới hạn |
 | Phát hiện server còn sống | Client có thể gửi `PING` | Đơn giản, nằm trong giao thức |
 | Tắt server | `Ctrl+C` kết thúc tiến trình. Không cần dọn dẹp phức tạp vì SQLite dùng chế độ WAL và mọi thay đổi nằm trong transaction | Dữ liệu không hỏng; đơn đang dở được luồng nền xử lý khi chạy lại |
-| Client mất kết nối | `client_core` thử kết nối lại tối đa 3 lần, cách nhau 2 giây, rồi `RESUME` bằng token | Không bắt người dùng đăng nhập lại |
+| Client mất kết nối | `client_core` thử kết nối lại tối đa 3 lần, cách nhau 2 giây, rồi `RESUME` bằng token (hàm `cc_reconnect`; client GTK tự gọi, client dòng lệnh dùng lệnh `resume`). Hết 3 lần thì GTK hiện nút "Thử lại". Bị đẩy ra vì đăng nhập ở nơi khác thì không tự nối lại | Không bắt người dùng đăng nhập lại |
 
 **Hệ quả.** Server không chết vì một client. Giới hạn về client im lặng được ghi rõ để trả lời khi bảo vệ.
 
@@ -92,7 +90,7 @@ common/
 **Bối cảnh.** Yêu cầu "thông báo thay đổi lịch, trễ, hủy chuyến" (3 điểm) cần ai đó tạo ra sự kiện.
 
 **Quyết định.**
-- Cột `users.is_admin`. Tài khoản quản trị do script dữ liệu tạo từ `ADMIN_USERNAME`/`ADMIN_PASSWORD` trong `.env`; không có lệnh nào trong giao thức để tự nâng quyền.
+- Cột `users.is_admin`. Tài khoản quản trị là tài khoản đăng ký bình thường, sau đó được đặt `is_admin = 1` trực tiếp trong database (lệnh ở README); không có lệnh nào trong giao thức để tự nâng quyền.
 - Quản trị dùng **cùng giao thức và cùng client** (lệnh `ADMIN_FLIGHT`); client chỉ hiện menu quản trị khi `LOGIN` trả `is admin = 1`. Server vẫn tự kiểm tra quyền (mã `306`), không tin client.
 
 **Hệ quả.** Không phải viết thêm chương trình quản trị riêng. Demo: một cửa sổ đăng nhập quản trị đổi lịch chuyến, cửa sổ khác của hành khách nhận `PUSH|FLIGHT` ngay.
@@ -102,8 +100,7 @@ common/
 **Bối cảnh.** Hai người cùng sửa `db/schema.sql`; dữ liệu chỉ là dữ liệu mẫu, sinh lại được.
 
 **Quyết định.**
-- `PRAGMA user_version` lưu số phiên bản lược đồ (bắt đầu từ 1). Server kiểm tra lúc khởi động; lệch thì báo "chạy `make db`" rồi thoát.
-- **Không viết migration.** Đổi lược đồ = tăng `user_version` + chạy `make db` tạo lại từ đầu.
+- **Không viết migration.** Đổi lược đồ = sửa `db/schema.sql` + chạy `make db` tạo lại từ đầu. Server không kiểm tra phiên bản lược đồ, nên sau khi lấy code có đổi lược đồ phải tự chạy `make db`.
 - Đổi lược đồ phải được người kia xem trước khi merge (quy định của plan).
 - Mỗi connection bật `PRAGMA foreign_keys = ON`; file database bật `PRAGMA journal_mode = WAL` một lần lúc tạo.
 
@@ -121,7 +118,7 @@ common/
 | Giao thức | Gửi từng dòng, so phản hồi với protocol.md; chạy lại ví dụ ở mục 10 của protocol.md | Script Python dùng `socket` (chỉ là công cụ kiểm thử, không phải code nộp) |
 | Đồng thời | 2–10 client cùng giữ một ghế: chỉ một người thành công; client rớt giữa chừng; tin đẩy không chen vào giữa phản hồi nhiều dòng | Script Python mở nhiều kết nối; server build bằng `make tsan` |
 
-Kiểm thử thanh toán dùng VNPAY Sandbox thật theo danh sách tình huống ở plan mục 8, không giả lập.
+Kiểm thử thanh toán: test đơn vị và `tests/integration.sh` tự ký IPN bằng khóa thử, máy chủ `querydr`/hoàn tiền giả nằm trong `tests/mock_server.h`. Không test nào gọi VNPAY thật; luồng với sandbox thử bằng tay theo [vnpay-readiness.md](vnpay-readiness.md).
 
 **Hệ quả.** Commit 18 của plan có công cụ cụ thể. Script kiểm thử giao thức cũng là tài liệu sống cho protocol.md.
 
@@ -159,7 +156,7 @@ Kiểm thử thanh toán dùng VNPAY Sandbox thật theo danh sách tình huốn
 - Phương án dự phòng: một dịch vụ hộp thư thử nghiệm SMTP (ví dụ Mailtrap) nếu Gmail chặn.
 - Thông tin đăng nhập nằm trong `.env`, không vào Git.
 
-**Hệ quả.** Một đường TLS dùng chung cho cả SMTP và VNPAY. Phụ thuộc Gmail; nếu bị chặn khi demo thì hàng đợi `email_outbox` vẫn giữ email để gửi lại.
+**Hệ quả.** Một đường TLS (`core/tls_conn.c`) dùng chung cho cả SMTP và VNPAY. Phụ thuộc Gmail; nếu bị chặn khi demo thì hàng đợi `email_outbox` vẫn giữ email để gửi lại.
 
 ## ADR-012. Tìm server trong LAN bằng UDP
 
@@ -171,7 +168,7 @@ Kiểm thử thanh toán dùng VNPAY Sandbox thật theo danh sách tình huốn
 
 ## ADR-013. Dữ liệu mẫu
 
-**Quyết định.** Sân bay thật từ OurAirports; lịch bay sinh theo ngày tương đối (21 ngày từ lúc chạy `make db`); giá sinh theo công thức, chặn trên bằng giá trần của Thông tư 44/2024/TT-BGTVT. Chi tiết và lý do ở [sample-data.md](sample-data.md).
+**Quyết định.** Sân bay thật, ghi sẵn trong `db/seed.sql`; lịch bay sinh theo ngày tương đối (21 ngày kể từ ngày mai so với lúc chạy `make db`); giá sinh theo công thức, chặn trên bằng giá trần của Thông tư 44/2024/TT-BGTVT. Chi tiết và lý do ở [sample-data.md](sample-data.md).
 
 ## ADR-014. Đối tượng yêu cầu `request_t` truyền cho handler
 
@@ -191,6 +188,48 @@ Kiểm thử thanh toán dùng VNPAY Sandbox thật theo danh sách tình huốn
 - Thêm thông tin về yêu cầu (thời điểm nhận, người dùng) chỉ cần thêm vào `request_t`.
 - Con trỏ trong `request_t` trỏ vào dòng đang xử lý nên chỉ sống đến khi handler trả về. Việc gửi phản hồi từ luồng khác phải chép ra trước.
 
+## ADR-015. Bỏ VNPAY, thanh toán mô phỏng
+
+> **Không còn hiệu lực** từ 25/12/2026, thay bằng ADR-017.
+
+**Bối cảnh.** Kế hoạch ban đầu dùng VNPAY Sandbox: link thanh toán, IPN, Return URL, `querydr` và API hoàn tiền. Ngày 24/12/2026 quyết định không làm thanh toán VNPAY nữa. Vé vẫn chỉ được cấp khi đơn `PAID`, nên cần cách khác để chốt đơn.
+
+**Quyết định.** Giữ lệnh `PAY` và bước giữ ghế có hạn; `PAY` chuyển đơn `HOLD` thành `PAID` và cấp vé trong một transaction, không gọi dịch vụ ngoài. Hủy vé ghi khoản hoàn ngay. Client ghi rõ "mô phỏng".
+
+**Hệ quả.**
+- Bỏ trạng thái đơn `PENDING_PAYMENT`, `VERIFYING`, `FAILED` và trạng thái vé `CANCEL_REQUESTED`, `REFUNDING`, `REFUND_REJECTED`.
+- Bỏ cổng HTTP của server, máy khách HTTPS và mọi biến `VNPAY_*`, `HTTP_PORT`. Không cần địa chỉ công khai.
+- Database tạo bằng lược đồ cũ phải tạo lại bằng `make db`.
+- Không có tiền thật được chuyển: phải nói rõ điều này khi demo.
+
+## ADR-016. Tách ba tầng thành file riêng
+
+**Bối cảnh.** Ba tầng handler, nghiệp vụ và repo ban đầu chỉ là quy ước: mọi handler nằm chung trong `core/dispatch.c`, còn file nghiệp vụ tự gọi SQLite. `core` vì thế phải `#include` các module, và đoạn mã transaction bị lặp ở năm file.
+
+**Quyết định.** Mỗi module có `<tên>_handler.c`, `<tên>.c` và `<tên>_repo.c`. Chỉ `*_repo.c` và `core/db.c` gọi hàm `sqlite3_*`. `dispatch.c` chuyển ra `server/`, phần gửi phản hồi dùng chung nằm ở `server/response.c`. Chi tiết: [architecture.md](architecture.md) mục 1.
+
+**Hệ quả.**
+- Giao thức, lược đồ database và hành vi không đổi.
+- Dòng `refunds` do `booking` tạo khi hủy vé, vì `booking` không được gọi ngược lên `payment`. Từ ADR-017, `payment` cũng ghi bảng này: tạo khoản hoàn khi tiền đến muộn và cập nhật kết quả gửi VNPAY.
+- Tầng nghiệp vụ vẫn truyền `sqlite3 *db` để nhiều module ghi chung một transaction.
+
+## ADR-017. Dùng lại VNPAY Sandbox
+
+**Bối cảnh.** Ngày 25/12/2026 VNPAY cấp lại mã kết nối và khóa bí mật cho môi trường thử, nên lý do bỏ VNPAY ở ADR-015 không còn.
+
+**Quyết định.**
+- `PAY` trả link VNPAY đã ký; đơn chỉ thành `PAID` khi có IPN hoặc kết quả `querydr` đúng chữ ký, đúng mã giao dịch và đúng số tiền.
+- Return URL không cấp vé. Tham số đúng chữ ký và báo thành công thì đơn chuyển `PENDING_PAYMENT` → `VERIFYING`, để luồng nền hỏi `querydr` ngay thay vì chờ hết hạn giữ ghế.
+- `payment` gọi `booking` theo một chiều (không dùng callback như thiết kế đầu): `booking_mark_paid`, `booking_close_unpaid`, `booking_begin_verifying`.
+- Luồng nền chạy mỗi 5 giây; cùng một giao dịch chỉ hỏi `querydr` tối đa 1 lần/phút (cột `payments.queried_at`).
+- Hủy vé tạo khoản hoàn `REQUESTED`; luồng nền gửi API hoàn tiền sau khi transaction hủy vé đã xong.
+- Thiếu `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET` hoặc `VNPAY_RETURN_URL` thì server vẫn chạy, riêng `PAY` trả `902`.
+
+**Hệ quả.**
+- Có lại trạng thái `PENDING_PAYMENT`, `VERIFYING`, `FAILED`, `CANCEL_REQUESTED`, `REFUNDING`, `REFUND_REJECTED`, cổng HTTP và máy khách HTTPS. Database cũ phải tạo lại bằng `make db`.
+- IPN cần địa chỉ công khai và phải đăng ký với VNPAY. Không có IPN thì phụ thuộc hoàn toàn vào `querydr`.
+- Giới hạn: đơn đã `EXPIRED` sau thời gian xác minh thì server không hỏi `querydr` nữa, chỉ IPN đến muộn mới kích hoạt hoàn tiền. Khoản hoàn kẹt ở `SENT` (server tắt giữa lúc gửi) phải xử lý tay.
+
 ---
 
 ## Việc phụ thuộc bên ngoài
@@ -199,7 +238,7 @@ Những việc này có thể chặn cả nhóm, nên làm ngay:
 
 | Việc | Ai | Hạn | Nếu chưa xong |
 |---|---|---|---|
-| Đăng ký merchant VNPAY Sandbox (`vnp_TmnCode`, `vnp_HashSecret`) | A | 11/12 | Làm mọi phần khác; báo giảng viên thanh toán chưa kiểm thử được; không giả kết quả (plan mục 9) |
-| Tên miền tĩnh ngrok cho IPN và Return URL | A | 11/12 | Dùng tên miền tạm, cập nhật `.env` mỗi lần chạy |
+| Merchant VNPAY Sandbox (`vnp_TmnCode`, `vnp_HashSecret`) | A | Đã có 25/12 | `PAY` trả `902`; không giả kết quả (plan mục 9) |
+| Địa chỉ công khai cho IPN, đăng ký với VNPAY | A | Chưa có | Dựa vào `querydr` |
 | Tài khoản Gmail riêng cho đồ án + mật khẩu ứng dụng | B | 12/12 | Dùng hộp thư thử nghiệm SMTP (ADR-011) |
 | Cài `libsqlite3-dev`, `libssl-dev`, `libgtk-3-dev`, `sqlite3` trên máy cả hai người | A, B | 11/12 | Chưa build được; kiểm tra bằng `scripts/check-env.sh` |

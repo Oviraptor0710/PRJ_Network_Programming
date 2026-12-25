@@ -34,7 +34,7 @@ erDiagram
     tickets |o--o| tickets : "đổi sang"
     orders ||--o{ payments : "giao dịch VNPAY"
     payments ||--o{ refunds : "hoàn tiền"
-    tickets ||--o{ refunds : "hoàn cho vé"
+    tickets ||--o| refunds : "hoàn cho vé"
 ```
 
 ## 3. Các bảng
@@ -53,7 +53,7 @@ erDiagram
 | | `order_items` | Một hành khách × một chặng × một ghế, kèm giá lúc đặt | booking |
 | | `tickets` | Vé đã cấp, trạng thái hủy/hoàn/đổi | booking |
 | Thanh toán | `payments` | Giao dịch VNPAY, mã giao dịch `vnp_TxnRef` | payment |
-| | `refunds` | Yêu cầu hoàn tiền | payment |
+| | `refunds` | Yêu cầu hoàn tiền | booking tạo, payment gửi sang VNPAY |
 | Thông báo | `notifications` | Hộp thư trong ứng dụng | notify |
 | | `email_outbox` | Hàng đợi email, gửi lại khi lỗi | mailer |
 
@@ -63,17 +63,23 @@ Theo quy tắc modular monolith: module khác muốn đọc/ghi bảng của mod
 
 Quy ước chung: mọi bảng có khóa chính `id` kiểu `INTEGER PRIMARY KEY` (SQLite tự cấp số tăng dần khi thêm dòng, nên **server không tự đặt id**); tiền là số nguyên VND; mọi `..._at` là giờ Unix (giây, UTC); "nguồn" là nơi giá trị của cột được sinh ra. Cột `NULL` được ghi rõ; cột không ghi là bắt buộc có giá trị.
 
-**`users`**: tài khoản (module auth)
+**`users`**: tài khoản và hồ sơ cá nhân mặc định (module auth)
 
 | Cột | Ý nghĩa | Nguồn / ràng buộc |
 |---|---|---|
 | `id` | Số định danh người dùng, chính là `user id` ở protocol.md | Database cấp khi `REGISTER` |
-| `username` | Tên đăng nhập | Người dùng nhập; duy nhất, 4–32 ký tự |
-| `email` | Email tài khoản | Người dùng nhập; duy nhất |
-| `phone` | Số điện thoại, có thể `NULL` | Người dùng nhập, không bắt buộc |
-| `password_hash`, `password_salt` | Mật khẩu đã băm bằng PBKDF2-HMAC-SHA256 và chuỗi muối ngẫu nhiên riêng của tài khoản | Server tính khi `REGISTER`; không bao giờ lưu mật khẩu rõ |
-| `is_admin` | `1` là quản trị viên, `0` là người thường | Tài khoản quản trị tạo từ cấu hình `ADMIN_PASSWORD`; mặc định `0` |
+| `username` | Tên đăng nhập | **Bắt buộc**, người dùng nhập khi `REGISTER`; duy nhất, 4–32 ký tự, không sửa được sau khi tạo |
+| `email` | Email tài khoản | **Bắt buộc**, người dùng nhập; duy nhất, lưu chữ thường; sửa được qua `UPDATE_PROFILE` |
+| `phone` | Số điện thoại, có thể `NULL` | **Không bắt buộc**, người dùng nhập khi `REGISTER` hoặc `UPDATE_PROFILE` |
+| `title` | Danh xưng mặc định: `MR` (ông, nam) hoặc `MS` (bà, nữ); có thể `NULL` | **Không bắt buộc**, cập nhật qua `UPDATE_PROFILE`, dùng để điền sẵn khi `BOOK` |
+| `full_name` | Họ tên mặc định, có thể `NULL` | **Không bắt buộc**, tối đa 150 byte; cập nhật qua `UPDATE_PROFILE` |
+| `birth_date` | Ngày sinh mặc định `YYYY-MM-DD`, có thể `NULL` | **Không bắt buộc**, từ `1900-01-01` đến hôm nay; cập nhật qua `UPDATE_PROFILE` |
+| `id_number` | Số CCCD hoặc hộ chiếu mặc định, có thể `NULL` | **Không bắt buộc**, tối đa 20 byte; dữ liệu cá nhân nên bị che khi ghi log (protocol.md mục 11) |
+| `password_hash`, `password_salt` | Mật khẩu đã băm bằng PBKDF2-HMAC-SHA256 và chuỗi muối ngẫu nhiên riêng của tài khoản | Server tính khi `REGISTER`, `CHANGE_PASSWORD`, `RESET_PASSWORD`; không bao giờ lưu mật khẩu rõ |
+| `is_admin` | `1` là quản trị viên, `0` là người thường | Đặt trực tiếp trong database sau khi đăng ký (lệnh ở README); mặc định `0` |
 | `created_at` | Lúc tạo tài khoản | Server |
+
+Hồ sơ trong `users` chỉ dùng để hiển thị và điền sẵn cho các lần đặt vé mới; sửa `users` **không** tự động thay đổi dữ liệu trong bảng `passengers` hoặc `bookings` của các đặt chỗ cũ. Muốn sửa thông tin liên hệ của một đặt chỗ đã tạo thì dùng lệnh `BOOKING_CONTACT`.
 
 **`airlines`, `airports`**: danh mục có sẵn (dữ liệu mẫu, xem [sample-data.md](sample-data.md))
 
@@ -133,7 +139,8 @@ Quy ước chung: mọi bảng có khóa chính `id` kiểu `INTEGER PRIMARY KEY
 | `code` | `mã đặt chỗ`, 6 ký tự, giống mã đặt chỗ trên vé hãng bay | Server sinh ngẫu nhiên khi `BOOK`; duy nhất, trùng thì sinh lại |
 | `user_id` | Người đặt | Khóa ngoại tới `users.id`, lấy từ phiên đăng nhập |
 | `trip_type` | `ONE_WAY` (một chiều) hoặc `ROUND_TRIP` (khứ hồi) | Suy ra từ việc có `flight id về` trong `BOOK` hay không |
-| `contact_email` | Email nhận thông báo và vé | Người dùng nhập trong `BOOK` |
+| `contact_email` | Email nhận thông báo và vé | Người dùng nhập trong `BOOK`; có thể khác `users.email` |
+| `contact_phone` | Số điện thoại liên hệ. Cột cho phép `NULL`, nhưng lệnh `BOOK` bắt buộc có giá trị | Người dùng nhập trong `BOOK` |
 | `created_at` | Lúc đặt | Server |
 
 **`passengers`**: hành khách của một lần đặt
@@ -141,8 +148,9 @@ Quy ước chung: mọi bảng có khóa chính `id` kiểu `INTEGER PRIMARY KEY
 | Cột | Ý nghĩa | Nguồn |
 |---|---|---|
 | `booking_id` | Lần đặt chứa hành khách này | Khóa ngoại |
+| `title` | Danh xưng: `MR` (ông, nam) hoặc `MS` (bà, nữ). Cột cho phép `NULL`, nhưng lệnh `BOOK` bắt buộc có giá trị | Người dùng chọn trong `BOOK` |
 | `full_name` | Họ tên | Người dùng nhập trong `BOOK` |
-| `birth_date` | Ngày sinh `YYYY-MM-DD`, có thể `NULL` | Người dùng nhập, không bắt buộc |
+| `birth_date` | Ngày sinh `YYYY-MM-DD`. Cột cho phép `NULL`, nhưng lệnh `BOOK` bắt buộc có giá trị | Người dùng nhập |
 | `id_number` | Số CCCD (căn cước công dân) hoặc hộ chiếu. Cột cho phép `NULL`, nhưng lệnh `BOOK` bắt buộc có giá trị | Người dùng nhập; là dữ liệu cá nhân nên bị che khi ghi log (protocol.md mục 11) |
 
 **`orders`**: mỗi lần thu tiền là một đơn
@@ -192,6 +200,7 @@ Quy ước chung: mọi bảng có khóa chính `id` kiểu `INTEGER PRIMARY KEY
 | `response_code` | Mã kết quả VNPAY (`vnp_ResponseCode`) | VNPAY trả về; `NULL` đến khi có kết quả |
 | `paid_at` | Lúc thanh toán thành công; `NULL` nếu chưa | Từ kết quả VNPAY |
 | `ipn_received_at` | Lúc nhận thông báo thanh toán **đầu tiên**; thông báo đến lần hai thì bỏ qua (idempotent: xử lý nhiều lần cho cùng kết quả) | Server; `NULL` đến khi nhận |
+| `queried_at` | Lần gần nhất hỏi VNPAY bằng `querydr`; mỗi giao dịch chỉ hỏi tối đa 1 lần/phút | Server; `NULL` khi chưa hỏi |
 | `created_at` | Lúc tạo giao dịch | Server |
 
 **`refunds`**: một yêu cầu hoàn tiền
@@ -199,7 +208,7 @@ Quy ước chung: mọi bảng có khóa chính `id` kiểu `INTEGER PRIMARY KEY
 | Cột | Ý nghĩa | Nguồn / ràng buộc |
 |---|---|---|
 | `payment_id` | Giao dịch gốc cần hoàn | Khóa ngoại |
-| `ticket_id` | Vé được hoàn; `NULL` khi hoàn cả đơn (thông báo thanh toán đến muộn sau khi đơn đã hết hạn) | Khóa ngoại |
+| `ticket_id` | Vé được hoàn, duy nhất nên một vé chỉ hoàn một lần; `NULL` khi hoàn cả đơn (thông báo thanh toán đến muộn sau khi đơn đã hết hạn) | Khóa ngoại |
 | `amount` | Số tiền hoàn cho khách | Server tính theo business-rules |
 | `fee` | Phí bị giữ lại, mặc định `0` | Server tính |
 | `reason` | `USER_CANCEL` (người dùng hủy), `AIRLINE_CHANGE` (hãng đổi hoặc hủy chuyến), `LATE_PAYMENT` (thanh toán đến sau hạn) | Server đặt theo tình huống |
@@ -254,7 +263,7 @@ Quy ước chung: mọi bảng có khóa chính `id` kiểu `INTEGER PRIMARY KEY
 | Ghế đang giữ phải biết đơn nào giữ | `CHECK ((status = 'HELD') = (hold_order_id IS NOT NULL))` |
 | Một đơn không chọn cùng ghế hai lần | `UNIQUE (order_id, seat_id)` |
 | Trạng thái chỉ nhận giá trị hợp lệ | `CHECK (status IN (...))` ở mọi bảng có trạng thái |
-| Không xử lý trùng giao dịch VNPAY | `payments.txn_ref` và `refunds.request_id` là `UNIQUE` |
+| Không xử lý trùng giao dịch, không hoàn hai lần | `payments.txn_ref`, `refunds.request_id` và `refunds.ticket_id` là `UNIQUE` |
 | Chuyến bay hợp lệ | Điểm đi khác điểm đến; giờ đến sau giờ đi |
 | Không lưu tham chiếu sai | Khóa ngoại ở mọi quan hệ (phải bật `PRAGMA foreign_keys = ON` cho **mỗi** connection) |
 
@@ -297,6 +306,6 @@ WHERE status IN ('HOLD', 'PENDING_PAYMENT') AND hold_expires_at <= :now;
 ## 6. Ghi chú khi dùng trong C
 
 - Mỗi luồng mở một connection riêng, đặt `sqlite3_busy_timeout(db, 5000)` và `PRAGMA foreign_keys = ON`.
-- Nên bật `PRAGMA journal_mode = WAL` một lần cho file database: đọc và ghi không chặn nhau.
+- `db/schema.sql` bật `PRAGMA journal_mode = WAL` một lần lúc tạo: đọc và ghi không chặn nhau, nhưng mỗi lúc vẫn chỉ một luồng được ghi. SQLite tạo thêm file `-wal` và `-shm` cạnh file database; khi xóa hoặc sao chép database phải tính cả hai file này.
 - Luôn dùng câu lệnh có tham số (`sqlite3_prepare_v2` + `sqlite3_bind_*`), không ghép chuỗi SQL, để tránh SQL injection.
 - Máy hiện chưa có công cụ dòng lệnh `sqlite3`. Cài để xem database khi debug: `sudo apt install sqlite3 libsqlite3-dev`.

@@ -12,9 +12,10 @@
 // Một hành khách trong yêu cầu BOOK. Các con trỏ trỏ vào dòng lệnh đang xử lý (không sở hữu),
 // trường để trống là chuỗi rỗng "".
 typedef struct {
+    const char *title;             // danh xưng: "MR" (ông, nam) hoặc "MS" (bà, nữ)
     const char *full_name;
-    const char *birth_date;        // YYYY-MM-DD hoặc rỗng
-    const char *identity_number;   // rỗng được
+    const char *birth_date;        // YYYY-MM-DD
+    const char *identity_number;
     const char *seat_out;          // ghế chiều đi; rỗng thì server tự chọn
     const char *seat_return;       // ghế chiều về; rỗng thì server tự chọn
 } passenger_input_t;
@@ -22,6 +23,7 @@ typedef struct {
 typedef struct {
     const char *seat_class;        // "ECONOMY" hoặc "BUSINESS"
     const char *contact_email;
+    const char *contact_phone;
     int64_t flight_out;
     int64_t flight_return;         // 0: một chiều
     size_t passenger_count;        // 1..MAX_PASSENGERS
@@ -65,11 +67,21 @@ typedef struct {
     char destination[AIRPORT_CODE_SIZE];
     int64_t depart_at;
     char latest_order_status[ORDER_STATUS_SIZE];
+    int64_t payable_order_id;                // đơn HOLD hoặc PENDING_PAYMENT còn hạn, hết hạn sớm nhất; 0 nếu không có
+    int64_t payable_amount;                  // số tiền và hạn giữ ghế của đơn đó (0 nếu không có)
+    int64_t payable_expires_at;
+    char contact_email[EMAIL_SIZE];          // thông tin liên hệ hiện tại của đặt chỗ
+    char contact_phone[PHONE_NUMBER_SIZE];
 } booking_summary_t;
 
 // Danh sách đặt chỗ của người dùng, mới nhất trước, tối đa max_rows dòng.
 // Lỗi: STATUS_DATABASE_BUSY, STATUS_INTERNAL_ERROR.
 status_t booking_list(int64_t user_id, booking_summary_t rows[], size_t max_rows, size_t *row_count);
+
+// Cập nhật email và số điện thoại liên hệ của một đặt chỗ của user_id.
+// Lỗi: STATUS_INVALID_VALUE, STATUS_TICKET_NOT_FOUND, STATUS_DATABASE_BUSY, STATUS_INTERNAL_ERROR.
+status_t booking_update_contact(int64_t user_id, const char *booking_code, const char *contact_email,
+                                const char *contact_phone);
 
 // Một vé, đủ thông tin để in. TICKETS dùng một phần các trường, TICKET dùng tất cả.
 typedef struct {
@@ -114,7 +126,7 @@ typedef struct {
 } cancel_result_t;
 
 // Hủy vé thật: đổi trạng thái vé, nhả ghế, và nếu có tiền hoàn thì ghi một yêu cầu hoàn (refunds, REQUESTED).
-// Việc gọi VNPAY do module payment làm sau; hàm này chưa gọi mạng.
+// Hàm này không gọi VNPAY; việc nền payment_send_refunds gửi yêu cầu, rồi báo kết quả bằng thông báo và PUSH|REFUND.
 // Lỗi như booking_cancel_quote, thêm STATUS_ORDER_STATE_INVALID khi vé đang có đơn đổi chờ thanh toán.
 status_t booking_cancel(int64_t user_id, const char *ticket_no, cancel_result_t *result);
 
@@ -162,15 +174,21 @@ typedef struct {
 // Lỗi: STATUS_ORDER_NOT_FOUND, STATUS_DATABASE_BUSY, STATUS_INTERNAL_ERROR.
 status_t booking_get_order(int64_t user_id, int64_t order_id, order_info_t *order);
 
-// Dành cho module payment. Gọi bên trong transaction ghi của người gọi (BEGIN IMMEDIATE), vì hàm này đổi trạng thái đơn.
+// Các hàm dưới đây dành cho module payment, gọi bên trong transaction ghi của người gọi (db_begin_write).
+
 // Kiểm tra đơn của user_id có thanh toán được không: HOLD hoặc PENDING_PAYMENT, còn hạn giữ ghế, số tiền lớn hơn 0.
-// Đơn HOLD được chuyển sang PENDING_PAYMENT và *became_pending = true; đơn đã PENDING_PAYMENT giữ nguyên, *became_pending = false.
+// Đơn HOLD được chuyển sang PENDING_PAYMENT và *became_pending = true; đơn đã PENDING_PAYMENT giữ nguyên,
+// *became_pending = false.
 // Lỗi: STATUS_ORDER_NOT_FOUND, STATUS_ORDER_EXPIRED (trạng thái EXPIRED hoặc quá hạn giữ ghế),
 // STATUS_ORDER_STATE_INVALID (PAID, FAILED, VERIFYING hoặc số tiền 0), STATUS_DATABASE_BUSY, STATUS_INTERNAL_ERROR.
 status_t booking_begin_payment(sqlite3 *db, int64_t user_id, int64_t order_id, int64_t now, order_info_t *order,
                                bool *became_pending);
 
-// Kết quả khi đơn được chốt (PAID, FAILED hoặc EXPIRED) trong transaction của người gọi. Người gọi đẩy PUSH sau COMMIT.
+// Khách đã quay về từ trang thanh toán: đơn PENDING_PAYMENT -> VERIFYING, vẫn giữ ghế. Đơn ở trạng thái khác thì không
+// đổi gì (không phải lỗi). Lỗi: STATUS_DATABASE_BUSY, STATUS_INTERNAL_ERROR.
+status_t booking_begin_verifying(sqlite3 *db, int64_t order_id, int64_t now);
+
+// Kết quả khi đơn được chốt (PAID, FAILED hoặc EXPIRED). Người gọi đẩy PUSH sau COMMIT.
 typedef struct {
     int64_t user_id;
     int64_t order_id;
@@ -180,20 +198,37 @@ typedef struct {
     char message[NOTIFICATION_MESSAGE_SIZE];
 } settled_order_t;
 
-// Dành cho module payment. Gọi bên trong transaction ghi của người gọi (BEGIN IMMEDIATE).
 // Đơn PENDING_PAYMENT hoặc VERIFYING đã được VNPAY xác nhận trả tiền -> PAID: ghế HELD thành SOLD, mỗi dòng hàng được
-// cấp một vé ISSUED; đơn CHANGE thì vé cũ thành EXCHANGED và nhả ghế cũ. Lưu thông báo TICKET cho chủ đơn.
+// cấp một vé ISSUED; đơn CHANGE thì vé cũ thành EXCHANGED và nhả ghế cũ. Lưu thông báo TICKET cho chủ đơn và xếp email
+// vé vào hàng đợi.
 // Lỗi: STATUS_ORDER_STATE_INVALID (đơn không còn PENDING_PAYMENT hoặc VERIFYING, ví dụ đã EXPIRED: tiền đã nhận
 // nhưng không cấp vé, người gọi phải tính chuyện hoàn tiền), STATUS_SEAT_UNAVAILABLE, STATUS_DATABASE_BUSY,
 // STATUS_INTERNAL_ERROR.
 status_t booking_mark_paid(sqlite3 *db, int64_t order_id, int64_t now, settled_order_t *settled);
 
-// Dành cho module payment. Gọi bên trong transaction ghi của người gọi.
 // Đơn PENDING_PAYMENT hoặc VERIFYING mà VNPAY xác nhận chưa trả tiền -> final_status ("FAILED" hoặc "EXPIRED"),
 // nhả ghế, lưu thông báo ORDER cho chủ đơn. Lỗi: STATUS_INVALID_VALUE (final_status sai), STATUS_ORDER_STATE_INVALID,
 // STATUS_DATABASE_BUSY, STATUS_INTERNAL_ERROR.
 status_t booking_close_unpaid(sqlite3 *db, int64_t order_id, const char *final_status, int64_t now,
                               settled_order_t *settled);
+
+// Vé đang hoàn tiền từ old_status sang new_status (CANCEL_REQUESTED, REFUNDING, REFUNDED, REFUND_REJECTED). Vé không ở
+// old_status thì không đổi gì (không phải lỗi). Lỗi: STATUS_DATABASE_BUSY, STATUS_INTERNAL_ERROR.
+status_t booking_set_refund_status(sqlite3 *db, int64_t ticket_id, const char *old_status, const char *new_status,
+                                   int64_t now);
+
+// Dành cho module admin: một người có vé ISSUED trên chuyến bị hãng đổi.
+typedef struct {
+    int64_t user_id;
+    char email[EMAIL_SIZE];
+    int64_t notification_id;   // 0 khi trả về; người gọi điền sau khi lưu thông báo
+} booking_affected_user_t;
+
+// Mọi người có vé ISSUED trên chuyến, mỗi người một dòng; *ticket_count là tổng số vé.
+// Người gọi free(*users). Dùng chung transaction của người gọi. Lỗi thì *users = NULL.
+// Lỗi: STATUS_DATABASE_BUSY, STATUS_INTERNAL_ERROR.
+status_t booking_list_affected_users(sqlite3 *db, int64_t flight_id, booking_affected_user_t **users,
+                                     size_t *user_count, int *ticket_count);
 
 // Việc nền, đăng ký với scheduler chạy mỗi giây (docs/business-rules.md mục 3.4): đơn HOLD quá hạn -> EXPIRED
 // và nhả ghế; PENDING_PAYMENT quá hạn -> VERIFYING (vẫn giữ ghế); VERIFYING quá verify_deadline -> EXPIRED

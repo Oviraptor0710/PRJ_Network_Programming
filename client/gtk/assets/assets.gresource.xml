@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/vn/edu/flightbooking">
+    <file>style.css</file>
+    <file>hero.jpg</file>
+    <file>login.jpg</file>
+    <file>city-han.jpg</file>
+    <file>city-dad.jpg</file>
+    <file>city-sgn.jpg</file>
+    <file>city-pqc.jpg</file>
+    <file>city-cxr.jpg</file>
+    <file>city-dli.jpg</file>
+    <file>city-hui.jpg</file>
+    <file>city-hph.jpg</file>
+    <file>city-vca.jpg</file>
+    <file>city-vii.jpg</file>
+    <file>airlines/vn.svg</file>
+    <file>airlines/vj.svg</file>
+    <file>airlines/vu.png</file>
+    <file>icons/airplane-tilt-fill.svg</file>
+    <file>icons/airplane-tilt-duotone.svg</file>
+    <file>icons/arrow-left.svg</file>
+    <file>icons/arrows-left-right.svg</file>
+    <file>icons/bell.svg</file>
+    <file>icons/bell-duotone.svg</file>
+    <file>icons/calendar-blank.svg</file>
+    <file>icons/check-circle-duotone.svg</file>
+    <file>icons/clock-duotone.svg</file>
+    <file>icons/eye.svg</file>
+    <file>icons/eye-slash.svg</file>
+    <file>icons/magnifying-glass.svg</file>
+    <file>icons/receipt-duotone.svg</file>
+    <file>icons/sliders-horizontal.svg</file>
+    <file>icons/ticket.svg</file>
+    <file>icons/ticket-duotone.svg</file>
+    <file>icons/user.svg</file>
+    <file>icons/user-circle-duotone.svg</file>
+    <file>icons/wallet-duotone.svg</file>
+    <file>icons/warning-circle-duotone.svg</file>
+    <file>icons/x.svg</file>
+  </gresource>
+</gresources>

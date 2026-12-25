@@ -6,13 +6,13 @@
 #include <openssl/hmac.h>
 #include "payment.h"
 #include "payment_internal.h"
+#include "payment_repo.h"
 #include "booking.h"
 #include "config.h"
 #include "db.h"
 #include "log.h"
 
 #define VIETNAM_UTC_OFFSET_SECONDS (7 * 3600)   // VNPAY yêu cầu vnp_CreateDate và vnp_ExpireDate theo GMT+7
-#define VNPAY_AMOUNT_FACTOR 100                 // vnp_Amount = số tiền VND × 100 (business-rules.md mục 1)
 #define QUERY_SIZE 1900                         // phần tham số của link, chưa kể chữ ký
 
 // ---------- Dựng link ----------
@@ -123,52 +123,6 @@ status_t payment_build_url(const char *pay_url, const char *tmn_code, const char
     return STATUS_OK;
 }
 
-// ---------- Bảng payments ----------
-
-// Tìm giao dịch PENDING của đơn. Trả STATUS_NOT_FOUND nếu chưa có.
-static status_t find_pending_payment(sqlite3 *db, int64_t order_id, char txn_ref[TXN_REF_SIZE], int64_t *created_at) {
-    sqlite3_stmt *stmt = NULL;
-    if (sqlite3_prepare_v2(db, "SELECT txn_ref, created_at FROM payments WHERE order_id = ?1 AND status = 'PENDING' "
-                               "ORDER BY id DESC LIMIT 1", -1, &stmt, NULL) != SQLITE_OK) {
-        log_info("payment: prepare find_pending_payment: %s", sqlite3_errmsg(db));
-        return STATUS_INTERNAL_ERROR;
-    }
-    sqlite3_bind_int64(stmt, 1, order_id);
-    int rc = sqlite3_step(stmt);
-    status_t status = STATUS_OK;
-    if (rc == SQLITE_ROW) {
-        snprintf(txn_ref, TXN_REF_SIZE, "%s", (const char *)sqlite3_column_text(stmt, 0));
-        *created_at = sqlite3_column_int64(stmt, 1);
-    }
-    else if (rc == SQLITE_DONE) {
-        status = STATUS_NOT_FOUND;
-    }
-    else {
-        log_info("payment: step find_pending_payment: %s", sqlite3_errmsg(db));
-        status = db_status_from_sqlite(rc);
-    }
-    sqlite3_finalize(stmt);
-    return status;
-}
-
-static status_t insert_payment(sqlite3 *db, int64_t order_id, const char *txn_ref, int64_t amount, int64_t now) {
-    sqlite3_stmt *stmt = NULL;
-    if (sqlite3_prepare_v2(db, "INSERT INTO payments (order_id, txn_ref, amount, status, created_at) "
-                               "VALUES (?1, ?2, ?3, 'PENDING', ?4)", -1, &stmt, NULL) != SQLITE_OK) {
-        log_info("payment: prepare insert_payment: %s", sqlite3_errmsg(db));
-        return STATUS_INTERNAL_ERROR;
-    }
-    sqlite3_bind_int64(stmt, 1, order_id);
-    sqlite3_bind_text(stmt, 2, txn_ref, -1, SQLITE_TRANSIENT);
-    sqlite3_bind_int64(stmt, 3, amount);
-    sqlite3_bind_int64(stmt, 4, now);
-    int rc = sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
-    if (rc == SQLITE_DONE) return STATUS_OK;
-    log_info("payment: step insert_payment: %s", sqlite3_errmsg(db));
-    return db_status_from_sqlite(rc);
-}
-
 // ---------- PAY ----------
 
 // Trong transaction: chuyển đơn sang PENDING_PAYMENT và ghi giao dịch, hoặc lấy lại giao dịch cũ.
@@ -179,14 +133,14 @@ static status_t prepare_payment(sqlite3 *db, int64_t user_id, int64_t order_id, 
     if (status != STATUS_OK) return status;
 
     if (!became_pending) {
-        status = find_pending_payment(db, order_id, txn_ref, created_at);
+        status = payment_repo_find_pending(db, order_id, txn_ref, created_at);
         if (status != STATUS_NOT_FOUND) return status;
         // Đơn PENDING_PAYMENT mà không có giao dịch: dữ liệu lệch, tạo giao dịch mới thay vì bắt người dùng chịu lỗi
         log_info("payment: đơn %lld đang PENDING_PAYMENT nhưng không có giao dịch", (long long)order_id);
     }
     snprintf(txn_ref, TXN_REF_SIZE, "%lld-%lld", (long long)order_id, (long long)now);
     *created_at = now;
-    return insert_payment(db, order_id, txn_ref, order->amount, now);
+    return payment_repo_insert(db, order_id, txn_ref, order->amount, now);
 }
 
 status_t payment_create_link(int64_t user_id, int64_t order_id, const char *client_ip, payment_link_t *link) {
@@ -201,26 +155,13 @@ status_t payment_create_link(int64_t user_id, int64_t order_id, const char *clie
     if (db == NULL) return STATUS_INTERNAL_ERROR;
 
     // BEGIN IMMEDIATE: hai lần PAY cùng lúc cho một đơn chạy lần lượt, chỉ một lần tạo giao dịch
-    int rc = sqlite3_exec(db, "BEGIN IMMEDIATE", NULL, NULL, NULL);
-    if (rc != SQLITE_OK) {
-        log_info("payment: BEGIN IMMEDIATE: %s", sqlite3_errmsg(db));
-        return db_status_from_sqlite(rc);
-    }
+    status_t status = db_begin_write(db);
+    if (status != STATUS_OK) return status;
     order_info_t order;
     char txn_ref[TXN_REF_SIZE];
     int64_t created_at;
-    status_t status = prepare_payment(db, user_id, order_id, (int64_t)time(NULL), &order, txn_ref, &created_at);
-    if (status == STATUS_OK) {
-        rc = sqlite3_exec(db, "COMMIT", NULL, NULL, NULL);
-        if (rc != SQLITE_OK) {
-            log_info("payment: COMMIT: %s", sqlite3_errmsg(db));
-            status = db_status_from_sqlite(rc);
-        }
-    }
-    if (status != STATUS_OK) {
-        sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL);
-        return status;
-    }
+    status = db_end_write(db, prepare_payment(db, user_id, order_id, (int64_t)time(NULL), &order, txn_ref, &created_at));
+    if (status != STATUS_OK) return status;
 
     status = payment_build_url(config_vnpay_pay_url(), tmn_code, hash_secret, return_url, txn_ref, order.order_id,
                                order.amount, created_at, order.hold_expires_at, client_ip, link->url,

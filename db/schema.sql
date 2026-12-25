@@ -4,6 +4,8 @@
 -- Mỗi connection phải bật khóa ngoại: PRAGMA foreign_keys = ON;
 
 PRAGMA foreign_keys = ON;
+-- WAL: đọc và ghi không chặn nhau. Chế độ này lưu trong file database nên chỉ cần bật một lần lúc tạo.
+PRAGMA journal_mode = WAL;
 
 -- ---------------------------------------------------------------------------
 -- Tài khoản
@@ -13,7 +15,11 @@ CREATE TABLE users (
     username      TEXT    NOT NULL UNIQUE CHECK (length(username) BETWEEN 4 AND 32),
     email         TEXT    NOT NULL UNIQUE,
     phone         TEXT,
-    password_hash BLOB    NOT NULL,              -- PBKDF2-HMAC-SHA256
+    title         TEXT    CHECK (title IN ('MR', 'MS')),   -- danh xưng mặc định để điền sẵn khi đặt vé
+    full_name     TEXT,                                    -- họ tên mặc định
+    birth_date    TEXT,                                    -- YYYY-MM-DD
+    id_number     TEXT,                                    -- số CCCD hoặc hộ chiếu
+    password_hash BLOB    NOT NULL,                        -- PBKDF2-HMAC-SHA256
     password_salt BLOB    NOT NULL,
     is_admin      INTEGER NOT NULL DEFAULT 0 CHECK (is_admin IN (0, 1)),
     created_at    INTEGER NOT NULL
@@ -92,6 +98,7 @@ CREATE TABLE bookings (
     user_id       INTEGER NOT NULL REFERENCES users(id),
     trip_type     TEXT    NOT NULL CHECK (trip_type IN ('ONE_WAY', 'ROUND_TRIP')),
     contact_email TEXT    NOT NULL,
+    contact_phone TEXT,                          -- lệnh BOOK bắt buộc có
     created_at    INTEGER NOT NULL
 );
 CREATE INDEX idx_bookings_user ON bookings(user_id);
@@ -99,6 +106,7 @@ CREATE INDEX idx_bookings_user ON bookings(user_id);
 CREATE TABLE passengers (
     id          INTEGER PRIMARY KEY,
     booking_id  INTEGER NOT NULL REFERENCES bookings(id),
+    title       TEXT    CHECK (title IN ('MR', 'MS')),   -- danh xưng; lệnh BOOK bắt buộc có
     full_name   TEXT    NOT NULL,
     birth_date  TEXT,                            -- YYYY-MM-DD
     id_number   TEXT                             -- CCCD hoặc hộ chiếu
@@ -166,6 +174,7 @@ CREATE TABLE payments (
     response_code    TEXT,                       -- vnp_ResponseCode
     paid_at          INTEGER,
     ipn_received_at  INTEGER,                    -- lần IPN đầu tiên, phục vụ idempotent
+    queried_at       INTEGER,                    -- lần hỏi querydr gần nhất
     created_at       INTEGER NOT NULL
 );
 CREATE INDEX idx_payments_order ON payments(order_id);
@@ -173,8 +182,8 @@ CREATE INDEX idx_payments_order ON payments(order_id);
 CREATE TABLE refunds (
     id           INTEGER PRIMARY KEY,
     payment_id   INTEGER NOT NULL REFERENCES payments(id),
-    ticket_id    INTEGER REFERENCES tickets(id), -- NULL khi hoàn cả đơn (IPN đến muộn)
-    amount       INTEGER NOT NULL CHECK (amount >= 0),
+    ticket_id    INTEGER UNIQUE REFERENCES tickets(id), -- NULL khi hoàn cả đơn (IPN đến muộn)
+    amount       INTEGER NOT NULL CHECK (amount > 0),
     fee          INTEGER NOT NULL DEFAULT 0 CHECK (fee >= 0),
     reason       TEXT    NOT NULL CHECK (reason IN ('USER_CANCEL', 'AIRLINE_CHANGE', 'LATE_PAYMENT')),
     status       TEXT    NOT NULL DEFAULT 'REQUESTED'

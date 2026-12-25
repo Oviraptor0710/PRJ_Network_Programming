@@ -13,7 +13,7 @@
 #include "log.h"
 #include "tls_conn.h"
 
-// Kết nối TCP và TLS dùng chung cho https.c (gọi VNPAY) và mailer (gửi SMTP). Tách ra từ https.c, không đổi hành vi.
+// Kết nối TCP và TLS dùng chung cho https.c (gọi VNPAY) và mailer (gửi SMTP).
 
 static void set_timeouts(int fd, int timeout_seconds) {
     struct timeval timeout = { .tv_sec = timeout_seconds, .tv_usec = 0 };
@@ -30,7 +30,7 @@ int tls_conn_connect_tcp(const char *host, const char *port, int timeout_seconds
     struct addrinfo *list = NULL;
     int rc = getaddrinfo(host, port, &hints, &list);
     if (rc != 0) {
-        log_info("https: getaddrinfo %s: %s", host, gai_strerror(rc));
+        log_info("tls: getaddrinfo %s: %s", host, gai_strerror(rc));
         return -1;
     }
 
@@ -40,7 +40,7 @@ int tls_conn_connect_tcp(const char *host, const char *port, int timeout_seconds
         if (fd == -1) continue;
         set_timeouts(fd, timeout_seconds);   // SO_SNDTIMEO cũng giới hạn thời gian connect trên Linux
         if (connect(fd, item->ai_addr, item->ai_addrlen) == 0) break;
-        log_info("https: connect %s:%s: %s", host, port, strerror(errno));
+        log_info("tls: connect %s:%s: %s", host, port, strerror(errno));
         close(fd);
         fd = -1;
     }
@@ -63,7 +63,7 @@ bool tls_conn_start_tls(tls_conn_t *conn, const char *host) {
 #endif
     SSL_CTX_set_verify(conn->context, SSL_VERIFY_PEER, NULL);
     if (SSL_CTX_set_default_verify_paths(conn->context) != 1) {
-        log_info("https: không nạp được kho chứng chỉ tin cậy");
+        log_info("tls: không nạp được kho chứng chỉ tin cậy");
         return false;
     }
 
@@ -83,7 +83,7 @@ bool tls_conn_start_tls(tls_conn_t *conn, const char *host) {
     if (SSL_connect(conn->ssl) != 1) {
         char reason[160];
         ERR_error_string_n(ERR_get_error(), reason, sizeof(reason));
-        log_info("https: SSL_connect %s: %s (kết quả kiểm tra chứng chỉ: %s)", host, reason,
+        log_info("tls: SSL_connect %s: %s (kết quả kiểm tra chứng chỉ: %s)", host, reason,
                  X509_verify_cert_error_string(SSL_get_verify_result(conn->ssl)));
         return false;
     }
@@ -128,7 +128,7 @@ ssize_t tls_conn_read(tls_conn_t *conn, char *buffer, size_t size) {
         if (error == SSL_ERROR_SYSCALL && errno == 0) return 0;   // OpenSSL 1.1: đóng không có close_notify
         return -1;
     }
-    for (;;) {
+    while (1) {
         ssize_t count = recv(conn->fd, buffer, size, 0);
         if (count < 0 && errno == EINTR) continue;
         return count;

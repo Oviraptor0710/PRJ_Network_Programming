@@ -193,6 +193,29 @@ static void test_return(void) {
 
     check_int("Return không đổi trạng thái đơn", query_int("SELECT COUNT(*) FROM orders WHERE status = 'PAID'"), paid_before);
 
+    // Return hợp lệ và thành công: PENDING_PAYMENT -> VERIFYING, không cấp vé; các trường hợp khác giữ nguyên
+    fixture_add_order(db_get(), 5, "PENDING_PAYMENT", "HELD", "PENDING");
+    make_query(query, sizeof(query), TMN_CODE, "5-1700000000", "100000000", "00", "00", true);
+    payment_http_handler("/vnpay/return", query, response);
+    check_order("Return sai chữ ký", 5, "PENDING_PAYMENT", "HELD", "PENDING");
+    make_query(query, sizeof(query), TMN_CODE, "5-1700000000", "100000000", "24", "02", false);
+    payment_http_handler("/vnpay/return", query, response);
+    check_order("Return báo hủy", 5, "PENDING_PAYMENT", "HELD", "PENDING");
+    make_query(query, sizeof(query), TMN_CODE, "5-1700000000", "100000000", "00", "00", false);
+    payment_http_handler("/vnpay/return", query, response);
+    check_order("Return thành công", 5, "VERIFYING", "HELD", "PENDING");
+    check_true("Return thành công: tự tải lại để chờ", strstr(response->body, "http-equiv=\"refresh\"") != NULL);
+    check_true("Return thành công: trang đủ, không bị cắt", strstr(response->body, "</html>") != NULL);
+    check_int("Return thành công: chưa cấp vé", query_int("SELECT COUNT(*) FROM tickets WHERE order_item_id = 5"), 0);
+    check_true("Return thành công: có hạn xác minh", query_int("SELECT verify_deadline FROM orders WHERE id = 5") > 0);
+    check_ipn("sau Return", query, "00");
+    check_order("IPN sau Return", 5, "PAID", "SOLD", "SUCCESS");
+    payment_http_handler("/vnpay/return", query, response);
+    check_order("Return sau khi đã PAID", 5, "PAID", "SOLD", "SUCCESS");
+    check_true("Return sau khi đã PAID: báo thành công", strstr(response->body, "Thanh toán thành công") != NULL);
+    check_true("Return sau khi đã PAID: có số tiền", strstr(response->body, "1.000.000 đ") != NULL);
+    check_true("Return sau khi đã PAID: thôi tự tải lại", strstr(response->body, "http-equiv=\"refresh\"") == NULL);
+
     payment_http_handler("/khong/co", "", response);
     check_int("đường dẫn lạ: 404", response->status, 404);
     free(response);

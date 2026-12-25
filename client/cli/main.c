@@ -124,7 +124,7 @@ static size_t split_args(char *rest, char *args[], size_t max_args) {
     size_t count = 0;
     if (strchr(rest, '|') != NULL) {
         char *cursor = rest;
-        for (;;) {
+        while (1) {
             if (count == max_args) return count;
             args[count++] = cursor;
             char *separator = strchr(cursor, '|');
@@ -165,17 +165,23 @@ static void send_command(const char *command, const char *const args[], size_t c
 
 static void print_help(void) {
     puts("Lệnh (đối số tách bằng khoảng trắng, hoặc bằng '|' nếu có khoảng trắng trong giá trị; '-' là trường rỗng):\n"
-         "  register                       đăng ký (hỏi tên, email, điện thoại, mật khẩu)\n"
+         "  register                       đăng ký (hỏi tên, email, điện thoại, mật khẩu hai lần)\n"
          "  login                          đăng nhập (hỏi tên và mật khẩu)\n"
+         "  forgot_password                quên mật khẩu: gửi mã 6 chữ số tới email\n"
+         "  reset_password                 đặt mật khẩu mới bằng mã đã nhận\n"
+         "  profile                        xem hồ sơ tài khoản hiện tại\n"
+         "  update_profile <email>|<phone>|<MR|MS|->|<họ tên|->|<ngày sinh|->|<số giấy tờ|->\n"
+         "  change_password                đổi mật khẩu khi đang đăng nhập\n"
          "  resume <token>                 đăng nhập lại bằng token\n"
          "  logout | quit | ping\n"
          "  search <từ> <đến> <ngày đi> <ngày về|-> <số khách> <hạng> [PRICE|DURATION|DEPART] [hãng]\n"
          "  compare <từ> <đến> <ngày đi> <số khách> <hạng>\n"
          "  seatmap <flight id> <hạng>\n"
-         "  book <hạng>|<email>|<flight đi>|<flight về>|<n>|<họ tên>|<ngày sinh>|<số giấy tờ>|<ghế đi>|<ghế về>|...\n"
-         "  pay <order id>                 lấy link thanh toán VNPAY\n"
+         "  book <hạng>|<email>|<điện thoại>|<flight đi>|<flight về>|<n>|<MR|MS>|<họ tên>|<ngày sinh>|<số giấy tờ>|<ghế đi>|<ghế về>|...\n"
+         "  pay <order id>                 lấy link thanh toán VNPAY, mở bằng trình duyệt\n"
          "  order <order id>               xem trạng thái đơn\n"
          "  bookings | tickets <mã đặt chỗ> | ticket <số vé>\n"
+         "  booking_contact <mã đặt chỗ> <email> <điện thoại>  cập nhật liên hệ đặt chỗ\n"
          "  export <số vé> [file.html]     xuất vé ra file HTML để in\n"
          "  cancel_quote <số vé> | cancel <số vé>\n"
          "  change_quote <số vé> <flight mới> <hạng> | change <số vé> <flight mới> <hạng> [ghế]\n"
@@ -187,15 +193,56 @@ static void print_help(void) {
          "Mọi lệnh khác được gửi nguyên văn tới server (xem docs/protocol.md).");
 }
 
+// Hỏi mật khẩu mới hai lần. Trả false nếu hết dữ liệu hoặc hai lần không giống nhau.
+static bool read_new_password(char *password, size_t size) {
+    char confirm[LINE_SIZE];
+    if (!read_password("Mật khẩu mới (ít nhất 8 ký tự): ", password, size)) return false;
+    if (!read_password("Nhập lại mật khẩu: ", confirm, sizeof(confirm))) return false;
+    bool matches = strcmp(password, confirm) == 0;
+    memset(confirm, 0, sizeof(confirm));
+    if (!matches) puts("ERR Hai lần nhập mật khẩu không giống nhau");
+    return matches;
+}
+
 static void do_register(void) {
     char username[LINE_SIZE], email[LINE_SIZE], phone[LINE_SIZE], password[LINE_SIZE];
     if (!read_line("Tên đăng nhập: ", username, sizeof(username))) return;
     if (!read_line("Email: ", email, sizeof(email))) return;
     if (!read_line("Điện thoại (có thể để trống): ", phone, sizeof(phone))) return;
-    if (!read_password("Mật khẩu: ", password, sizeof(password))) return;
+    if (!read_new_password(password, sizeof(password))) return;
     const char *args[] = { username, email, password, phone };
     send_command("REGISTER", args, 4, NULL);
     memset(password, 0, sizeof(password));
+}
+
+static void do_forgot_password(void) {
+    char email[LINE_SIZE];
+    if (!read_line("Email đã đăng ký: ", email, sizeof(email))) return;
+    const char *args[] = { email };
+    send_command("FORGOT_PASSWORD", args, 1, NULL);
+}
+
+static void do_reset_password(void) {
+    char email[LINE_SIZE], code[LINE_SIZE], password[LINE_SIZE];
+    if (!read_line("Email đã đăng ký: ", email, sizeof(email))) return;
+    if (!read_line("Mã 6 chữ số trong email: ", code, sizeof(code))) return;
+    if (!read_new_password(password, sizeof(password))) return;
+    const char *args[] = { email, code, password };
+    send_command("RESET_PASSWORD", args, 3, NULL);
+    memset(password, 0, sizeof(password));
+}
+
+static void do_change_password(void) {
+    char old_password[LINE_SIZE], new_password[LINE_SIZE];
+    if (!read_password("Mật khẩu hiện tại: ", old_password, sizeof(old_password))) return;
+    if (!read_new_password(new_password, sizeof(new_password))) {
+        memset(old_password, 0, sizeof(old_password));
+        return;
+    }
+    const char *args[] = { old_password, new_password };
+    send_command("CHANGE_PASSWORD", args, 2, NULL);
+    memset(old_password, 0, sizeof(old_password));
+    memset(new_password, 0, sizeof(new_password));
 }
 
 static void do_login(void) {
@@ -259,6 +306,18 @@ static bool run_line(char *line) {
     }
     if (strcmp(command, "LOGIN") == 0 && *rest == '\0') {
         do_login();
+        return true;
+    }
+    if (strcmp(command, "FORGOT_PASSWORD") == 0 && *rest == '\0') {
+        do_forgot_password();
+        return true;
+    }
+    if (strcmp(command, "RESET_PASSWORD") == 0 && *rest == '\0') {
+        do_reset_password();
+        return true;
+    }
+    if (strcmp(command, "CHANGE_PASSWORD") == 0 && *rest == '\0') {
+        do_change_password();
         return true;
     }
     if (strcmp(command, "SLEEP") == 0) {

@@ -21,6 +21,7 @@ typedef enum {
     STATUS_BAD_CREDENTIALS = 203,        // sai tên đăng nhập hoặc mật khẩu (không nói rõ sai cái nào)
     STATUS_WEAK_PASSWORD = 204,          // mật khẩu dưới 8 ký tự
     STATUS_SESSION_INVALID = 205,        // token RESUME sai hoặc hết hạn
+    STATUS_RESET_CODE_INVALID = 206,     // mã đặt lại mật khẩu sai, hết hạn hoặc đã nhập sai quá số lần
 
     // Chuyến bay
     STATUS_FLIGHT_NOT_FOUND = 210,       // không có chuyến
@@ -58,7 +59,7 @@ typedef enum {
     // 9xx: lỗi hệ thống
     STATUS_INTERNAL_ERROR = 900,         // lỗi không lường trước (chi tiết chỉ ghi vào log server)
     STATUS_DATABASE_BUSY = 901,          // SQLite bận quá busy_timeout
-    STATUS_GATEWAY_UNAVAILABLE = 902,    // không gọi được VNPAY hoặc SMTP
+    STATUS_GATEWAY_UNAVAILABLE = 902,    // chưa cấu hình hoặc không gọi được VNPAY; không gọi được SMTP
     STATUS_SERVER_FULL = 903,            // đủ số client tối đa; server gửi mã này rồi đóng kết nối
 
     // Lỗi nội bộ, không bao giờ gửi cho client (handler đổi thành 900)

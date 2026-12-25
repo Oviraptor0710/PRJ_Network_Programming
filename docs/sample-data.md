@@ -1,18 +1,18 @@
 # Dữ liệu chuyến bay mẫu
 
-Đề tài không yêu cầu gọi API đặt chỗ thật của hãng (plan mục 1). Dữ liệu mẫu cần **giống thật** để demo thuyết phục, và **luôn còn hạn** vào ngày demo. Tài liệu này ghi dữ liệu lấy từ đâu, phần nào phải tự sinh, và sinh theo công thức gì. Việc viết script sinh dữ liệu là commit 9 của plan.
+Đề tài không yêu cầu gọi API đặt chỗ thật của hãng (plan mục 1). Dữ liệu mẫu cần **giống thật** để demo thuyết phục, và **luôn còn hạn** vào ngày demo. Tài liệu này ghi dữ liệu lấy từ đâu, phần nào phải tự sinh, và sinh theo công thức gì. Toàn bộ dữ liệu do [db/seed.sql](../db/seed.sql) sinh ra khi chạy `make db`.
 
 ## 1. Có nguồn nào không?
 
 | Loại dữ liệu | Có nguồn công khai? | Nguồn chọn | Giấy phép |
 |---|---|---|---|
-| Sân bay (tên, thành phố, mã IATA, tọa độ) | **Có** | [OurAirports](https://github.com/davidmegginson/ourairports-data), file `airports.csv`, cập nhật hằng ngày | Phạm vi công cộng (public domain), dùng tự do |
+| Sân bay (tên, thành phố, mã IATA, tọa độ) | **Có**, nhưng chỉ cần 10 dòng | Tự ghi tay mã, tên, thành phố; đối chiếu được với [OurAirports](https://github.com/davidmegginson/ourairports-data) | Phạm vi công cộng (public domain), dùng tự do |
 | Hãng bay (tên, mã IATA) | Có, nhưng chỉ cần 3 dòng | Tự ghi tay; đây là sự kiện công khai, không cần nguồn có giấy phép | — |
 | Đường bay | Có nhưng **cũ** | [OpenFlights](https://openflights.org/data) có `routes.dat`, nhưng là ảnh chụp khoảng năm 2014 và không còn được duy trì | Open Database License (ODbL): phải ghi nguồn |
 | **Lịch bay** (giờ cất cánh từng ngày) | **Không có nguồn miễn phí dùng được** | — | Các API như Aviationstack, Aviation Edge, Cirium, OAG chủ yếu thu phí cho lịch tương lai, hoặc giới hạn mục đích dùng |
 | **Giá vé** | **Không có** (giá thay đổi theo từng lúc, các hãng không công bố dữ liệu) | Tự sinh, nhưng **chặn trên bằng giá trần của Nhà nước** (mục 4) | — |
 
-Kết luận: lấy **sân bay thật** từ OurAirports, chọn **đường bay thật đang phổ biến**, còn **lịch bay và giá** sinh bằng script theo công thức có căn cứ. Đây cũng là cách các đồ án và hệ thống demo thường làm.
+Kết luận: dùng **sân bay thật** (ghi sẵn trong `db/seed.sql`), chọn **đường bay thật đang phổ biến**, còn **lịch bay và giá** sinh bằng script theo công thức có căn cứ. Đây cũng là cách các đồ án và hệ thống demo thường làm.
 
 Không dùng API lịch bay trả phí vì: cần đăng ký, có giới hạn số lần gọi, có thể không cho dùng ngoài mục đích thử nghiệm, và demo sẽ phụ thuộc vào mạng. Dữ liệu sinh ra thì chạy được offline và lặp lại được.
 
@@ -34,7 +34,7 @@ Không chọn Bamboo Airways vì các nguồn tìm được mâu thuẫn về vi
 
 **12 tuyến, mỗi tuyến bay cả hai chiều**, chọn quanh các điểm trục Hà Nội, TP.HCM, Đà Nẵng, Nha Trang, Phú Quốc mà các nguồn nhắc tới ([Sondax Travel](https://sondaxtravel.com/vietnam-domestic-flights), [Authentik Travel](https://authentiktravel.com/domestic-flights-vietnam)).
 
-Khoảng cách tính bằng công thức haversine (khoảng cách trên mặt cầu giữa hai tọa độ) với bán kính Trái Đất 6371 km. Tọa độ trong bảng là giá trị gần đúng; script lấy tọa độ chính xác từ OurAirports.
+Khoảng cách tính bằng công thức haversine (khoảng cách trên mặt cầu giữa hai tọa độ) với bán kính Trái Đất 6371 km. Khoảng cách chỉ dùng để tính ra thời gian bay và giá trần trong bảng; database không lưu tọa độ hay khoảng cách.
 
 | Tuyến | Khoảng cách (km) | Thời gian bay | Giá trần phổ thông (đ) |
 |---|---|---|---|
@@ -76,19 +76,22 @@ Giá trần chưa gồm thuế giá trị gia tăng và các khoản thu hộ. C
 Giá phổ thông của một chuyến:
 
 ```
-giá = giá trần × hệ số hãng × hệ số giờ bay × hệ số ngày đặt
-      rồi làm tròn đến 10.000 đ, kẹp trong khoảng [25% giá trần, giá trần]
+giá = giá trần × hệ số hãng × (1 + dao động)
+      rồi làm tròn xuống đến 1.000 đ, không vượt giá trần
+
+dao động = ((số ngày Unix của giờ bay × 7 + (mã chuyến % 2) × 3) % 10) / 40
 ```
 
-| Hệ số | Giá trị |
+| Thành phần | Giá trị |
 |---|---|
-| Hãng | `VN` ngẫu nhiên 0,55–0,90; `VJ` 0,30–0,75; `VU` 0,35–0,70 (giữ đúng thứ tự giá thật: Vietnam Airlines đắt nhất) |
-| Giờ bay | Giờ cao điểm 06:00–09:00 và 17:00–20:00: × 1,10; còn lại × 1,00 |
-| Ngày đặt | Chuyến trong 3 ngày tới: × 1,15; từ 14 ngày trở đi: × 0,90; còn lại × 1,00 |
+| Hệ số hãng | `VN` 0,85; `VU` 0,65; `VJ` 0,55 (giữ đúng thứ tự giá thật: Vietnam Airlines đắt nhất) |
+| Dao động | Từ 0% đến 22,5%, đổi theo ngày bay và mã chuyến chẵn hay lẻ |
 
-**Thương gia:** = giá phổ thông × 2,4, làm tròn 10.000 đ. Thông tư 44 chỉ quy định giá trần cho hạng phổ thông nên hạng thương gia không bị kẹp.
+Kết quả so với giá trần: `VN` khoảng 85–100%, `VU` khoảng 65–80%, `VJ` khoảng 55–67%.
 
-Script dùng **hạt giống ngẫu nhiên cố định** (seed), nên chạy lại cho cùng dữ liệu. Cần thiết khi kiểm thử và khi hai người so kết quả.
+**Thương gia:** = giá phổ thông × 2,2, làm tròn xuống đến 1.000 đ. Thông tư 44 chỉ quy định giá trần cho hạng phổ thông nên hạng thương gia không bị chặn.
+
+Công thức **không dùng số ngẫu nhiên**, nên chạy lại trong cùng một ngày cho cùng dữ liệu. Cần thiết khi kiểm thử và khi hai người so kết quả.
 
 ## 5. Lịch bay: sinh theo ngày tương đối
 
@@ -96,12 +99,12 @@ Script dùng **hạt giống ngẫu nhiên cố định** (seed), nên chạy l�
 
 Lý do: dữ liệu với ngày cố định sẽ hết hạn. Hôm nay là 10/12/2026, nếu cố định chuyến trong tuần này thì đến buổi bảo vệ mọi chuyến đã bay, không tìm kiếm hay đặt được.
 
-- Sinh chuyến cho **21 ngày** tính từ ngày chạy script (`make db`). Trước buổi demo chạy lại `make db` là có dữ liệu mới.
-- Mỗi tuyến, mỗi chiều: `VN` 2 chuyến/ngày, `VJ` 2 chuyến/ngày, `VU` 1 chuyến/ngày trên các tuyến của mình.
-- Giờ cất cánh **cố định theo từng số hiệu**, lặp lại mỗi ngày như lịch bay thật (ví dụ `VN213` luôn cất cánh 07:00), trong khoảng 06:00–21:30.
-- Số hiệu: mã hãng + 3 chữ số, mỗi tuyến và chiều một số riêng.
-- Ước tính: khoảng 105 chuyến/ngày × 21 ngày ≈ 2.200 chuyến.
-- Thêm vài chuyến khởi hành trong vòng 24 giờ tới để demo được quy tắc "không được hủy vé phổ thông khi còn dưới 24 giờ".
+- Sinh chuyến cho **21 ngày** kể từ ngày mai (giờ Việt Nam) so với lúc chạy `make db`. Trước buổi demo chạy lại `make db` là có dữ liệu mới.
+- Mỗi tuyến, mỗi chiều: `VN` 2 chuyến/ngày, `VJ` 2 chuyến/ngày, `VU` 2 chuyến/ngày trên các tuyến của mình.
+- Giờ cất cánh **cố định theo từng số hiệu**, lặp lại mỗi ngày như lịch bay thật (ví dụ `VN102` luôn cất cánh 07:00): `VN` 07:00 và 17:00, `VJ` 07:30 và 17:30, `VU` 08:00 và 18:00.
+- Số hiệu: mã hãng + 3 chữ số (102 đến 149), mỗi tuyến, chiều và khung giờ một số riêng.
+- Tổng: 120 chuyến/ngày × 21 ngày = 2.520 chuyến.
+- Quy tắc "không được hủy vé phổ thông khi còn dưới 24 giờ": chạy `make db` sau 08:00 sáng thì các chuyến sáng hôm sau đều còn dưới 24 giờ, đặt vé trên các chuyến đó để demo.
 
 ## 6. Sơ đồ ghế
 
@@ -110,33 +113,30 @@ Lấy cảm hứng từ máy bay thân hẹp Airbus A321 mà các hãng nội đ
 | Hạng | Hàng | Ghế mỗi hàng | Số ghế |
 |---|---|---|---|
 | Thương gia | 1–2 | A, C, D, F (2–2) | 8 |
-| Phổ thông | 3–22 | A, B, C, D, E, F (3–3) | 120 |
+| Phổ thông | 10–15 | A, B, C, D, E, F (3–3) | 36 |
 
-128 ghế/chuyến × 2.200 chuyến ≈ 280.000 dòng trong bảng `seats`. SQLite xử lý thoải mái nếu chèn trong một transaction.
+Không có hàng 3–9. 44 ghế/chuyến × 2.520 chuyến = 110.880 dòng trong bảng `seats`; file database khoảng 10 MB.
 
 Mọi hãng dùng chung sơ đồ này cho đơn giản. Thực tế Vietjet không có khoang thương gia riêng mà bán hạng SkyBoss; ghi rõ khi demo.
 
-## 7. Tài khoản mẫu
+## 7. Tài khoản để demo
 
-Script tạo sẵn:
-
-| Tài khoản | Vai trò | Mật khẩu |
-|---|---|---|
-| Từ biến `ADMIN_USERNAME` trong `.env` | Quản trị (tạo sự kiện trễ/hủy chuyến) | Từ `ADMIN_PASSWORD` trong `.env`, không ghi vào Git |
-| `demo1`, `demo2` | Người dùng thường, để demo hai client tranh cùng một ghế | Từ `.env` |
+`make db` không tạo sẵn tài khoản nào. Đăng ký bằng client, ví dụ `demo1`, `demo2` để demo hai client tranh cùng một ghế. Tài khoản quản trị: đăng ký rồi đặt `is_admin = 1` trong database (lệnh ở README).
 
 ## 8. Cách script hoạt động
 
-1. Tải `airports.csv` từ OurAirports một lần, lưu vào `data/airports.csv` cùng dòng ghi nguồn. Lọc `iso_country = VN` và 10 mã IATA ở mục 3.
-2. Tạo database mới từ `db/schema.sql`.
-3. Chèn hãng, sân bay, chuyến, giá, ghế, tài khoản mẫu trong **một transaction**.
-4. Đặt `PRAGMA user_version` bằng phiên bản lược đồ (decisions.md, ADR-007).
+`make db` xóa `build/flight.db` cũ, tạo bảng từ `db/schema.sql`, rồi chạy `db/seed.sql`:
 
-Script viết bằng Python 3 (chỉ dùng thư viện chuẩn `csv`, `sqlite3`, `random`, `math`). Đây là công cụ phụ trợ, không phải phần lập trình mạng, nên không bị giới hạn bởi quy tắc chỉ dùng hàm trong code mẫu.
+1. Chèn 3 hãng và 10 sân bay.
+2. Tạo các bảng tạm: tuyến (nhân đôi theo chiều ngược lại), hệ số hãng, khung giờ, 21 ngày, mốc 00:00 hôm nay theo giờ Việt Nam.
+3. Ghép các bảng tạm để chèn chuyến bay, rồi giá phổ thông và giá thương gia.
+4. Chèn ghế cho mọi chuyến theo sơ đồ ở mục 6, rồi xóa các bảng tạm.
+
+Script chỉ dùng SQL, chạy bằng công cụ dòng lệnh `sqlite3`; không cần mạng hay thư viện ngoài.
 
 ## 9. Nguồn
 
-- OurAirports: [github.com/davidmegginson/ourairports-data](https://github.com/davidmegginson/ourairports-data) (public domain).
+- OurAirports: [github.com/davidmegginson/ourairports-data](https://github.com/davidmegginson/ourairports-data) (public domain; để đối chiếu mã và tên sân bay).
 - OpenFlights: [openflights.org/data](https://openflights.org/data) (ODbL; dữ liệu đường bay cũ, chỉ để tham khảo).
 - Giá trần: Thông tư 44/2024/TT-BGTVT, qua [Thư viện Pháp luật](https://thuvienphapluat.vn/chinh-sach-phap-luat-moi/vn/ho-tro-phap-luat/chinh-sach-moi/76333/gia-tran-ve-may-bay-noi-dia-hang-pho-thong-tu-ngay-01-01-2025) và [Đại biểu Nhân dân](https://daibieunhandan.vn/bo-giao-thong-van-tai-quy-dinh-tran-gia-ve-may-bay-noi-dia-tu-112025-post398367.html).
 - Hãng và đường bay nội địa: [Vietnam Tourism](https://www.vietnamtourism.com/en/domestic-flights-in-vietnam-vietjet-vs-bamboo-vs-vietnam-airlines-honestly-compared), [Sondax Travel](https://sondaxtravel.com/vietnam-domestic-flights), [Authentik Travel](https://authentiktravel.com/domestic-flights-vietnam).

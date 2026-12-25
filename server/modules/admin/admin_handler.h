@@ -1,0 +1,14 @@
+// include guard
+#ifndef SERVER_MODULES_ADMIN_ADMIN_HANDLER_H
+#define SERVER_MODULES_ADMIN_ADMIN_HANDLER_H
+
+// Tầng giao thức của module admin: đọc trường, gọi nghiệp vụ (admin.h) và gửi phản hồi.
+// Chỉ dispatch.c gọi các hàm handle; fields[0] là tên lệnh, fields[1] là request id.
+
+#include <stddef.h>
+#include "response.h"
+
+// ADMIN_FLIGHT|<id>|<flight id>|<DELAY/RESCHEDULE/CANCEL>|[giờ đi mới]|<lý do>
+void admin_handle_flight(client_t *client, const request_t *request, char *fields[], size_t field_count);
+
+#endif

@@ -65,9 +65,10 @@ status_t payment_parse_query_response(const char *hash_secret, const char *json,
 // không dùng được), STATUS_INVALID_VALUE, STATUS_INTERNAL_ERROR.
 status_t payment_query(const char *txn_ref, int64_t created_at, int64_t amount, payment_query_result_t *result);
 
-// Việc nền, đăng ký với scheduler mỗi 60 giây (docs/business-rules.md mục 3.4): hỏi VNPAY về các đơn VERIFYING rồi
-// chốt đơn: đã trả -> PAID và cấp vé; lỗi hoặc không có giao dịch -> FAILED hoặc EXPIRED và nhả ghế; chưa rõ -> giữ.
-// Mỗi lần chạy hỏi tối đa 10 đơn để không làm trễ việc nền khác. Lỗi mạng chỉ ghi log, lần sau hỏi lại.
+// Việc nền, đăng ký với scheduler (docs/business-rules.md mục 3.4): hỏi VNPAY về các đơn VERIFYING rồi chốt đơn:
+// đã trả -> PAID và cấp vé; lỗi hoặc không có giao dịch -> FAILED hoặc EXPIRED và nhả ghế; chưa rõ -> giữ.
+// Mỗi giao dịch được hỏi nhiều nhất 60 giây một lần, mỗi lần chạy tối đa 10 đơn để không làm trễ việc nền khác.
+// Lỗi mạng chỉ ghi log, lần sau hỏi lại.
 void payment_reconcile_orders(void);
 
 // ---------- IPN và Return URL (docs/business-rules.md mục 3.4) ----------
@@ -78,7 +79,8 @@ void payment_reconcile_orders(void);
 // và nhả ghế; thành công cho đơn không còn chờ -> không cấp vé, tạo yêu cầu hoàn tiền. query là phần sau '?', chưa giải mã.
 void payment_handle_ipn(const char *query, http_response_t *response);
 
-// Xử lý GET /vnpay/return: trang HTML cho trình duyệt của khách. Chỉ hiển thị, không đổi trạng thái đơn.
+// Xử lý GET /vnpay/return: trang HTML cho trình duyệt của khách. Không bao giờ cấp vé hay chốt đơn; nếu chữ ký đúng và
+// VNPAY báo thành công thì đơn PENDING_PAYMENT sang VERIFYING, để việc nền hỏi querydr ngay thay vì chờ hết hạn giữ ghế.
 void payment_render_return(const char *query, http_response_t *response);
 
 // Định tuyến cho server/core/http.c: /vnpay/ipn, /vnpay/return, còn lại 404.
