@@ -9,7 +9,7 @@
 #define MAX_LINE_SIZE 4096         // một dòng giao thức
 #define MAX_FIELD_COUNT 64              // số trường tối đa trên một dòng
 #define RECV_BUFFER_SIZE 8192      // gấp đôi một dòng, chứa phần dư khi một lần recv nhận nhiều dòng
-#define COMMAND_NAME_SIZE 16       // tên lệnh/loại tin đẩy tối đa 15 byte (dài nhất hiện có: NOTIFICATIONS, 13)
+#define COMMAND_NAME_SIZE 16       // tên lệnh/loại tin đẩy tối đa 15 byte (dài nhất hiện có: FORGOT_PASSWORD, 15)
 #define REQUEST_ID_SIZE 11         // request id 1..2147483647, tối đa 10 chữ số
 #define RESPONSE_CODE_SIZE 4       // mã phản hồi 3 chữ số
 #define PEER_ADDRESS_SIZE 48       // "255.255.255.255:65535" là 21 byte; dư cho IPv6 sau này
@@ -20,8 +20,12 @@
 #define MIN_PASSWORD_LEN 8         // docs/business-rules.md
 #define EMAIL_SIZE 255             // email dài nhất 254 byte theo RFC 5321
 #define PASSWORD_SIZE 129          // tối đa 128 byte, chặn mật khẩu khổng lồ
+#define RESET_CODE_SIZE 7          // mã đặt lại mật khẩu gồm 6 chữ số
 #define FULL_NAME_SIZE 151         // 150 byte, khoảng 50 chữ tiếng Việt có dấu
+#define TITLE_SIZE 4               // danh xưng: "MR" hoặc "MS"
+#define DATE_SIZE 11               // ngày dạng "YYYY-MM-DD"
 #define IDENTITY_NUMBER_SIZE 21          // CCCD 12 số, hộ chiếu tối đa khoảng 9-20 ký tự
+#define MIN_CONTACT_PHONE_DIGITS 8  // số liên hệ khi đặt vé; số Việt Nam có 10 chữ số, số nước ngoài có thể ngắn hơn
 #define PHONE_NUMBER_SIZE 21              // E.164 tối đa 15 chữ số, dư cho dấu '+'
 
 // Chuyến bay, đơn và vé
@@ -49,6 +53,6 @@
 #define PAYMENT_URL_SIZE 2048      // link VNPAY thường 600-1000 byte
 #define STATUS_TEXT_SIZE 256       // trường text trong phản hồi
 
-#define MAX_CLIENTS 64
+#define MAX_CLIENTS 2000
 
 #endif
