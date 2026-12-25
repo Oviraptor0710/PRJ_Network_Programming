@@ -19,7 +19,7 @@
 
 struct cc_client {
     int fd;
-    bool connected;
+    _Atomic bool connected;          // cc_is_connected đọc từ luồng khác mà không cần khóa
     pthread_t receiver;
     bool receiver_started;
     cc_push_fn on_push;
@@ -43,6 +43,14 @@ struct cc_client {
     int hold_seconds;
     int64_t clock_offset;
     bool closed_notified;
+
+    // Để kết nối lại (cc_reconnect)
+    char host[256];
+    int port;
+    char client_name[32];
+    char token[TOKEN_HEX_SIZE];      // rỗng: không có phiên để RESUME
+    bool reconnecting;
+    pthread_t reconnecting_thread;   // chỉ luồng này được gửi yêu cầu khi reconnecting
 };
 
 // ---------- Dòng và phản hồi ----------
@@ -146,6 +154,12 @@ static void handle_line(cc_client_t *client, const char *text) {
     cc_line_t line = { NULL, { NULL }, 0 };
     if (!line_parse(&line, text)) return;   // dòng sai cú pháp: bỏ qua (server không bao giờ gửi)
     if (strcmp(line.fields[0], "PUSH") == 0) {
+        // Bị đẩy ra vì đăng nhập ở nơi khác: bỏ token để không tự kết nối lại rồi đẩy ngược kết nối kia
+        if (line.count >= 3 && strcmp(line.fields[1], "SESSION") == 0 && strcmp(line.fields[2], "KICKED") == 0) {
+            pthread_mutex_lock(&client->state_mutex);
+            client->token[0] = '\0';
+            pthread_mutex_unlock(&client->state_mutex);
+        }
         // Loại tin không biết vẫn đến hàm gọi lại; giao diện tự bỏ qua (protocol.md mục 8)
         if (client->on_push != NULL && line.count >= 2) {
             client->on_push((const char *const *)line.fields, line.count, client->user);
@@ -164,12 +178,12 @@ static void *receiver_thread(void *argument) {
     char buffer[RECV_BUFFER_SIZE];
     char line[MAX_LINE_SIZE + 1];
 
-    for (;;) {
+    while (1) {
         size_t free_size = framer_free_size(&framer);
         ssize_t count = recv(client->fd, buffer, free_size, 0);
         if (count <= 0) break;
         if (framer_feed(&framer, buffer, (size_t)count) != STATUS_OK) break;
-        for (;;) {
+        while (1) {
             size_t length;
             framer_result_t result = framer_next_line(&framer, line, sizeof(line), &length);
             if (result == FRAMER_NEED_MORE_DATA) break;
@@ -227,8 +241,22 @@ static int open_tcp(const char *host, int port) {
     return fd;
 }
 
+// Bỏ kết nối cũ (đã rớt hoặc im lặng) để mở kết nối mới: đánh thức yêu cầu đang chờ, đợi nó xong rồi mới đóng socket
+static void drop_connection(cc_client_t *client) {
+    pthread_mutex_lock(&client->state_mutex);
+    if (client->fd != -1) shutdown(client->fd, SHUT_RDWR);
+    pthread_mutex_unlock(&client->state_mutex);
+    pthread_mutex_lock(&client->request_mutex);
+    cc_close(client);
+    pthread_mutex_unlock(&client->request_mutex);
+}
+
 int cc_connect(cc_client_t *client, const char *host, int port, const char *client_name) {
     if (client->connected) return -2;
+    drop_connection(client);   // kết nối trước do server đóng: luồng nhận và socket cũ còn chưa được dọn
+    if (host != client->host) snprintf(client->host, sizeof(client->host), "%s", host);
+    if (client_name != client->client_name) snprintf(client->client_name, sizeof(client->client_name), "%s", client_name);
+    client->port = port;
     // send() vào socket đã đóng không được giết cả chương trình: dùng MSG_NOSIGNAL; thêm bỏ qua SIGPIPE cho chắc
     signal(SIGPIPE, SIG_IGN);
 
@@ -270,6 +298,51 @@ int cc_connect(cc_client_t *client, const char *host, int port, const char *clie
     return 0;
 }
 
+bool cc_has_session(cc_client_t *client) {
+    pthread_mutex_lock(&client->state_mutex);
+    bool has_session = client->token[0] != '\0';
+    pthread_mutex_unlock(&client->state_mutex);
+    return has_session;
+}
+
+// Một lần thử: kết nối, HELLO rồi RESUME
+static cc_reconnect_t try_reconnect(cc_client_t *client, cc_response_t *session) {
+    drop_connection(client);
+    if (cc_connect(client, client->host, client->port, client->client_name) != 0) return CC_RECONNECT_FAILED;
+
+    char token[TOKEN_HEX_SIZE];
+    pthread_mutex_lock(&client->state_mutex);
+    memcpy(token, client->token, sizeof(token));
+    pthread_mutex_unlock(&client->state_mutex);
+    if (token[0] == '\0') return CC_RECONNECT_LOGIN_REQUIRED;
+
+    const char *args[] = { token };
+    if (cc_request(client, "RESUME", args, 1, session, CC_REQUEST_TIMEOUT_SECONDS) != 0) return CC_RECONNECT_FAILED;
+    if (session->code == 100) return CC_RECONNECT_OK;
+    bool is_rejected = session->code == STATUS_SESSION_INVALID;
+    cc_response_free(session);
+    return is_rejected ? CC_RECONNECT_LOGIN_REQUIRED : CC_RECONNECT_FAILED;
+}
+
+cc_reconnect_t cc_reconnect(cc_client_t *client, cc_response_t *session) {
+    memset(session, 0, sizeof(*session));
+    pthread_mutex_lock(&client->state_mutex);
+    client->reconnecting = true;
+    client->reconnecting_thread = pthread_self();
+    pthread_mutex_unlock(&client->state_mutex);
+
+    cc_reconnect_t result = CC_RECONNECT_FAILED;
+    for (int attempt = 0; attempt < CC_RECONNECT_ATTEMPTS && result == CC_RECONNECT_FAILED; attempt++) {
+        if (attempt > 0) sleep(CC_RECONNECT_DELAY_SECONDS);
+        result = try_reconnect(client, session);
+    }
+
+    pthread_mutex_lock(&client->state_mutex);
+    client->reconnecting = false;
+    pthread_mutex_unlock(&client->state_mutex);
+    return result;
+}
+
 bool cc_is_connected(const cc_client_t *client) {
     return client->connected;
 }
@@ -298,6 +371,18 @@ static bool send_all(cc_client_t *client, const char *data, size_t size) {
     return ok;
 }
 
+// Nhớ token sau LOGIN/RESUME, bỏ token sau LOGOUT hoặc khi server từ chối nó. Gọi khi đang giữ state_mutex.
+static void remember_session(cc_client_t *client, const char *command, const cc_response_t *response) {
+    bool is_resume = strcmp(command, "RESUME") == 0;
+    if (response->code == 100 && (is_resume || strcmp(command, "LOGIN") == 0)) {
+        snprintf(client->token, sizeof(client->token), "%s", cc_field(response, 3));
+    }
+    else if ((response->code == 100 && strcmp(command, "LOGOUT") == 0)
+             || (is_resume && response->code == STATUS_SESSION_INVALID)) {
+        client->token[0] = '\0';
+    }
+}
+
 int cc_request(cc_client_t *client, const char *command, const char *const args[], size_t arg_count,
                cc_response_t *response, int timeout_seconds) {
     memset(response, 0, sizeof(*response));
@@ -305,7 +390,8 @@ int cc_request(cc_client_t *client, const char *command, const char *const args[
 
     pthread_mutex_lock(&client->request_mutex);
     pthread_mutex_lock(&client->state_mutex);
-    if (!client->connected) {
+    bool is_blocked = client->reconnecting && !pthread_equal(client->reconnecting_thread, pthread_self());
+    if (!client->connected || is_blocked) {
         pthread_mutex_unlock(&client->state_mutex);
         pthread_mutex_unlock(&client->request_mutex);
         return -2;
@@ -344,6 +430,7 @@ int cc_request(cc_client_t *client, const char *command, const char *const args[
         if (client->complete) {
             *response = client->pending;
             memset(&client->pending, 0, sizeof(client->pending));
+            remember_session(client, command, response);
             result = 0;
         }
         pthread_mutex_unlock(&client->state_mutex);
