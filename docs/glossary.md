@@ -87,7 +87,7 @@ Vì sao không đáng tin bằng IPN: tin này đi qua người dùng, nên serv
 - Người dùng có thể đóng trình duyệt hoặc mất mạng trước khi về, nên server không nhận được gì dù tiền đã bị trừ.
 - Địa chỉ nằm trên thanh địa chỉ nên người dùng có thể tự gõ giả một địa chỉ "thành công".
 
-Vì vậy server chỉ dùng Return URL để hiển thị. Việc cấp vé, giữ hay nhả ghế dựa vào IPN và `querydr`. IPN do máy chủ VNPAY gọi thẳng vào server, người dùng không can thiệp được, và VNPAY còn gọi lại nếu chưa được trả lời.
+Vì vậy server không cấp vé dựa vào Return URL; trang này chỉ để hiển thị và nhắc server hỏi lại VNPAY sớm hơn. Việc cấp vé, giữ hay nhả ghế dựa vào IPN và `querydr`. IPN do máy chủ VNPAY gọi thẳng vào server, người dùng không can thiệp được, và VNPAY còn gọi lại nếu chưa được trả lời.
 
 **`querydr`**
 API của VNPAY để *hỏi lại* trạng thái một giao dịch. Dùng khi IPN không đến hoặc chưa rõ kết quả.
@@ -99,7 +99,7 @@ Việc server tự hỏi VNPAY kết quả thật của những đơn chưa rõ 
 Trạng thái đơn hàng: đã gửi sang VNPAY nhưng chưa biết kết quả. Luồng nền sẽ gọi `querydr` cho các đơn này.
 
 **`vnp_TmnCode`, `vnp_HashSecret`**
-Mã merchant và khóa bí mật do VNPAY cấp. Khóa bí mật dùng để ký (băm) dữ liệu, giúp xác nhận tin đúng do VNPAY gửi. Plan ghi hiện chưa có.
+Mã merchant và khóa bí mật do VNPAY cấp. Khóa bí mật dùng để ký (băm) dữ liệu, giúp xác nhận tin đúng do VNPAY gửi.
 
 **Merchant**
 Bên bán hàng đăng ký với VNPAY để nhận tiền, ở đây là ứng dụng đặt vé.

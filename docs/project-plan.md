@@ -1,5 +1,7 @@
 # Kế hoạch phát triển ứng dụng đặt vé máy bay bằng C
 
+> **Cập nhật 25/12/2026:** thanh toán dùng lại VNPAY Sandbox (ADR-017 của [decisions.md](decisions.md)). Ngày 24/12/2026 từng bỏ VNPAY trong một ngày (ADR-015), nay không còn hiệu lực.
+
 - **Thời lượng:** 2 tuần, từ **Thứ Năm 10/12/2026** đến **Thứ Tư 23/12/2026**.
 - **Nhịp làm việc:** 14–15 commit có nội dung mỗi tuần trên toàn nhóm (2 người).
 - **Trạng thái ngày 10/12/2026:** đã xong commit 1–3 (môi trường, điều kiện VNPAY Sandbox, spike đường HTTPS công khai qua ngrok ngày 30/11). **Chưa có** merchant sandbox (`vnp_TmnCode`, `vnp_HashSecret`).
@@ -48,7 +50,7 @@ bảng online user_id → kết nối (online_mutex) · khóa nghiệp vụ gh�
 
 ### Cấu trúc module
 
-Server là modular monolith: một module nền tảng `core/` (mạng, ghép bản tin, log, database, mật mã, cấu hình, luồng nền; việc chọn handler theo tên lệnh dùng `if / else if` ở `server/dispatch.c`) và các module tính năng `auth`, `flight`, `booking`, `payment`, `notify`, `mailer`, mỗi module gồm handler → service → repo. Module tính năng gọi `core`, `core` không gọi ngược; không có vòng phụ thuộc giữa các module. Chi tiết, sơ đồ và phân công theo module: [architecture.md](architecture.md).
+Server là modular monolith: một module nền tảng `core/` (mạng, ghép bản tin, log, database, mật mã, cấu hình, luồng nền; việc chọn handler theo tên lệnh dùng `if / else if` ở `server/dispatch.c`) và các module tính năng `auth`, `flight`, `booking`, `payment`, `notify`, `mailer`, mỗi module gồm handler → nghiệp vụ → repo, mỗi tầng là file riêng. Module tính năng gọi `core`, `core` không gọi ngược; không có vòng phụ thuộc giữa các module. Chi tiết, sơ đồ và phân công theo module: [architecture.md](architecture.md).
 
 ### Lý do chọn pthread và các mô hình đã cân nhắc
 
