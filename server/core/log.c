@@ -19,17 +19,24 @@ typedef struct {
 static const redact_rule_t REDACT_RULES[] = {
     { "REGISTER", false, 4 },   // password
     { "LOGIN",    false, 3 },   // password
+    { "CHANGE_PASSWORD", false, 2 },   // mật khẩu cũ
+    { "CHANGE_PASSWORD", false, 3 },   // mật khẩu mới
     { "RESUME",   false, 2 },   // token
+    { "RESET_PASSWORD", false, 3 },   // mã gửi qua email
+    { "RESET_PASSWORD", false, 4 },   // password
+    { "UPDATE_PROFILE", false, 7 },   // số giấy tờ
     { "LOGIN",    true,  7 },   // token
     { "RESUME",   true,  7 },   // token
+    { "PROFILE",  true,  11 },  // số giấy tờ
     { "PAY",      true,  4 },   // link thanh toán VNPAY
     { "TICKET",   true,  7 }    // số giấy tờ
 };
 
-// BOOK|<id>|<hạng>|<email>|<flight đi>|<flight về>|<n>| rồi n nhóm 5 trường hành khách.
-// Số giấy tờ là trường thứ 3 của nhóm, nên hành khách thứ k (đếm từ 0) ở trường 9 + 5k.
-#define BOOK_FIRST_DOCUMENT_INDEX 9
-#define BOOK_PASSENGER_FIELD_COUNT 5
+// BOOK|<id>|<hạng>|<email>|<điện thoại>|<flight đi>|<flight về>|<n>| rồi n nhóm 6 trường hành khách.
+// Số giấy tờ là trường thứ 4 của nhóm, nên hành khách thứ k (đếm từ 0) ở trường 11 + 6k.
+#define BOOK_FIXED_FIELD_COUNT 8
+#define BOOK_FIRST_DOCUMENT_INDEX 11
+#define BOOK_PASSENGER_FIELD_COUNT 6
 
 static FILE *log_file = NULL;
 static pthread_mutex_t log_mutex = PTHREAD_MUTEX_INITIALIZER;
@@ -193,7 +200,10 @@ static bool request_shape_is_valid(const char *command, const char *line) {
     size_t expected = 0;
     if (strcasecmp(command, "LOGIN") == 0) expected = 4;
     else if (strcasecmp(command, "REGISTER") == 0) expected = 6;
+    else if (strcasecmp(command, "CHANGE_PASSWORD") == 0) expected = 4;
     else if (strcasecmp(command, "RESUME") == 0) expected = 3;
+    else if (strcasecmp(command, "RESET_PASSWORD") == 0) expected = 5;
+    else if (strcasecmp(command, "UPDATE_PROFILE") == 0) expected = 8;
     else if (strcasecmp(command, "BOOK") != 0) return true;   // lệnh không có bí mật
 
     long number;
@@ -201,9 +211,9 @@ static bool request_shape_is_valid(const char *command, const char *line) {
     size_t actual = count_fields(line);
     if (expected != 0) return actual == expected;
 
-    // BOOK: 7 + 5n trường, n ở trường 6
-    if (!field_is_number(line, 6, &number) || number < 1 || number > 9) return false;
-    return actual == 7 + BOOK_PASSENGER_FIELD_COUNT * (size_t)number;
+    // BOOK: 8 + 6n trường, n ở trường 7
+    if (!field_is_number(line, 7, &number) || number < 1 || number > 9) return false;
+    return actual == BOOK_FIXED_FIELD_COUNT + BOOK_PASSENGER_FIELD_COUNT * (size_t)number;
 }
 
 void log_redact(const char *command, bool is_response, const char *line, char *out, size_t out_size) {
