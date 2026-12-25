@@ -115,7 +115,10 @@ static void add_ticket(sqlite3 *db, int order_id, int passenger_id, int flight_i
 static int far_flight, near_flight, third_flight, other_route_flight, cancelled_flight, soon_flight;
 
 static void create_fixture(void) {
+    // Xóa cả file WAL: file WAL cũ còn sót sẽ bị SQLite đọc lẫn vào database mới
     remove(TEST_DB_PATH);
+    remove(TEST_DB_PATH "-wal");
+    remove(TEST_DB_PATH "-shm");
     sqlite3 *db = NULL;
     if (sqlite3_open(TEST_DB_PATH, &db) != SQLITE_OK) {
         printf("không tạo được %s\n", TEST_DB_PATH);
@@ -199,6 +202,7 @@ static void test_listing(void) {
     check_text("BOOKINGS loại", bookings[0].trip_type, "ONE_WAY");
     check_text("BOOKINGS from", bookings[0].origin, "HAN");
     check_text("BOOKINGS trạng thái đơn", bookings[0].latest_order_status, "PAID");
+    check_int("BOOKINGS không có đơn chờ trả tiền", (long long)bookings[0].payable_order_id, 0);
     check_true("BOOKINGS giờ đi là chuyến sớm nhất (còn 2 giờ)", bookings[0].depart_at < (long long)time(NULL) + 3 * HOUR);
 
     check_status("BOOKINGS người khác", booking_list(OTHER_USER, bookings, 8, &count), STATUS_OK);
@@ -273,6 +277,8 @@ static void test_cancel(void) {
     check_text("ghế được nhả", text, "AVAILABLE");
     check_int("có một yêu cầu hoàn", query_int("SELECT COUNT(*) FROM refunds WHERE amount = 500000 AND fee = 500000 "
                                               "AND reason = 'USER_CANCEL' AND status = 'REQUESTED' AND payment_id = 1"), 1);
+    check_int("chưa có thông báo REFUND khi VNPAY chưa trả lời",
+              query_int("SELECT COUNT(*) FROM notifications WHERE user_id = 1 AND kind = 'REFUND'"), 0);
     check_status("CANCEL lần hai", booking_cancel(ME, "0000000000001", &result), STATUS_TICKET_STATE_INVALID);
     check_int("lần hai không thêm yêu cầu hoàn", query_int("SELECT COUNT(*) FROM refunds"), 1);
 
@@ -326,6 +332,17 @@ static void test_change(void) {
     char text[64];
     query_text("SELECT status FROM orders WHERE kind = 'CHANGE' ORDER BY id DESC LIMIT 1", text, sizeof(text));
     check_text("đơn CHANGE ở HOLD", text, "HOLD");
+    booking_summary_t bookings[8];
+    size_t booking_count = 0;
+    check_status("BOOKINGS khi có đơn chờ trả", booking_list(ME, bookings, 8, &booking_count), STATUS_OK);
+    check_int("BOOKINGS trả mã đơn chờ trả tiền", (long long)bookings[0].payable_order_id,
+              query_int("SELECT MAX(id) FROM orders WHERE kind = 'CHANGE'"));
+    check_int("BOOKINGS trả số tiền đơn chờ trả", (long long)bookings[0].payable_amount, 550000);
+    check_int("BOOKINGS trả hạn giữ ghế", (long long)bookings[0].payable_expires_at, result.hold_expires_at);
+    run_sql(db_get(), "UPDATE orders SET status = 'PENDING_PAYMENT' WHERE kind = 'CHANGE' AND status = 'HOLD'");
+    check_status("BOOKINGS khi đơn đã có link", booking_list(ME, bookings, 8, &booking_count), STATUS_OK);
+    check_true("BOOKINGS: đơn PENDING_PAYMENT vẫn trả tiền được", bookings[0].payable_order_id != 0);
+    run_sql(db_get(), "UPDATE orders SET status = 'HOLD' WHERE kind = 'CHANGE' AND status = 'PENDING_PAYMENT'");
     check_int("ghế mới đang giữ cho đơn", query_int("SELECT COUNT(*) FROM seats WHERE status = 'HELD' AND hold_order_id IS NOT NULL"), 1);
     query_text("SELECT status FROM tickets WHERE ticket_no = '0000000000008'", text, sizeof(text));
     check_text("vé cũ giữ nguyên khi chưa thanh toán", text, "ISSUED");
@@ -386,6 +403,22 @@ static void test_airline_change(void) {
     check_true("đổi xong ngay", !result.payment_required);
 }
 
+static void test_booking_contact(void) {
+    check_status("BOOKING_CONTACT email sai", booking_update_contact(ME, "AAAAAA", "sai", "0912345678"), STATUS_INVALID_VALUE);
+    check_status("BOOKING_CONTACT điện thoại ngắn", booking_update_contact(ME, "AAAAAA", "moi@x.vn", "12345"), STATUS_INVALID_VALUE);
+    check_status("BOOKING_CONTACT mã sai độ dài", booking_update_contact(ME, "AAA", "moi@x.vn", "0912345678"), STATUS_INVALID_VALUE);
+    check_status("BOOKING_CONTACT đặt chỗ của người khác", booking_update_contact(ME, "BBBBBB", "moi@x.vn", "0912345678"), STATUS_TICKET_NOT_FOUND);
+    check_status("BOOKING_CONTACT không tồn tại", booking_update_contact(ME, "ZZZZZZ", "moi@x.vn", "0912345678"), STATUS_TICKET_NOT_FOUND);
+
+    check_status("BOOKING_CONTACT hợp lệ", booking_update_contact(ME, "AAAAAA", "lienhe@x.vn", "+84987654321"), STATUS_OK);
+
+    booking_summary_t bookings[8];
+    size_t count = 0;
+    check_status("BOOKINGS sau khi sửa liên hệ", booking_list(ME, bookings, 8, &count), STATUS_OK);
+    check_text("BOOKINGS contact_email mới", bookings[0].contact_email, "lienhe@x.vn");
+    check_text("BOOKINGS contact_phone mới", bookings[0].contact_phone, "+84987654321");
+}
+
 int main(void) {
     create_fixture();
     if (db_init(TEST_DB_PATH) != 0) {
@@ -393,6 +426,7 @@ int main(void) {
         return 1;
     }
     test_listing();
+    test_booking_contact();
     test_cancel_quote();
     test_change_quote();
     test_cancel();

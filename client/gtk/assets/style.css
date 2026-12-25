@@ -1,0 +1,329 @@
+/* Giao diện client GTK (xem quy chuẩn tại docs/DESIGN.md và nguồn tại CREDITS.md).
+   GTK 3 chỉ hỗ trợ một phần CSS: không có gap, transform, text-transform. */
+
+/* ---------- Design Tokens (ngữ nghĩa theo Orbit, bảng màu thương hiệu Xanh dương - Navy) ---------- */
+@define-color surface #ffffff;
+@define-color canvas #f8fafc;
+@define-color soft #f1f5f9;
+@define-color line #e2e8f0;
+@define-color line-strong #cbd5e1;
+@define-color ink #0f172a;
+@define-color body #334155;
+@define-color muted #64748b;
+
+@define-color blue #2563eb;
+@define-color blue-dark #1d4ed8;
+@define-color blue-soft #eff6ff;
+@define-color blue-tint #dbeafe;
+@define-color blue-border #bfdbfe;
+@define-color indigo #4f46e5;
+
+@define-color success #047857;
+@define-color success-soft #d1fae5;
+@define-color warning #b45309;
+@define-color warning-soft #fef3c7;
+@define-color warning-bg #fffbeb;
+@define-color warning-border #fde68a;
+@define-color critical #dc2626;
+@define-color critical-dark #b91c1c;
+@define-color critical-soft #fee2e2;
+@define-color critical-border #fecaca;
+
+/* ---------- Chữ ---------- */
+window, viewport, .page { background-color: @canvas; color: @ink; }
+.padded { padding: 24px; }
+label { color: inherit; }
+.muted { color: @muted; }
+.small { font-size: 12px; }
+.strong { font-weight: 600; }
+.caption { font-size: 12px; font-weight: 600; color: @muted; }
+.h1 { font-size: 24px; font-weight: bold; }
+.h2 { font-size: 19px; font-weight: bold; }
+.clock { font-size: 21px; font-weight: bold; }
+.airport { font-size: 30px; font-weight: bold; }
+.price { font-size: 22px; font-weight: bold; }
+.total { font-size: 28px; font-weight: bold; }
+.countdown { font-size: 16px; font-weight: 600; color: @warning; background-color: @warning-bg; border: 1px solid @warning-border;
+    border-radius: 12px; padding: 8px 18px; }
+.error-text { color: @critical; }
+.direct { color: #059669; font-size: 12px; font-weight: 600; }
+.code { font-size: 28px; font-weight: bold; letter-spacing: 3px; }
+
+/* ---------- Thanh trên cùng ---------- */
+.topbar { background-color: @surface; border-bottom: 1px solid @line; padding: 0 24px; }
+.logo { background-image: linear-gradient(135deg, @blue, @indigo); color: white; border-radius: 12px; padding: 9px;
+    box-shadow: 0 4px 10px rgba(37,99,235,0.28); }
+.brand { font-size: 19px; font-weight: bold; color: @blue-dark; }
+button.nav { background: none; border: none; border-radius: 0; box-shadow: none; text-shadow: none; color: @muted;
+    font-weight: 600; padding: 20px 13px 17px 13px; border-bottom: 3px solid transparent; }
+button.nav:hover { color: @ink; }
+button.nav.active { color: @blue; border-bottom-color: @blue; }
+button.nav:focus { outline: none; }
+.user { background-color: @soft; border-radius: 18px; padding: 7px 14px; font-weight: 600; color: @body; }
+.badge { background-color: #ef4444; color: white; border-radius: 10px; padding: 0 7px; font-size: 11px; font-weight: bold; }
+.banner { background-color: @warning-bg; color: #92400e; padding: 10px 24px; border-bottom: 1px solid @warning-border; }
+
+/* ---------- Ảnh bìa ---------- */
+.hero, .cover { color: white; background-size: cover; background-position: center; background-repeat: no-repeat; }
+.hero { padding: 32px 28px 36px 28px; background-position: center 15%;
+    background-image: linear-gradient(to bottom, rgba(2,6,23,0.50), rgba(15,23,42,0.22) 55%, rgba(2,6,23,0.55)),
+                      url("resource:///vn/edu/flightbooking/hero.jpg"); }
+.page-hero { color: white; padding: 20px 28px 24px 28px; background-size: cover; background-position: center 22%;
+    background-repeat: no-repeat;
+    background-image: linear-gradient(to bottom, rgba(2,6,23,0.62), rgba(15,23,42,0.34) 55%, rgba(2,6,23,0.68)),
+                      url("resource:///vn/edu/flightbooking/hero.jpg"); }
+.page-hero-title { font-size: 28px; font-weight: bold; color: white; text-shadow: 0 2px 10px rgba(2,6,23,0.40); }
+.page-hero-sub { font-size: 14px; color: @blue-tint; text-shadow: 0 1px 4px rgba(2,6,23,0.35); }
+.page-hero-stat { background-color: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.26); color: white;
+    border-radius: 12px; padding: 4px 12px; font-size: 12px; font-weight: 600; }
+.cover { padding: 48px;
+    background-image: linear-gradient(to bottom, rgba(2,6,23,0.45), rgba(15,23,42,0.18) 45%, rgba(2,6,23,0.78)),
+                      url("resource:///vn/edu/flightbooking/login.jpg"); }
+.headline { font-size: 42px; font-weight: bold; text-shadow: 0 2px 12px rgba(2,6,23,0.45); }
+.headline-accent { font-size: 42px; font-weight: bold; color: #93c5fd; text-shadow: 0 2px 12px rgba(2,6,23,0.45); }
+.tagline { font-size: 16px; color: @line; text-shadow: 0 1px 6px rgba(2,6,23,0.5); }
+.search-card { background-color: @surface; color: @ink; border: 1px solid rgba(255,255,255,0.6); border-radius: 24px;
+    padding: 24px 28px; box-shadow: 0 18px 40px rgba(15,23,42,0.28); }
+
+/* ---------- Điểm đến phổ biến ---------- */
+button.destination { border: none; border-radius: 16px; padding: 18px; color: white; text-shadow: none; box-shadow: none;
+    background-size: cover; background-position: center; background-repeat: no-repeat; }
+button.destination:hover { box-shadow: 0 0 0 3px #60a5fa; }
+button.destination .place { font-size: 21px; font-weight: bold; }
+button.destination .hint { font-size: 12px; color: @line; }
+button.han { background-image: linear-gradient(to top, rgba(0,0,0,0.80), rgba(0,0,0,0.22) 60%, rgba(0,0,0,0)),
+    url("resource:///vn/edu/flightbooking/city-han.jpg"); }
+button.dad { background-image: linear-gradient(to top, rgba(0,0,0,0.80), rgba(0,0,0,0.22) 60%, rgba(0,0,0,0)),
+    url("resource:///vn/edu/flightbooking/city-dad.jpg"); }
+button.sgn { background-image: linear-gradient(to top, rgba(0,0,0,0.80), rgba(0,0,0,0.22) 60%, rgba(0,0,0,0)),
+    url("resource:///vn/edu/flightbooking/city-sgn.jpg"); }
+button.pqc { background-image: linear-gradient(to top, rgba(0,0,0,0.80), rgba(0,0,0,0.22) 60%, rgba(0,0,0,0)),
+    url("resource:///vn/edu/flightbooking/city-pqc.jpg"); }
+
+/* ---------- Khối nội dung ---------- */
+.card { background-color: @surface; color: @ink; border: 1px solid @line; border-radius: 16px; padding: 20px;
+    box-shadow: 0 1px 2px rgba(15,23,42,0.04); }
+
+/* ---------- Thanh lọc tab gạch chân ---------- */
+.filter-bar { background-color: transparent; border: none; border-bottom: 1px solid @line; border-radius: 0; padding: 0; }
+button.filter-tab { background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0; box-shadow: none;
+    text-shadow: none; color: @muted; font-weight: 600; font-size: 13px; padding: 10px 14px; margin-bottom: -1px; }
+button.filter-tab:hover { color: @ink; }
+button.filter-tab.active { color: @ink; border-bottom-color: @blue; }
+button.filter-tab:focus { outline: none; }
+button.filter-tab .tab-count { background-color: @soft; color: @muted; border-radius: 9px; padding: 1px 7px;
+    font-size: 11px; font-weight: 700; }
+button.filter-tab.active .tab-count { background-color: @blue-tint; color: @blue-dark; }
+
+/* ---------- Đơn của tôi ---------- */
+button.booking-item { background-color: @surface; color: @ink; border: 1px solid @line;
+    border-radius: 16px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(15,23,42,0.04); background-image: none;
+    text-shadow: none; font-weight: normal; }
+button.booking-item:hover { border-color: @line-strong; box-shadow: 0 2px 8px rgba(15,23,42,0.06); }
+button.booking-item.selected { background-color: @surface; border: 2px solid @blue; padding: 15px 17px;
+    box-shadow: 0 6px 18px rgba(15,23,42,0.08); }
+button.booking-item:focus { outline: none; }
+.route-code { font-size: 18px; font-weight: bold; color: @ink; }
+.pnr-chip { background-color: @soft; color: @body; border: 1px solid @line; border-radius: 8px; padding: 2px 8px;
+    font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+button.booking-item.selected .pnr-chip { background-color: @blue-soft; border-color: @blue-border; color: @blue-dark; }
+.booking-pay-bar { background-color: @warning-bg; border: 1px solid @warning-border; border-top: none; border-radius: 0 0 14px 14px;
+    padding: 10px 14px; margin: -6px 6px 0 6px; }
+
+.detail-banner { background-color: @surface; border: 1px solid @line; border-radius: 20px;
+    box-shadow: 0 4px 14px rgba(15,23,42,0.06); }
+.detail-cover { color: white; border-radius: 19px 19px 0 0; padding: 20px 24px; background-size: cover;
+    background-position: center; background-repeat: no-repeat;
+    background-image: linear-gradient(120deg, rgba(15,23,42,0.82), rgba(15,23,42,0.35)),
+                      url("resource:///vn/edu/flightbooking/hero.jpg"); }
+.detail-cover-sub { color: @line; font-size: 13px; }
+.detail-meta { padding: 14px 24px; }
+
+/* ---------- Thông báo ---------- */
+.notif-section-title { font-size: 13px; font-weight: 700; color: @muted; margin-top: 6px; margin-bottom: 2px; }
+.notif-card { background-color: @surface; color: @ink; border: 1px solid @line;
+    border-radius: 16px; padding: 16px 20px; box-shadow: 0 1px 2px rgba(15,23,42,0.03); }
+.notif-card.unread { background-color: @surface; border-color: @line-strong; box-shadow: 0 3px 12px rgba(15,23,42,0.07); }
+.notif-icon { border-radius: 12px; min-width: 44px; min-height: 44px; padding: 6px;
+    background-color: @canvas; border: 1px solid @line; }
+.notif-card.unread .notif-icon { background-color: @canvas; border-color: @line-strong; }
+.unread-dot { background-color: @blue; border-radius: 5px; min-width: 8px; min-height: 8px; }
+
+.strip { background-color: @blue-soft; color: #1e40af; border: 1px solid @blue-border; border-radius: 12px; padding: 4px 16px; }
+.facts { background-color: @canvas; border: 1px solid @soft; border-radius: 14px; padding: 14px 18px; }
+.airline-logo { background-color: @surface; border: 1px solid @line; border-radius: 10px; padding: 6px 10px;
+    min-width: 96px; min-height: 36px; }
+.airline { border-radius: 12px; color: white; font-weight: bold; padding: 11px 11px; background-color: @muted; }
+.airline.vn { background-image: linear-gradient(135deg, #0e7490, #155e75); }
+.airline.vj { background-image: linear-gradient(135deg, #ef4444, #b91c1c); }
+.airline.vu { background-image: linear-gradient(135deg, #8b5cf6, #6d28d9); }
+.avatar { background-color: @blue-tint; color: @blue; border-radius: 18px; padding: 10px; }
+
+/* Đường bay giữa giờ đi và giờ đến */
+.dot { background-color: #3b82f6; border-radius: 5px; min-width: 9px; min-height: 9px; }
+.dot.end { background-color: #6366f1; }
+.flight-line { background-image: linear-gradient(to right, #93b4fb, #a5a8f8); min-height: 2px; }
+.flight-line.end { background-image: linear-gradient(to right, #a5a8f8, #c4b5fd); }
+.plane { color: @blue; }
+
+/* Vé điện tử */
+.ticket { background-color: @surface; color: @ink; border: 1px solid @line; border-radius: 22px; box-shadow: 0 6px 18px rgba(15,23,42,0.08); }
+.ticket-head { background-image: linear-gradient(to right, @blue, @indigo 60%, #7c3aed); color: white; border-radius: 21px 21px 0 0;
+    padding: 16px 24px; }
+.ticket-head.off { background-image: linear-gradient(to right, @muted, #94a3b8); }
+.ticket-head .caption { color: rgba(255,255,255,0.85); }
+.ticket-body { padding: 20px 24px; }
+.tear { border-top: 2px dashed @line; }
+.notch { background-color: @canvas; border: 1px solid @line; min-width: 11px; min-height: 22px; }
+.notch.left { border-radius: 0 12px 12px 0; border-left: none; margin-left: -1px; }
+.notch.right { border-radius: 12px 0 0 12px; border-right: none; margin-right: -1px; }
+
+/* Trang thanh toán */
+.payment-state { padding: 32px 36px; border-radius: 22px; box-shadow: 0 6px 18px rgba(15,23,42,0.08); }
+.state-badge { border-radius: 40px; padding: 20px; background-color: @blue-tint; color: @blue; }
+.state-badge.ok { background-color: @success-soft; color: #059669; }
+.state-badge.bad { background-color: @critical-soft; color: @critical; }
+.method { border: 1px solid @blue-border; background-color: @blue-soft; border-radius: 14px; padding: 14px 16px; }
+.method-mark { background-color: @surface; color: @blue-dark; border: 1px solid @blue-border; border-radius: 10px; padding: 10px 12px; font-weight: bold; }
+.city-cover { color: white; border-radius: 21px 21px 0 0; padding: 16px 24px; background-size: cover; background-position: center;
+    background-repeat: no-repeat; background-image: linear-gradient(to top, rgba(0,0,0,0.75), rgba(0,0,0,0.10)),
+    url("resource:///vn/edu/flightbooking/hero.jpg"); }
+.city-cover.han, .detail-cover.han { background-image: linear-gradient(to top, rgba(2,6,23,0.78), rgba(2,6,23,0.18)),
+    url("resource:///vn/edu/flightbooking/city-han.jpg"); }
+.city-cover.dad, .detail-cover.dad { background-image: linear-gradient(to top, rgba(2,6,23,0.78), rgba(2,6,23,0.18)),
+    url("resource:///vn/edu/flightbooking/city-dad.jpg"); }
+.city-cover.sgn, .detail-cover.sgn { background-image: linear-gradient(to top, rgba(2,6,23,0.78), rgba(2,6,23,0.18)),
+    url("resource:///vn/edu/flightbooking/city-sgn.jpg"); }
+.city-cover.pqc, .detail-cover.pqc { background-image: linear-gradient(to top, rgba(2,6,23,0.78), rgba(2,6,23,0.18)),
+    url("resource:///vn/edu/flightbooking/city-pqc.jpg"); }
+.city-cover.cxr, .detail-cover.cxr { background-image: linear-gradient(to top, rgba(2,6,23,0.78), rgba(2,6,23,0.18)),
+    url("resource:///vn/edu/flightbooking/city-cxr.jpg"); }
+.city-cover.dli, .detail-cover.dli { background-image: linear-gradient(to top, rgba(2,6,23,0.78), rgba(2,6,23,0.18)),
+    url("resource:///vn/edu/flightbooking/city-dli.jpg"); }
+.city-cover.hui, .detail-cover.hui { background-image: linear-gradient(to top, rgba(2,6,23,0.78), rgba(2,6,23,0.18)),
+    url("resource:///vn/edu/flightbooking/city-hui.jpg"); }
+.city-cover.hph, .detail-cover.hph { background-image: linear-gradient(to top, rgba(2,6,23,0.78), rgba(2,6,23,0.18)),
+    url("resource:///vn/edu/flightbooking/city-hph.jpg"); }
+.city-cover.vca, .detail-cover.vca { background-image: linear-gradient(to top, rgba(2,6,23,0.78), rgba(2,6,23,0.18)),
+    url("resource:///vn/edu/flightbooking/city-vca.jpg"); }
+.city-cover.vii, .detail-cover.vii { background-image: linear-gradient(to top, rgba(2,6,23,0.78), rgba(2,6,23,0.18)),
+    url("resource:///vn/edu/flightbooking/city-vii.jpg"); }
+
+/* Các bước đặt vé */
+.step-number { background-color: @line; color: @muted; border-radius: 15px; min-width: 30px; min-height: 30px; font-weight: bold; }
+.step-number.active { background-image: linear-gradient(135deg, @blue, @indigo); color: white; }
+.step-number.passed { background-color: @success-soft; color: @success; }
+.step-line { background-color: @line; min-height: 2px; min-width: 60px; }
+
+/* Trạng thái */
+.pill { border-radius: 12px; padding: 3px 11px; font-size: 12px; font-weight: 600; background-color: @soft; color: @body; }
+.pill.ok { background-color: @success-soft; color: @success; }
+.pill.wait { background-color: @warning-soft; color: @warning; }
+.pill.bad { background-color: @critical-soft; color: @critical-dark; }
+
+/* ---------- Nút và ô nhập ---------- */
+button.plain, button.primary, button.link, button.chip, button.danger, button.date, button.round, button.back-btn, button.hero-btn, .dialog-action-area button {
+    background-image: none; box-shadow: none; text-shadow: none; border-radius: 12px; padding: 9px 18px; font-weight: 600; }
+button.back-btn { background-color: @surface; color: @body; border: 1px solid @line-strong; padding: 8px 15px; border-radius: 12px; }
+button.back-btn:hover { background-color: @blue-soft; color: @blue; border-color: #93c5fd; }
+button.hero-btn { background-color: rgba(255,255,255,0.14); color: white; border: 1px solid rgba(255,255,255,0.28);
+    padding: 8px 16px; border-radius: 12px; }
+button.hero-btn:hover { background-color: rgba(255,255,255,0.24); border-color: rgba(255,255,255,0.45); }
+button.hero-btn.accent { background-color: @surface; color: @blue-dark; border-color: @surface; }
+button.hero-btn.accent:hover { background-color: @blue-soft; }
+button.hero-btn:focus { outline-color: white; }
+button.primary { color: white; border: none; padding: 10px 20px; background-image: linear-gradient(to right, @blue, @indigo);
+    box-shadow: 0 4px 12px rgba(59,130,246,0.28); }
+button.primary:hover { background-image: linear-gradient(to right, @blue-dark, #4338ca); }
+button.primary:active { background-image: linear-gradient(to right, #1e40af, #3730a3); }
+button.primary:disabled { background-image: none; background-color: @line-strong; color: #475569; box-shadow: none; }
+button.primary.large { font-size: 16px; border-radius: 16px; padding: 13px 40px; }
+button.plain, button.date, .dialog-action-area button { background-color: @surface; color: @body; border: 1px solid @line-strong; }
+button.plain:hover, button.date:hover, .dialog-action-area button:hover { background-color: @canvas; border-color: #94a3b8; }
+button.date { font-weight: 500; color: @ink; min-height: 26px; padding: 9px 14px; }
+button.date:disabled { background-color: @soft; color: #94a3b8; border-color: @line; }
+button.danger { background-color: @surface; color: @critical; border: 1px solid @critical-border; }
+button.danger:hover { background-color: #fef2f2; }
+button.link { background-color: transparent; border-color: transparent; color: @blue; }
+button.link:hover { background-color: @blue-tint; }
+button.round { background-color: @blue-soft; border: 2px solid @blue-tint; color: @blue; border-radius: 22px; padding: 0;
+    min-width: 40px; min-height: 40px; }
+button.round:hover { background-color: @blue-tint; }
+button.chip { background-color: @surface; color: @ink; border: 1px solid @line; font-weight: normal; padding: 11px 16px; border-radius: 14px; }
+button.chip:hover { border-color: #94a3b8; }
+button.chip.active { background-color: @surface; border-color: @blue; box-shadow: 0 0 0 1px @blue; }
+/* Viền khi chọn nút bằng bàn phím nằm lùi vào 1px; GTK không tự bo viền theo nút nên bán kính là của nút trừ 1px */
+button:focus { outline: 2px solid #60a5fa; outline-offset: -3px; -gtk-outline-radius: 11px; }
+button.nav:focus { -gtk-outline-radius: 0; }
+button.destination:focus, button.primary.large:focus { -gtk-outline-radius: 15px; }
+button.round:focus { -gtk-outline-radius: 21px; }
+button.chip:focus { -gtk-outline-radius: 13px; }
+.segmented button:focus, stackswitcher button:focus { -gtk-outline-radius: 8px; }
+button.seat:focus { -gtk-outline-radius: 8px 8px 4px 4px; }
+button.destination:focus, button.primary:focus { outline-color: white; }
+
+entry, spinbutton, combobox button.combo { min-height: 44px; border-radius: 12px; background-image: none; background-color: @surface; color: @ink;
+    border: 1px solid @line-strong; box-shadow: none; }
+entry { padding: 0 14px; }
+combobox button.combo { padding: 0 14px; text-shadow: none; font-weight: 500; }
+/* Danh sách của ô chọn: dạng danh sách thì GTK mở ngay dưới ô và rộng bằng ô, dạng menu mặc định thì đè lên ô */
+combobox { -GtkComboBox-appears-as-list: 1; }
+window.combo-list { background-color: transparent; }
+window.combo-list scrolledwindow { background-color: @surface; border: 1px solid @line-strong; border-radius: 12px; padding: 6px 0; }
+window.combo-list treeview.view { background-color: transparent; color: @ink; padding: 8px 14px; }
+window.combo-list treeview.view:hover, window.combo-list treeview.view:selected { background-color: @blue-soft; color: @blue; }
+spinbutton entry { border: none; background: none; min-height: 42px; }
+spinbutton button { border: none; background: none; color: @blue; box-shadow: none; }
+spinbutton button:hover { background-color: @blue-soft; }
+entry:focus, spinbutton:focus-within { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,0.25); }
+spinbutton entry:focus { box-shadow: none; }
+
+/* Nhóm lựa chọn kiểu thẻ: một chiều hoặc khứ hồi, đăng nhập hoặc đăng ký, ghế chiều đi hoặc chiều về */
+.segmented, stackswitcher { background-color: @soft; border-radius: 12px; padding: 4px; }
+.segmented button, stackswitcher button { background: none; border: none; box-shadow: none; text-shadow: none; color: @muted;
+    border-radius: 9px; padding: 8px 22px; font-weight: 600; }
+.segmented button:hover, stackswitcher button:hover { color: @ink; }
+.segmented button:checked, stackswitcher button:checked { background-color: @surface; color: @blue; box-shadow: 0 1px 3px rgba(15,23,42,0.18); }
+
+/* ---------- Sơ đồ ghế trong khoang máy bay ---------- */
+.nose { background-image: linear-gradient(to bottom, @line, @canvas); border: 1px solid @line; border-bottom: none; border-radius: 110px 110px 0 0;
+    min-height: 74px; margin: 0 26px; }
+.tail { background-image: linear-gradient(to top, @line, @canvas); border: 1px solid @line; border-top: none; border-radius: 0 0 60px 60px;
+    min-height: 44px; margin: 0 44px; }
+.cabin { background-color: @canvas; border: 1px solid @line; border-radius: 14px; padding: 16px 18px; }
+button.seat { background-image: none; box-shadow: none; text-shadow: none; border-radius: 9px 9px 5px 5px; padding: 0; min-width: 40px;
+    min-height: 38px; font-size: 12px; font-weight: 600; background-color: #f0f9ff; color: #075985; border: 1px solid #bae6fd; }
+button.seat:hover { background-color: #bae6fd; }
+button.seat.taken { background-color: @line; color: #94a3b8; border-color: @line-strong; }
+button.seat.mine { background-color: @blue; color: white; border-color: @blue-dark; box-shadow: 0 0 0 2px #93c5fd; }
+
+/* ---------- Báo ngắn ---------- */
+.toast { background-color: #065f46; color: white; border-radius: 14px; padding: 12px 18px; margin: 76px 20px 20px 20px;
+    box-shadow: 0 8px 20px rgba(15,23,42,0.25); }
+.toast.error { background-color: #991b1b; }
+.toast button { background: none; border: none; box-shadow: none; color: white; padding: 0 4px; }
+
+/* ---------- Lịch ---------- */
+popover.background { background-color: @surface; border-radius: 16px; border: 1px solid @line; padding: 14px; }
+.weekday { color: @muted; font-size: 12px; font-weight: 600; padding: 4px 0; }
+button.day, button.month-arrow { background: none; border: none; box-shadow: none; text-shadow: none; color: @ink; font-weight: 500; padding: 0;
+    min-width: 38px; min-height: 36px; border-radius: 10px; }
+button.day:hover, button.month-arrow:hover { background-color: @blue-tint; color: @blue; }
+button.day:disabled, button.month-arrow:disabled { color: @line-strong; }
+button.day.today { color: @blue; font-weight: bold; }
+button.day.chosen { background-color: @blue; color: white; font-weight: bold; }
+button.day:focus, button.month-arrow:focus { -gtk-outline-radius: 9px; }
+button.month-arrow { font-size: 20px; }
+button.month-title { background: none; border: none; box-shadow: none; text-shadow: none; color: @ink; font-weight: bold; padding: 0 10px;
+    min-height: 36px; border-radius: 10px; }
+button.month-title:hover { background-color: @blue-tint; color: @blue; }
+button.month-title:focus { -gtk-outline-radius: 9px; }
+popover viewport, popover scrollbar, popover scrollbar trough { background: none; border: none; }
+popover scrollbar slider { min-width: 6px; min-height: 36px; border: 3px solid transparent; border-radius: 8px; background-color: @line-strong; }
+popover scrollbar slider:hover { background-color: #94a3b8; }
+
+/* ---------- Hộp thoại ---------- */
+dialog, dialog .dialog-vbox, dialog .dialog-action-area { background-color: @canvas; }
+dialog .dialog-action-area { padding: 12px; }
+dialog .dialog-action-area button { margin: 0 4px; }
+messagedialog label { font-size: 14px; }

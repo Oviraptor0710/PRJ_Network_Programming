@@ -15,24 +15,17 @@ cd /mnt/d/PRJ_Network_Programming
 bash scripts/check-env.sh
 ```
 
-Các công cụ cần dùng: `gcc`, `make`, `gdb`, `pkg-config`, OpenSSL headers và SQLite headers. Công cụ dòng lệnh `sqlite3` hữu ích để xem dữ liệu nhưng không bắt buộc để biên dịch. Nếu thiếu gói trong Ubuntu:
+Các công cụ cần dùng: `gcc`, `make`, `gdb`, `pkg-config`, OpenSSL headers và SQLite headers. Công cụ dòng lệnh `sqlite3` không cần để biên dịch, nhưng cần để tạo database (`make db`). Nếu thiếu gói trong Ubuntu:
 
 ```sh
 sudo apt update
 sudo apt install build-essential gdb pkgconf libssl-dev libsqlite3-dev
-sudo apt install sqlite3  # tùy chọn
+sudo apt install sqlite3 curl   # cần cho make db và make integration
+sudo apt install libgtk-3-dev   # cần cho client GTK
+sudo apt install ibus-unikey ibus-gtk3   # để gõ tiếng Việt trong client GTK
 ```
 
-Script kiểm tra sẽ trả mã lỗi khác 0 khi môi trường còn thiếu thành phần. Chưa có lệnh build project vì mã nguồn chưa được tạo.
-
-## Trạng thái kiểm tra ngày 23/11/2026
-
-- Ubuntu 26.04.1 trên WSL2; project được gắn tại `/mnt/d/PRJ_Network_Programming`.
-- Đã có GCC, GNU Make và GDB.
-- Đã cài `pkgconf`, `libssl-dev` và `libsqlite3-dev`.
-- Công cụ dòng lệnh `sqlite3` chưa cài được do tải gói lỗi; phần build không bị ảnh hưởng.
-
-Xem [điều kiện tích hợp VNPAY Sandbox](docs/vnpay-readiness.md) trước khi triển khai thanh toán.
+Script kiểm tra sẽ trả mã lỗi khác 0 khi môi trường còn thiếu thành phần.
 
 ## Build và chạy
 
@@ -40,17 +33,76 @@ Xem [điều kiện tích hợp VNPAY Sandbox](docs/vnpay-readiness.md) trước
 make db                  # tạo build/flight.db (schema + chuyến bay mẫu 21 ngày kể từ ngày mai)
 make build/server        # server
 make build/client        # client dòng lệnh
-make build/client_gtk    # client GTK 3 (cần: sudo apt install libgtk-3-dev)
-make test                # test đơn vị (cần chạy từ thư mục gốc)
-make integration         # test tích hợp nhiều client, kèm bản ThreadSanitizer (cần sqlite3, curl, openssl)
+make build/client_gtk    # client GTK 3
+make test                # test đơn vị (chạy từ thư mục gốc)
+make integration         # test tích hợp nhiều client, kèm bản ThreadSanitizer (cần sqlite3)
+make load                # test chịu tải: 64 đến 2000 client giả lập (cần python3, khoảng 5 phút)
 ```
 
-Chạy server rồi client (xem `.env.example` cho biến môi trường; thanh toán cần VNPAY_TMN_CODE, VNPAY_HASH_SECRET, VNPAY_RETURN_URL):
+`make load` tự chạy server trên database riêng trong `build/load_test/`, không đụng `build/flight.db` và không gửi email. Đổi tham số bằng `ARGS`:
 
 ```bash
-./build/server 5500                 # cổng TCP; HTTP_PORT (8080) nhận IPN/Return; DISCOVERY_PORT (5501) cho UDP
-./build/client                      # tự tìm server bằng UDP; hoặc ./build/client <host> <cổng>
+make load ARGS="--clients 64,500 --duration 60"         # tự chọn mức và thời gian đo
+make load ARGS="--clients 500 --journal delete"         # tắt WAL để so sánh
+make load ARGS="--repeat 3"                             # mỗi mức đo 3 lần, lấy trung vị
+make load ARGS="--scenario race --clients 64"           # mọi client cùng đặt một ghế
+```
+
+`make db` xóa `build/flight.db` rồi tạo lại, nên tài khoản và vé đã có sẽ mất. Chạy lại `make db` khi `db/schema.sql` thay đổi hoặc khi chuyến bay mẫu đã hết hạn.
+
+Tạo file cấu hình (một lần), rồi chạy server:
+
+```bash
+cp -n .env.example .env
+make run
+```
+
+`make run` build server, nạp `.env` rồi chạy ở cổng `SERVER_PORT` ghi trong đó. Chạy thẳng `./build/server 5500` thì `.env` không được đọc. Để server gửi email, điền `SMTP_USERNAME` và `SMTP_APP_PASSWORD` trong `.env` (viết liền mật khẩu ứng dụng, không có khoảng trắng).
+
+Thanh toán cần `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET` và `VNPAY_RETURN_URL` trong `.env`; thiếu thì server vẫn chạy nhưng lệnh thanh toán báo lỗi 902. Kiểm tra cấu hình bằng `bash scripts/check-vnpay-config.sh`. Cổng `HTTP_PORT` (8080) nhận IPN và Return URL. Cách để VNPAY gọi được vào máy cá nhân: [docs/vnpay-readiness.md](docs/vnpay-readiness.md).
+
+Mở terminal khác để chạy client:
+
+```bash
+./build/client                      # tự tìm server bằng UDP (cổng 5501); hoặc ./build/client <host> <cổng>
 ./build/client_gtk
 ```
 
-Client dòng lệnh: gõ `help`. Tài khoản quản trị: đăng ký rồi `sqlite3 build/flight.db "UPDATE users SET is_admin = 1 WHERE username = 'ten'"`.
+## Đặt vé bằng client dòng lệnh
+
+Gõ `help` để xem mọi lệnh. Ví dụ (thay ngày bay, mã chuyến bay và mã đơn theo kết quả nhận được):
+
+```text
+register
+login
+search HAN SGN 2026-12-26 - 1 ECONOMY PRICE -
+seatmap 2 ECONOMY
+book ECONOMY|demo@example.com|2||1|Nguyen Van A||001204000123||
+pay 1
+bookings
+```
+
+Dấu `-` là trường rỗng; `search` cần đủ cả dấu `-` cuối (không lọc hãng). `pay` in ra link VNPAY, mở bằng trình duyệt để trả tiền; trả xong thì vé hiện trong `bookings`.
+
+## Đặt vé bằng client GTK
+
+1. Đăng nhập hoặc đăng ký. Quên mật khẩu thì bấm **Quên mật khẩu?** để nhận mã qua email (server phải được cấu hình SMTP). Server ở máy khác thì mở **Cài đặt kết nối** để nhập địa chỉ hoặc tìm trong mạng LAN.
+2. **Tìm chuyến bay**: chọn một chiều hoặc khứ hồi, sân bay, ngày bay. Bấm vào ô của một hãng để chỉ xem hãng đó.
+3. Kiểm tra email và số điện thoại đã điền sẵn, nhập hành khách (ngày sinh gõ tay hoặc bấm biểu tượng lịch) và bấm chọn ghế; khứ hồi thì chọn ghế riêng cho chiều đi và chiều về.
+4. Bấm thanh toán để mở trang VNPAY trong trình duyệt, hoặc để sau rồi bấm **Thanh toán** trong **Đơn của tôi** trước khi hết hạn giữ ghế.
+
+Đây là VNPAY sandbox (môi trường thử), không trừ tiền thật. **Không quét mã QR bằng ứng dụng ngân hàng thật**: ngân hàng sẽ báo người bán chưa đăng ký. Chọn **Thẻ nội địa và tài khoản ngân hàng**, ngân hàng **NCB**, rồi nhập [thẻ thử của VNPAY](https://sandbox.vnpayment.vn/apis/vnpay-demo/): số thẻ `9704198526191432198`, tên `NGUYEN VAN A`, ngày phát hành `07/15`, mã OTP `123456`.
+
+Giao diện chuyển từ mẫu AeroPulse (giấy phép MIT) sang GTK. Màu, cỡ chữ và ảnh nằm trong `client/gtk/assets/`, sửa xong thì build lại; nguồn ảnh và phông chữ ghi ở [CREDITS.md](client/gtk/assets/CREDITS.md).
+
+Gõ tiếng Việt kiểu Telex ở ô họ tên hành khách và ô lý do đổi chuyến; client tự bật bộ gõ `ibus-unikey` (UniKey của Windows không gõ được vào cửa sổ Linux và còn chặn phím của bộ gõ này, nên hãy chuyển UniKey sang chế độ **E**). Các ô khác luôn gõ chữ không dấu.
+
+Mất kết nối thì client tự nối lại và giữ nguyên nội dung đang nhập. Server khởi động lại thì phải đăng nhập lại, vì server chỉ giữ phiên trong bộ nhớ.
+
+## Tài khoản quản trị
+
+Đăng ký tài khoản trước, chạy lệnh sau rồi đăng nhập lại:
+
+```bash
+sqlite3 build/flight.db "UPDATE users SET is_admin = 1 WHERE username = 'ten'"
+```

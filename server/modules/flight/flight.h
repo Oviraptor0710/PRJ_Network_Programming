@@ -50,13 +50,16 @@ typedef struct {
     bool is_free;
 } flight_seat_t;
 
-// Thông tin tối thiểu của một chuyến còn bán được, để module khác kiểm tra tuyến và giờ
+// Thông tin cơ bản của một chuyến, để module khác kiểm tra tuyến, giờ và trạng thái
 typedef struct {
+    int64_t flight_id;
+    char flight_number[FLIGHT_NUMBER_SIZE];
     char origin[AIRPORT_CODE_SIZE];
     char destination[AIRPORT_CODE_SIZE];
     int64_t depart_at;
     int64_t arrive_at;
-} flight_brief_t;
+    char status[FLIGHT_STATUS_SIZE];
+} flight_schedule_t;
 
 // Đổi "YYYY-MM-DD" (giờ Việt Nam) thành giây Unix của 00:00 ngày đó. Trả false nếu sai định dạng
 // hoặc ngày không có thật (ví dụ 2026-02-30).
@@ -82,11 +85,14 @@ status_t flight_compare(const char *origin, const char *destination, int64_t day
 status_t flight_seatmap(int64_t flight_id, const char *seat_class, flight_seat_t rows[], size_t max_rows,
                         size_t *row_count);
 
-// Dưới đây là các hàm dùng chung một transaction với module gọi (booking mở transaction rồi truyền db xuống).
+// Dưới đây là các hàm dùng chung một transaction với module gọi (booking hoặc admin mở transaction rồi truyền db xuống).
+
+// Đọc chuyến, không xét còn bán được hay không. Lỗi: STATUS_FLIGHT_NOT_FOUND.
+status_t flight_get(sqlite3 *db, int64_t flight_id, flight_schedule_t *flight);
 
 // Đọc chuyến và kiểm tra còn bán được.
 // Lỗi: STATUS_FLIGHT_NOT_FOUND, STATUS_FLIGHT_NOT_BOOKABLE (hủy, đã bay hoặc còn dưới 3 giờ).
-status_t flight_get_bookable(sqlite3 *db, int64_t flight_id, flight_brief_t *brief);
+status_t flight_get_bookable(sqlite3 *db, int64_t flight_id, flight_schedule_t *flight);
 
 // Giá một khách của chuyến ở hạng seat_class. Lỗi: STATUS_NOT_FOUND nếu chuyến không bán hạng này.
 status_t flight_get_fare(sqlite3 *db, int64_t flight_id, const char *seat_class, int64_t *price);
@@ -105,5 +111,14 @@ status_t flight_sell_seat(sqlite3 *db, int64_t seat_id);
 
 // Ghế -> AVAILABLE (hủy vé, hoặc vé cũ được đổi đi). Không kiểm tra trạng thái cũ.
 status_t flight_release_seat(sqlite3 *db, int64_t seat_id);
+
+// Ghi một dòng flight_events rồi cập nhật trạng thái và giờ của chuyến (giờ đến dời cùng khoảng với giờ đi).
+// new_status: DELAYED, RESCHEDULED hoặc CANCELLED. new_depart_at = 0 khi hủy. Người gọi đã kiểm tra quy tắc đổi chuyến.
+// Lỗi: STATUS_INVALID_VALUE nếu đã có chuyến cùng số hiệu ở giờ mới.
+status_t flight_apply_change(sqlite3 *db, const flight_schedule_t *flight, const char *new_status,
+                             int64_t new_depart_at, const char *reason, int64_t now);
+
+// *result = true nếu hãng đã hủy, đổi lịch, hoặc từng hoãn chuyến từ min_delay_seconds trở lên.
+status_t flight_has_major_change(sqlite3 *db, int64_t flight_id, int64_t min_delay_seconds, bool *result);
 
 #endif

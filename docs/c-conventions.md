@@ -174,7 +174,7 @@ status_t format_price(int64_t price, char *out, size_t out_size) {
 | Thư viện | Quy tắc |
 |---|---|
 | SQLite | Mọi `sqlite3_stmt` **PHẢI** được `sqlite3_finalize` trên mọi đường thoát. Con trỏ từ `sqlite3_column_text` chỉ hợp lệ đến lần `step`/`reset`/`finalize` tiếp theo → chép ra buffer của mình. Bind chuỗi bằng `SQLITE_TRANSIENT` để SQLite tự chép. Luôn dùng câu lệnh có tham số, **không** ghép chuỗi SQL (chống SQL injection, CWE-89) |
-| OpenSSL | Đối tượng nào tạo bằng `X_new` thì giải phóng bằng `X_free` (`SSL_free`, `SSL_CTX_free`, `HMAC_CTX`/`EVP_MAC_CTX_free`). Xóa khóa bí mật và mật khẩu khỏi bộ nhớ bằng `OPENSSL_cleanse` sau khi dùng (CERT **MSC06-C**) |
+| OpenSSL | Đối tượng nào tạo bằng `X_new` thì giải phóng bằng `X_free` (`SSL_free`, `SSL_CTX_free`, `EVP_MD_CTX_free`). Xóa khóa bí mật và mật khẩu khỏi bộ nhớ bằng `OPENSSL_cleanse` sau khi dùng (CERT **MSC06-C**) |
 | GTK | Theo chú thích "transfer full/none" trong tài liệu của từng hàm |
 
 ## 3. Chuỗi và buffer
@@ -220,7 +220,10 @@ Mọi kích thước **đã tính `'\0'`** (S1). Tên hằng kết thúc bằng 
 | `EMAIL_SIZE` | 255 | Email dài nhất 254 byte theo giới hạn đường dẫn của RFC 5321 |
 | `PASSWORD_SIZE` | 129 | Tối đa 128 byte; PBKDF2 không giới hạn nhưng chặn để chống gửi mật khẩu khổng lồ |
 | `FULL_NAME_SIZE` | 151 | 150 byte ≈ 50 chữ tiếng Việt có dấu |
+| `TITLE_SIZE` | 4 | Danh xưng `MR` hoặc `MS` |
+| `DATE_SIZE` | 11 | Ngày dạng `YYYY-MM-DD` |
 | `IDENTITY_NUMBER_SIZE` | 21 | CCCD 12 số, hộ chiếu tối đa khoảng 9–20 ký tự |
+| `MIN_CONTACT_PHONE_DIGITS` | 8 | Số liên hệ khi đặt vé; số Việt Nam có 10 chữ số, số nước ngoài có thể ngắn hơn |
 | `PHONE_NUMBER_SIZE` | 21 | Chuẩn E.164 tối đa 15 chữ số, có dư cho dấu `+` |
 | `AIRPORT_CODE_SIZE` / `AIRLINE_CODE_SIZE` | 4 / 3 | Mã 3 và 2 ký tự |
 | `FLIGHT_NUMBER_SIZE` | 9 | Ví dụ `VN1234` |
@@ -239,7 +242,7 @@ Kiểm tra độ dài dữ liệu đầu vào **ở handler** (ngay khi tách b�
 |---|---|---|
 | N1 | **Tiền dùng `int64_t`**, không dùng `int`. Ví dụ: VNPAY yêu cầu số tiền × 100; 9 khách × 2 chặng × 4.000.000 đ × 100 = 7,2 tỷ, vượt giới hạn `int` (≈ 2,1 tỷ) | CERT **INT32-C** "Ensure that operations on signed integers do not result in overflow" |
 | N2 | Không dùng số thực (`float`, `double`) cho tiền | Sai số làm tròn |
-| N3 | Thời điểm là `int64_t` giờ Unix. **Không gọi `time()` trực tiếp trong nghiệp vụ**; gọi `clock_now()` của `core`, để test và demo chỉnh được giờ (xem decisions.md, ADR-004) | |
+| N3 | Thời điểm là `int64_t` giờ Unix. Lấy bằng `time(NULL)` (xem decisions.md, ADR-004) | |
 | N4 | ID trong database là `int64_t` (`sqlite3_column_int64`) | SQLite dùng số nguyên 64 bit |
 | N5 | Ép kiểu khi in: `printf("%lld", (long long)value)` cho `int64_t`, hoặc dùng `PRId64` của `<inttypes.h>` | CERT **FIO47-C** |
 

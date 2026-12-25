@@ -93,7 +93,7 @@ static status_t parse_url(const char *url, parsed_url_t *parsed) {
 // Đọc đến khi bên kia đóng (request gửi Connection: close nên hết thân phản hồi = đóng kết nối).
 static status_t read_until_close(tls_conn_t *conn, char *raw, size_t raw_size, size_t *raw_length) {
     size_t used = 0;
-    for (;;) {
+    while (1) {
         if (used + 1 >= raw_size) return STATUS_TRUNCATED;
         ssize_t count = tls_conn_read(conn, raw + used, raw_size - 1 - used);
         if (count < 0) {
@@ -113,7 +113,7 @@ static status_t decode_chunked(const char *body, size_t body_length, char *out, 
     const char *cursor = body;
     const char *end = body + body_length;
     size_t used = 0;
-    for (;;) {
+    while (1) {
         char *after_size = NULL;
         unsigned long chunk = strtoul(cursor, &after_size, 16);
         if (after_size == cursor) return STATUS_GATEWAY_UNAVAILABLE;
@@ -178,6 +178,7 @@ static status_t exchange(const parsed_url_t *url, const char *content_type, cons
         "Content-Type: %s\r\n"
         "Content-Length: %zu\r\n"
         "Accept: application/json\r\n"
+        "User-Agent: flight-booking-server/1.0\r\n"   // VNPAY trả 403 cho request không có dòng này
         "Connection: close\r\n"
         "\r\n"
         "%s", url->path, url->host, content_type, strlen(body), body);

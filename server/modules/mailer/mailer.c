@@ -43,7 +43,7 @@ size_t mailer_base64(const unsigned char *src, size_t length, char *out, size_t 
 static int read_reply(tls_conn_t *conn, char *reply, size_t reply_size) {
     size_t used = 0;
     reply[0] = '\0';
-    for (;;) {
+    while (1) {
         // Phản hồi đầy đủ khi dòng cuối có dạng "NNN " (không phải "NNN-")
         if (used > 0) {
             const char *last = reply;
@@ -195,7 +195,7 @@ status_t mailer_send(const char *to, const char *subject, const char *body) {
         return status;
     }
 
-    // SSL_write dùng write() không có MSG_NOSIGNAL: chặn SIGPIPE ở luồng này như https_post
+    // SSL_write dùng write() không có MSG_NOSIGNAL: chặn SIGPIPE ở luồng này
     sigset_t block, previous;
     sigemptyset(&block);
     sigaddset(&block, SIGPIPE);

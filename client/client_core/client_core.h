@@ -15,6 +15,8 @@
 #define CC_DEFAULT_PORT 5500
 #define CC_DISCOVERY_PORT 5501
 #define CC_REQUEST_TIMEOUT_SECONDS 30
+#define CC_RECONNECT_ATTEMPTS 3
+#define CC_RECONNECT_DELAY_SECONDS 2
 #define CC_PROTOCOL_VERSION "1"
 
 // Một dòng đã tách trường và giải mã %XX. Các con trỏ trong fields trỏ vào buffer.
@@ -54,6 +56,17 @@ cc_client_t *cc_create(cc_push_fn on_push, cc_closed_fn on_closed, void *user);
 // Kết nối TCP tới host:port, chạy luồng nhận và gửi HELLO. Trả 0 nếu thành công, -1 nếu không kết nối được hoặc
 // quá hạn, hoặc mã phản hồi (304...) nếu server từ chối HELLO. client_name: tên gửi trong HELLO (ví dụ "cli-0.1").
 int cc_connect(cc_client_t *client, const char *host, int port, const char *client_name);
+
+// Kết nối lại sau khi rớt mạng (docs/decisions.md ADR-005): thử tối đa CC_RECONNECT_ATTEMPTS lần tới địa chỉ của cc_connect
+// gần nhất, cách nhau CC_RECONNECT_DELAY_SECONDS giây, rồi RESUME bằng token của lần LOGIN/RESUME trước. Chặn luồng gọi nên GTK gọi từ
+// luồng phụ; không gọi từ hàm on_closed (luồng nhận). Trong lúc này cc_request từ luồng khác trả -2 ngay.
+// Trả CC_RECONNECT_OK (session là phản hồi RESUME, người gọi giải phóng), CC_RECONNECT_LOGIN_REQUIRED nếu đã nối lại nhưng server
+// không nhận token (hết hạn, server khởi động lại), hoặc CC_RECONNECT_FAILED nếu không nối được (gọi lại được).
+typedef enum { CC_RECONNECT_OK, CC_RECONNECT_LOGIN_REQUIRED, CC_RECONNECT_FAILED } cc_reconnect_t;
+cc_reconnect_t cc_reconnect(cc_client_t *client, cc_response_t *session);
+
+// Có token để RESUME hay không. Token bị xóa khi LOGOUT, khi bị PUSH|SESSION|KICKED và khi server từ chối RESUME.
+bool cc_has_session(cc_client_t *client);
 
 // Gửi một yêu cầu rồi chờ phản hồi. command: tên lệnh ("LOGIN"); args: các trường sau request id (chưa thoát ký tự, hàm tự
 // thoát). Trả 0 nếu nhận được phản hồi (xem response->code), -1 nếu mất kết nối hoặc quá timeout_seconds,

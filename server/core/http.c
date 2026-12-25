@@ -11,8 +11,8 @@
 #include "http.h"
 #include "log.h"
 
-#define LISTEN_BACKLOG 16
-#define MAX_HTTP_CONNECTIONS 32          // request đang xử lý cùng lúc; VNPAY chỉ gọi vài request mỗi giây
+#define LISTEN_BACKLOG 128
+#define MAX_HTTP_CONNECTIONS 128         // request đang xử lý cùng lúc; mỗi IPN có thể phải chờ lượt ghi database
 #define REQUEST_BUFFER_SIZE 8192         // request-line và header; IPN dài khoảng 700 byte
 #define RECEIVE_TIMEOUT_SECONDS 5        // client chậm không giữ luồng quá lâu
 #define PATH_SIZE 256
@@ -170,7 +170,7 @@ static void *accept_thread(void *arg) {
     http_handler_t handler = acceptor->handler;
     free(acceptor);
 
-    for (;;) {
+    while (1) {
         int client = accept(listener, NULL, NULL);
         if (client == -1) {
             if (errno != EINTR && errno != ECONNABORTED) usleep(100000);   // hết fd thì accept lỗi liên tục

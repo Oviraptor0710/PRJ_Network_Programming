@@ -193,7 +193,10 @@ static void add_order(sqlite3 *db, int id, const char *kind, const char *status,
 }
 
 static void create_fixture(void) {
+    // Xóa cả file WAL: file WAL cũ còn sót sẽ bị SQLite đọc lẫn vào database mới
     remove(TEST_DB_PATH);
+    remove(TEST_DB_PATH "-wal");
+    remove(TEST_DB_PATH "-shm");
     sqlite3 *db = NULL;
     if (sqlite3_open(TEST_DB_PATH, &db) != SQLITE_OK) {
         printf("không tạo được %s\n", TEST_DB_PATH);
@@ -332,10 +335,28 @@ static void test_reconcile(void) {
     payment_reconcile_orders();
     check_order("chưa cấu hình VNPAY", 4, "VERIFYING", "HELD", "PENDING");
 
+    // Link chưa hết hạn mà VNPAY chưa có giao dịch: khách vẫn trả được nên không đóng đơn
+    setenv("VNPAY_HASH_SECRET", HASH_SECRET, 1);
+    run_sql(db_get(), "UPDATE orders SET status = 'VERIFYING', hold_expires_at = 9999999999 WHERE id = 3;"
+                      "UPDATE seats SET status = 'HELD', hold_order_id = 3 WHERE id = 3;"
+                      "UPDATE payments SET status = 'PENDING', queried_at = NULL WHERE order_id = 3");
+    payment_reconcile_orders();
+    check_order("không có giao dịch, link còn hạn", 3, "VERIFYING", "HELD", "PENDING");
+    check_true("có ghi giờ hỏi", query_int("SELECT queried_at FROM payments WHERE order_id = 3") > 0);
+
+    // Vừa hỏi xong thì chưa hỏi lại trong 60 giây, dù link đã hết hạn
+    run_sql(db_get(), "UPDATE orders SET hold_expires_at = 1 WHERE id = 3");
+    payment_reconcile_orders();
+    check_order("chưa đến lượt hỏi lại", 3, "VERIFYING", "HELD", "PENDING");
+    run_sql(db_get(), "UPDATE payments SET queried_at = 1 WHERE order_id = 3");
+    payment_reconcile_orders();
+    check_order("hỏi lại sau khi link hết hạn", 3, "EXPIRED", "AVAILABLE", "FAILED");
+
     // Giao dịch lỗi mạng: đơn giữ nguyên
     setenv("VNPAY_HASH_SECRET", HASH_SECRET, 1);
     mock.http_status = 503;
     run_sql(db_get(), "UPDATE orders SET status = 'VERIFYING' WHERE id = 4");
+    run_sql(db_get(), "UPDATE payments SET queried_at = NULL WHERE order_id = 4");
     payment_reconcile_orders();
     check_order("VNPAY trả 503", 4, "VERIFYING", "HELD", "PENDING");
     mock_stop(&mock);

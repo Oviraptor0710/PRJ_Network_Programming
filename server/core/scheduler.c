@@ -26,7 +26,7 @@ static time_t monotonic_seconds(void) {
 
 static void *scheduler_thread(void *arg) {
     (void)arg;
-    for (;;) {
+    while (1) {
         struct timespec pause = { TICK_SECONDS, 0 };
         nanosleep(&pause, NULL);
 

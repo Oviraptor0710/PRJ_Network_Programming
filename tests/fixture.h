@@ -81,7 +81,13 @@ static char *read_whole_file(const char *path) {
 
 // Tạo database mới ở path: người dùng 1 (a@x.vn), hãng VN, hai sân bay, chuyến 1 (bay sau 24 giờ).
 static void fixture_create(const char *path) {
+    // Xóa cả file WAL: file WAL cũ còn sót sẽ bị SQLite đọc lẫn vào database mới
+    char extra_path[256];
     remove(path);
+    snprintf(extra_path, sizeof(extra_path), "%s-wal", path);
+    remove(extra_path);
+    snprintf(extra_path, sizeof(extra_path), "%s-shm", path);
+    remove(extra_path);
     sqlite3 *db = NULL;
     if (sqlite3_open(path, &db) != SQLITE_OK) {
         printf("không tạo được %s\n", path);

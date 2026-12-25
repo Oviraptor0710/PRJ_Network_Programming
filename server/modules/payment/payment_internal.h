@@ -7,12 +7,12 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <sqlite3.h>
 #include <openssl/evp.h>
 #include "status.h"
 
 #define DATE_TIME_SIZE 15                         // yyyyMMddHHmmss
 #define SIGNATURE_HEX_SIZE (2 * EVP_MAX_MD_SIZE + 1)
+#define VNPAY_AMOUNT_FACTOR 100                   // vnp_Amount = số tiền VND × 100 (business-rules.md mục 1)
 #define TXN_REF_SIZE 48                           // "<order id>-<giờ Unix>"
 
 // Ghi giờ Unix thành yyyyMMddHHmmss theo giờ Việt Nam (GMT+7)
@@ -25,12 +25,15 @@ status_t payment_sign(const char *secret, const char *data, char hex[SIGNATURE_H
 // Dùng cả khi dựng link và khi kiểm tra chữ ký IPN/Return, nên hai bên luôn mã hóa giống nhau.
 status_t payment_append_parameter(char *query, size_t query_size, size_t *length, const char *name, const char *value);
 
-// Ghi nhận khoản tiền đã vào mà đơn không còn chờ thanh toán (IPN hoặc querydr đến sau khi đơn hết hạn): tạo yêu cầu
-// hoàn tiền toàn bộ (refunds.reason = LATE_PAYMENT) cho payment_id. Chạy trong transaction của người gọi.
-status_t payment_request_late_refund(sqlite3 *db, int64_t payment_id, int64_t amount, int64_t now);
-
 // Lấy giá trị của "name" trong JSON phẳng một tầng của VNPAY: chuỗi "..." hoặc số. Trả false nếu không có khóa.
 // Giá trị dài quá out_size thì bị cắt.
 bool payment_json_field(const char *json, const char *name, char *out, size_t out_size);
+
+// Phản hồi JSON của API querydr/refund có đúng chữ ký không: vnp_SecureHash phải khớp HMAC-SHA512 của các trường
+// fields nối bằng "|" theo đúng thứ tự (trường không có được coi là chuỗi rỗng).
+bool payment_response_is_signed(const char *hash_secret, const char *json, const char *const fields[], size_t field_count);
+
+// Chuỗi khác rỗng chỉ gồm chữ, số, '-', '_': ghép thẳng vào JSON được, khỏi cần thoát ký tự.
+bool payment_is_safe_token(const char *text);
 
 #endif

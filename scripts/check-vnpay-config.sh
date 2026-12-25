@@ -14,7 +14,7 @@ if [[ -f .env ]]; then
 fi
 
 missing=0
-for name in VNPAY_TMN_CODE VNPAY_HASH_SECRET VNPAY_IPN_URL VNPAY_RETURN_URL; do
+for name in VNPAY_TMN_CODE VNPAY_HASH_SECRET VNPAY_RETURN_URL; do
     if [[ -n "${!name:-}" ]]; then
         printf 'OK      %s\n' "$name"
     else
@@ -23,10 +23,14 @@ for name in VNPAY_TMN_CODE VNPAY_HASH_SECRET VNPAY_IPN_URL VNPAY_RETURN_URL; do
     fi
 done
 
+if [[ -z "${VNPAY_IPN_URL:-}" ]]; then
+    printf 'NOTE    VNPAY_IPN_URL is empty: the server depends on querydr to learn payment results\n'
+fi
+
 for name in VNPAY_IPN_URL VNPAY_RETURN_URL; do
     value="${!name:-}"
-    if [[ -n "$value" && "$value" != https://* ]]; then
-        printf 'INVALID %s must use HTTPS\n' "$name"
+    if [[ -n "$value" && "$value" != https://* && ! ( "$name" == VNPAY_RETURN_URL && "$value" == http://localhost:* ) ]]; then
+        printf 'INVALID %s must use HTTPS (the return URL may also be http://localhost)\n' "$name"
         missing=1
     fi
     if [[ "$value" == *your-public-domain.example* ]]; then

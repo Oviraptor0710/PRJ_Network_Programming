@@ -13,35 +13,56 @@ Có hai loại module:
 | **Module nền tảng** | `core/` | Hạ tầng mọi tính năng đều cần, không chứa luật nghiệp vụ |
 | **Module tính năng** | `modules/<tên>/` | Một tính năng trọn vẹn: nhận lệnh, nghiệp vụ, truy vấn dữ liệu |
 
-Mỗi module tính năng tự chia ba lớp bên trong (module chứa nhiều tầng, không phải tầng chứa nhiều module):
+Mỗi module tính năng tự chia ba tầng bên trong (module chứa nhiều tầng, không phải tầng chứa nhiều module), mỗi tầng là file riêng:
 
 ```
-handler  →  service  →  repo
-(giao thức)  (nghiệp vụ)  (dữ liệu / SQL)
+<module>_handler.c   →   <module>.c, <module>_<việc>.c   →   <module>_repo.c
+(giao thức)              (nghiệp vụ)                         (dữ liệu / SQL)
 ```
+
+| Tầng | Được làm | Không được làm |
+|---|---|---|
+| Handler | Kiểm tra trạng thái phiên và số trường, đọc giá trị, gọi nghiệp vụ, gửi phản hồi qua `response.h` | Gọi repo, viết SQL |
+| Nghiệp vụ | Áp luật nghiệp vụ, mở và đóng transaction bằng `db_begin_write()` / `db_end_write()`, gọi repo của module mình và nghiệp vụ của module khác | Gọi hàm `sqlite3_*`, đọc trường của bản tin, gửi phản hồi `RES` |
+| Repo | Chạy câu SQL, đổi dòng dữ liệu thành struct, trả `STATUS_NOT_FOUND` khi không có dòng | Chứa luật nghiệp vụ, mở transaction |
+
+Tầng nghiệp vụ vẫn nhận và truyền `sqlite3 *db` để nhiều module ghi chung một transaction, nhưng chỉ chuyển tiếp nó. Kiểm tra nhanh: lệnh sau chỉ được in ra các file `*_repo.c` và `core/db.c`.
+
+```bash
+grep -rl 'sqlite3_[a-z]*(' server --include='*.c'
+```
+
+Module không có lệnh hoặc không có bảng thì không có tầng tương ứng: `admin` không có repo, `mailer` không có handler, `push` chỉ có một file.
 
 ## 2. Cấu trúc thư mục
 
 ```
 server/
   core/
-    net.c        socket, luồng accept, mỗi client một luồng, bộ đệm ghép bản tin, conn_send()
-    http.c       luồng accept HTTP, bảng route (/vnpay/ipn, /vnpay/return)
+    net.c        socket, luồng accept, mỗi client một luồng, net_send_all()
     scheduler.c  luồng nền 1 giây/lần, chạy các công việc do module đăng ký
     log.c        ghi bản tin gửi/nhận, che mật khẩu và token (bảng che ở protocol.md mục 11)
-    db.c         connection mỗi luồng, transaction, busy_timeout
-    crypto.c     HMAC (chữ ký VNPAY), PBKDF2 (mật khẩu), số ngẫu nhiên
+    db.c         connection mỗi luồng, busy_timeout, transaction ghi, hàm dùng chung để repo chạy câu SQL
     config.c     cổng, đường dẫn database, secret đọc từ biến môi trường (nạp từ file ngoài Git); hiện mới có config_hold_seconds()
-  modules/
-    auth/        users
+    tls_conn.c   kết nối TLS ra ngoài (SMTP, VNPAY)
+    http.c       cổng HTTP nhận IPN và Return URL, mỗi request một luồng ngắn; không biết gì về VNPAY
+    https.c      gửi POST JSON qua HTTPS (querydr, hoàn tiền)
+    discovery.c  trả lời tin tìm server bằng UDP
+  modules/       mỗi module: <tên>_handler.c (giao thức), <tên>.c (nghiệp vụ), <tên>_repo.c (SQL)
+    auth/        users, phiên đăng nhập
     flight/      airlines, airports, flights, flight_fares, flight_events, seats
-    booking/     bookings, passengers, orders, order_items, tickets
-    payment/     payments, refunds, adapter VNPAY
-    notify/      notifications, bảng client online, PUSH|
-    mailer/      email_outbox, gửi SMTP, nội dung vé điện tử
+    booking/     bookings, passengers, orders, order_items, tickets, refunds; nghiệp vụ chia theo việc:
+                 booking_create, booking_manage (xem, hủy, đổi), booking_order, booking_paid, booking_expire
+    payment/     payments; chia theo việc: payment (link VNPAY), payment_ipn (IPN, Return), payment_query (querydr),
+                 payment_reconcile (đối soát đơn), payment_refund (gửi hoàn tiền)
+    notify/      notifications
+    push/        ghép và gửi tin PUSH|
+    mailer/      email_outbox, gửi SMTP
+    admin/       lệnh quản trị ADMIN_FLIGHT; không có bảng riêng
   client.c       handle_client: vòng recv → framer → codec_split → dispatch_command cho một kết nối
-  dispatch.c     chọn hàm xử lý theo tên lệnh bằng chuỗi if/else (xem mục 5);
+  dispatch.c     chọn handler theo tên lệnh bằng chuỗi if/else (xem mục 5); tự xử lý HELLO, PING, QUIT;
                  nằm ngoài core/ vì phải #include handler của các module
+  response.c     client_t, request_t, gửi phản hồi, đọc giá trị từ trường; client.c, dispatch.c và mọi handler dùng chung
   main.c         khởi động core, gọi hàm đăng ký của từng module
 common/          dùng chung server và client (decisions.md ADR-002)
   status          status_t, mã lỗi trùng mã giao thức
@@ -51,75 +72,78 @@ common/          dùng chung server và client (decisions.md ADR-002)
   framer          ghép bản tin từ dòng byte TCP
                   (đầu vào/ra và liên kết từng file: common-modules.md)
 client/
-  client_core/   kết nối TCP, luồng nhận, ghép bản tin, bảng request id đang chờ
+  client_core/   kết nối TCP, luồng nhận, ghép bản tin, bảng request id đang chờ,
+                 tự kết nối lại bằng RESUME (cc_reconnect)
   cli/           giao diện dòng lệnh
-  gtk/           giao diện GTK
+  gtk/           giao diện GTK: main (điều hướng, kết nối lại, tin PUSH), login, search, booking (hành khách, ghế),
+                 payment, tickets, notify, admin; dùng chung util, datepicker, style (CSS)
+    assets/      bảng kiểu CSS và ảnh (nhúng vào file chạy bằng glib-compile-resources), phông chữ, CREDITS.md
 ```
 
-Mỗi module có một file `.h` công khai (những hàm module khác được gọi) và các file `.c` bên trong. `common/` không phụ thuộc `server/` hay `client/`; cả hai phía dùng chung nó nên định dạng bản tin không thể lệch nhau.
+Mỗi module có một file `.h` công khai `<tên>.h` (những hàm module khác được gọi). `<tên>_repo.h` và `booking_internal.h` chỉ dùng trong module đó; `<tên>_handler.h` chỉ dành cho `dispatch.c` (ngoại lệ: `payment` dùng lại chữ báo lỗi đơn của `booking_handler.h`). `common/` không phụ thuộc `server/` hay `client/`; cả hai phía dùng chung nó nên định dạng bản tin không thể lệch nhau.
 
 ## 3. Mỗi module làm gì
 
 | Module | Lệnh / việc chính | Bảng sở hữu |
 |---|---|---|
-| `auth` | Đăng ký, đăng nhập, phiên đăng nhập | `users` |
+| `auth` | Đăng ký, đăng nhập, đặt lại mật khẩu, phiên đăng nhập | `users` |
 | `flight` | Tìm kiếm, so sánh, sơ đồ ghế, giữ/nhả ghế, đổi trạng thái chuyến (lệnh quản trị) | `airlines`, `airports`, `flights`, `flight_fares`, `flight_events`, `seats` |
-| `booking` | Đặt chỗ, đơn, cấp vé, xem/hủy/đổi vé, tính phí | `bookings`, `passengers`, `orders`, `order_items`, `tickets` |
-| `payment` | Tạo URL VNPAY, kiểm tra chữ ký IPN, `querydr`, hoàn tiền | `payments`, `refunds` |
-| `notify` | Bảng client online, đẩy `PUSH\|`, hộp thư thông báo | `notifications` |
-| `mailer` | Hàng đợi email, gửi SMTP, nội dung vé điện tử | `email_outbox` |
+| `booking` | Đặt chỗ, đơn, cấp vé, xem/hủy/đổi vé, tính phí, hoàn tiền | `bookings`, `passengers`, `orders`, `order_items`, `tickets`, `refunds` |
+| `payment` | Lệnh `PAY` (link VNPAY đã ký), kiểm tra IPN và Return URL, `querydr`, gửi hoàn tiền | `payments`; cập nhật `refunds` |
+| `notify` | Hộp thư thông báo | `notifications` |
+| `push` | Ghép tin `PUSH\|` và gửi tới người đang online (qua phiên của `auth`) | không |
+| `mailer` | Hàng đợi email, gửi SMTP, thử lại khi lỗi | `email_outbox` |
+| `admin` | `ADMIN_FLIGHT`: hoãn, đổi lịch, hủy chuyến và báo cho người có vé | không |
 
-**Quy tắc sở hữu dữ liệu:** chỉ module sở hữu bảng mới được viết SQL vào bảng đó. Module khác muốn đọc hay ghi thì gọi hàm công khai của module chủ. Khác với bản thiết kế trước, bảng `seats` thuộc `flight` (sơ đồ ghế là kho chỗ của chuyến bay), vì tìm kiếm chuyến cần đếm ghế trống; nếu `seats` thuộc `booking` thì `flight` phải đọc bảng của `booking` hoặc gọi ngược lên `booking`.
+**Quy tắc sở hữu dữ liệu:** chỉ module sở hữu bảng mới được **ghi** vào bảng đó; module khác muốn ghi thì gọi hàm công khai của module chủ. **Đọc** cũng nên như vậy, trừ một ngoại lệ: `booking_repo.c` được `JOIN` chỉ đọc với `flights`, `airlines`, `seats`, `payments`, `users`, còn `payment_repo.c` với `orders`, `bookings`, `tickets`, vì tách thành nhiều truy vấn rời sẽ chậm và rối hơn. Khác với bản thiết kế trước, bảng `seats` thuộc `flight` (sơ đồ ghế là kho chỗ của chuyến bay), vì tìm kiếm chuyến cần đếm ghế trống; nếu `seats` thuộc `booking` thì `flight` phải đọc bảng của `booking` hoặc gọi ngược lên `booking`.
 
 ## 4. Quy tắc phụ thuộc
 
 Ba quy tắc, kiểm tra được bằng cách xem `#include`:
 
-1. **Module tính năng được gọi `core`; `core` không bao giờ gọi module tính năng.** `core` chỉ biết "một hàm xử lý tên lệnh X" qua bảng đăng ký, không biết hàm đó thuộc module nào.
-2. **Module chỉ gọi module khác qua file `.h` công khai**, không `#include` file `.c` hay đọc bảng của module khác.
+1. **Module tính năng được gọi `core`; `core` không bao giờ gọi module tính năng.** Việc chọn handler theo tên lệnh nằm ở `server/dispatch.c`, ngoài `core`.
+2. **Module chỉ gọi module khác qua file `.h` công khai**, không `#include` file `.c` hay ghi vào bảng của module khác.
 3. **Không có vòng phụ thuộc** giữa các module. Đồ thị gọi hiện tại:
 
 ```
-booking ──► flight
-        ──► payment
-        ──► notify
-        ──► mailer
-(auth, flight, payment, notify, mailer chỉ gọi core)
+payment ──► booking, notify, push
+admin   ──► booking, flight, notify, mailer, push
+booking ──► auth, flight, notify, mailer, push
+push    ──► auth
+auth    ──► mailer
+(flight, notify, mailer chỉ gọi core)
 ```
 
-Hai chỗ tự nhiên sẽ tạo vòng, và cách phá vòng:
+Một chỗ tự nhiên sẽ tạo vòng, và cách phá vòng:
 
 | Tình huống | Vòng nếu gọi thẳng | Cách xử lý |
 |---|---|---|
-| IPN báo thanh toán xong: `payment` phải báo `booking` cấp vé, mà `booking` đã gọi `payment` | booking ⇄ payment | `booking` đăng ký **hàm phản hồi (callback)** với `payment` lúc khởi động: `payment_on_result(booking_apply_payment_result)`. `payment` gọi qua con trỏ hàm, không `#include` `booking` |
-| Chuyến bay trễ/hủy: `flight` phải tìm các vé bị ảnh hưởng, mà vé thuộc `booking` | flight ⇄ booking | `flight` phát sự kiện "chuyến đổi" qua callback; `booking` đăng ký nhận, tìm vé bị ảnh hưởng, rồi gọi `notify` và `mailer` |
-
-Kiểu này gọi là **observer** (người quan sát): bên phát không cần biết ai nghe.
+| Chuyến bay trễ/hủy: `flight` phải tìm các vé bị ảnh hưởng, mà vé thuộc `booking` | flight ⇄ booking | Module `admin` đứng trên cả hai: gọi `booking_list_affected_users()` để tìm người có vé, `flight_apply_change()` để đổi chuyến, rồi gọi `notify`, `mailer` và `push` |
 
 ## 5. Các điểm móc nối giữa `core` và module
 
 | Móc nối | Cách làm |
 |---|---|
-| Lệnh từ client | `server/dispatch.c` có một hàm `dispatch_command()` so tên lệnh bằng chuỗi `if / else if` (`strcmp(name, "BOOK") == 0` → `booking_handle_book(...)`). Hàm này `#include` handler của các module nên đặt ngoài `core/`, để `core` không gọi ngược module. Thêm lệnh mới = thêm một nhánh `else if`. Khi số lệnh nhiều, có thể đổi sang bảng tên lệnh → con trỏ hàm mà không đổi nơi gọi |
-| Loại kết nối | `net_serve(port, max_clients, kind)` nhận `kind` (`CONN_APP` hoặc `CONN_HTTP`), gán theo listener (cổng nào thì loại đó). Luồng của kết nối rẽ nhánh bằng `if`: `CONN_APP` → `handle_client`, `CONN_HTTP` → `handle_http` |
-| Route HTTP | `payment` đăng ký `http_register("/vnpay/ipn", payment_handle_ipn)` và `/vnpay/return` (đường dẫn khớp `.env.example`) |
-| Việc chạy nền | Module đăng ký `scheduler_register(booking_expire_orders, 1s)`; `payment` và `booking` cùng lo đơn `VERIFYING`: `booking` đăng ký công việc, gọi `payment_query()` rồi áp kết quả |
-| Đẩy tin cho client | `notify` tra bảng online rồi gọi `conn_send()` của `core/net`; nghiệp vụ không bao giờ gọi `send()` trực tiếp |
-| Giao dịch xuyên module | `booking` mở transaction qua `core/db`, truyền handle xuống `flight_hold_seats(db, ...)`. Cùng một transaction nên giữ ghế và ghi đơn là nguyên tử |
+| Lệnh từ client | `server/dispatch.c` có một hàm `dispatch_command()` so tên lệnh bằng chuỗi `if / else if` (`strcmp(name, "BOOK") == 0` → `booking_handle_book(...)`). File này `#include` handler của các module nên đặt ngoài `core/`, để `core` không gọi ngược module. Thêm lệnh mới = thêm một nhánh `else if`. Khi số lệnh nhiều, có thể đổi sang bảng tên lệnh → con trỏ hàm mà không đổi nơi gọi |
+| Cổng HTTP | `main.c` gọi `http_start(cổng, payment_http_handler)`; `core/http` chỉ gọi con trỏ hàm, còn `payment` tự phân biệt `/vnpay/ipn` và `/vnpay/return` |
+| Việc chạy nền | Module đăng ký, ví dụ `scheduler_register("booking_expire_orders", booking_expire_orders, 1)`; `payment` đăng ký `payment_reconcile_orders` và `payment_send_refunds` (5 giây). Các việc chạy lần lượt trên một luồng, nên gọi VNPAY chậm sẽ làm trễ việc khác |
+| Đẩy tin cho client | Nghiệp vụ gọi `push_...()` sau khi commit; `push` ghép dòng rồi gọi `auth_send_line()`, hàm này tìm kết nối của người dùng trong bảng phiên |
+| Giao dịch xuyên module | `booking` mở transaction bằng `db_begin_write()`, truyền `db` xuống `flight_hold_seat(db, ...)`. Cùng một transaction nên giữ ghế và ghi đơn là nguyên tử |
 
 ## 6. Hai ví dụ chạy xuyên các module
 
 **Đặt vé:**
-1. `core/net` nhận bản tin `BOOK|...`, ghép đủ dòng, `core/log` ghi lại.
-2. `dispatch_command()` (`server/dispatch.c`) so tên lệnh bằng `if / else if`, gọi `booking/handler`.
-3. `handler` tách tham số, gọi `booking/service`.
-4. `service` mở transaction (`core/db`), gọi `flight_hold_seats()` và `booking/repo`, rồi gọi `payment_create_url()`.
-5. `handler` đóng gói phản hồi bằng `send_response(client, request, ...)`, truyền lại `request_t` đã nhận để phản hồi mang đúng request id và log che đúng trường; hàm này gọi `conn_send()`.
+1. `server/client.c` nhận bản tin `BOOK|...`, ghép đủ dòng, `core/log` ghi lại.
+2. `dispatch_command()` (`server/dispatch.c`) so tên lệnh bằng `if / else if`, gọi `booking_handle_book()`.
+3. `booking_handler.c` tách tham số, gọi `booking_create()`.
+4. `booking_create.c` mở transaction (`core/db`), gọi `flight_hold_seat()` và các hàm `booking_repo_...()`.
+5. Handler gửi phản hồi bằng `list_reply_...()` hoặc `send_response(client, request, ...)`, truyền lại `request_t` đã nhận để phản hồi mang đúng request id và log che đúng trường; các hàm này gọi `net_send_all()`.
 
 **Thanh toán xong:**
-1. VNPAY gọi IPN → `core/http` → `payment/handler`: kiểm chữ ký bằng `core/crypto`, ghi `payments`.
-2. `payment` gọi callback đã đăng ký → `booking/service` cấp vé trong một transaction.
-3. `booking` gọi `notify` (đẩy `PUSH|TICKET|...`, lưu hộp thư) và `mailer` (đưa email vào hàng đợi). Không giữ khóa khi gọi hai module này.
+1. Client gửi `PAY|...`; `payment_handle_pay()` nhận link đã ký, client mở link bằng trình duyệt. Đơn sang `PENDING_PAYMENT`.
+2. VNPAY gọi IPN → `core/http` → `payment_ipn.c` kiểm chữ ký, mã giao dịch, số tiền. Không có IPN thì `payment_reconcile_orders` hỏi `querydr`.
+3. Trong một transaction, `payment` ghi `payments` rồi gọi `booking_mark_paid()` để cấp vé; `booking` gọi `notify` (lưu hộp thư) và `mailer` (đưa email vào hàng đợi).
+4. Sau khi commit, `payment` gọi `push` để đẩy `PUSH|TICKET|...` và `PUSH|ORDER|...`.
 
 ## 7. Phía client
 
@@ -131,8 +155,8 @@ Plan chia hai người: A (server, thanh toán), B (client, dữ liệu). Theo m
 
 | Người | Module |
 |---|---|
-| A | `core/net`, `core/http`, `server/dispatch.c`, `core/scheduler`, `core/log`, `auth`, `payment`, `notify` |
-| B | `core/db`, `core/crypto`, `core/config`, `flight`, `mailer`, `client_core`, `cli`, `gtk` |
+| A | `core/net`, `core/http`, `core/https`, `server/dispatch.c`, `server/response.c`, `core/scheduler`, `core/log`, `auth`, `payment`, `notify` |
+| B | `core/db`, `core/config`, `flight`, `mailer`, `client_core`, `cli`, `gtk` |
 | Cả hai | `booking` (A viết giữ ghế, đơn, hủy; B viết tìm kiếm tích hợp, xem vé, in vé), giao diện giữa các module |
 
 Mỗi người sở hữu thư mục riêng nên ít xung đột merge. Việc đổi file `.h` công khai là thay đổi giao diện giữa hai người, cần người kia xem trước khi merge (cùng quy tắc với đổi giao thức và lược đồ).

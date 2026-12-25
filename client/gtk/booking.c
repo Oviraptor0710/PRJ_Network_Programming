@@ -1,0 +1,449 @@
+#include "app.h"
+#include <stdlib.h>
+#include <string.h>
+#include "size_limits.h"
+
+// ---------- Đặt vé: thông tin hành khách, chọn ghế cho từng chiều ----------
+
+#define MAX_PASSENGERS_PER_BOOKING 9
+#define SEAT_TEXT_SIZE 8
+
+static const char *const LEG_NAMES[] = { "Chiều đi", "Chiều về" };
+
+static GtkWidget *trip_box, *passenger_box, *email_entry, *phone_entry, *seat_switcher, *seat_stack, *seat_grids[2], *total_label, *book_button;
+static GtkWidget *title_combos[MAX_PASSENGERS_PER_BOOKING], *name_entries[MAX_PASSENGERS_PER_BOOKING], *birth_entries[MAX_PASSENGERS_PER_BOOKING],
+                 *id_entries[MAX_PASSENGERS_PER_BOOKING], *seat_labels[MAX_PASSENGERS_PER_BOOKING];
+
+static flight_t flights[2];
+static int leg_count, passenger_count;
+static char seat_class[12];
+static char seats[2][MAX_PASSENGERS_PER_BOOKING][SEAT_TEXT_SIZE];   // ghế đã chọn; rỗng: server tự xếp
+static int booking_serial;                                          // tăng mỗi lần mở trang; phản hồi cũ thì bỏ
+
+// ---------- Sơ đồ ghế ----------
+
+static void show_chosen_seats(void) {
+    for (int i = 0; i < passenger_count; i++) {
+        GString *text = g_string_new("Ghế: ");
+        for (int leg = 0; leg < leg_count; leg++) {
+            if (leg > 0) g_string_append(text, " · ");
+            if (leg_count > 1) g_string_append_printf(text, "%s ", leg == 0 ? "đi" : "về");
+            g_string_append(text, seats[leg][i][0] == '\0' ? "tự động xếp" : seats[leg][i]);
+        }
+        gtk_label_set_text(GTK_LABEL(seat_labels[i]), text->str);
+        g_string_free(text, TRUE);
+    }
+    // Tô lại nút của ghế đang chọn
+    for (int leg = 0; leg < leg_count; leg++) {
+        GList *children = gtk_container_get_children(GTK_CONTAINER(seat_grids[leg]));
+        for (GList *item = children; item != NULL; item = item->next) {
+            if (!GTK_IS_BUTTON(item->data)) continue;
+            const char *seat = gtk_button_get_label(GTK_BUTTON(item->data));
+            int owner = -1;
+            for (int i = 0; i < passenger_count; i++) {
+                if (strcmp(seats[leg][i], seat) == 0) owner = i;
+            }
+            set_class(item->data, "mine", owner >= 0);
+            char *tip = owner >= 0 ? g_strdup_printf("Ghế %s: hành khách %d, bấm để bỏ chọn", seat, owner + 1)
+                                   : g_strdup_printf("Ghế %s", seat);
+            gtk_widget_set_tooltip_text(item->data, tip);
+            g_free(tip);
+        }
+        g_list_free(children);
+    }
+}
+
+// Bấm ghế trống: gán cho hành khách đầu tiên chưa có ghế. Bấm ghế đã chọn: bỏ chọn.
+static void on_seat_clicked(GtkButton *button, gpointer data) {
+    int leg = GPOINTER_TO_INT(data);
+    const char *seat = gtk_button_get_label(button);
+    int target = -1;
+    for (int i = passenger_count - 1; i >= 0; i--) {
+        if (strcmp(seats[leg][i], seat) == 0) {
+            seats[leg][i][0] = '\0';
+            show_chosen_seats();
+            return;
+        }
+        if (seats[leg][i][0] == '\0') target = i;
+    }
+    if (target == -1 && passenger_count == 1) target = 0;   // một khách: bấm ghế khác là đổi ghế
+    if (target == -1) {
+        show_toast("Đã chọn đủ ghế cho mọi hành khách. Bấm vào một ghế đang chọn để đổi.", true);
+        return;
+    }
+    g_strlcpy(seats[leg][target], seat, SEAT_TEXT_SIZE);
+    show_chosen_seats();
+}
+
+static void show_seat_map(int leg, const cc_response_t *response) {
+    GtkWidget *grid = seat_grids[leg];
+    clear_children(grid);
+    for (size_t i = 0; i < response->row_count; i++) {
+        const char *seat = cc_row_field(response, i, 0);
+        if (seat[0] == '\0') continue;
+        bool is_free = strcmp(cc_row_field(response, i, 1), "FREE") == 0;
+        // Hàng là số đứng đầu, cột là chữ cái cuối: 12A -> hàng 12, cột A; chừa lối đi sau cột C
+        int row = atoi(seat);
+        int column = seat[strlen(seat) - 1] - 'A';
+        if (column < 0 || column > 25) continue;
+        GtkWidget *button = add_class(gtk_button_new_with_label(seat), is_free ? "seat" : "seat taken");
+        gtk_widget_set_sensitive(button, is_free);
+        g_signal_connect(button, "clicked", G_CALLBACK(on_seat_clicked), GINT_TO_POINTER(leg));
+        gtk_grid_attach(GTK_GRID(grid), button, column + (column >= 3 ? 1 : 0), row, 1, 1);
+        if (!is_free) {
+            // Tải lại sau khi ghế vừa bị người khác lấy: bỏ ghế đó khỏi lựa chọn
+            for (int p = 0; p < passenger_count; p++) {
+                if (strcmp(seats[leg][p], seat) == 0) seats[leg][p][0] = '\0';
+            }
+        }
+    }
+    GtkWidget *aisle = box_new(GTK_ORIENTATION_VERTICAL, 0, NULL);
+    gtk_widget_set_size_request(aisle, 18, 1);
+    gtk_grid_attach(GTK_GRID(grid), aisle, 3, 0, 1, 1);
+    gtk_widget_show_all(grid);
+    show_chosen_seats();
+}
+
+typedef struct {
+    int serial, leg;
+} seat_request_t;
+
+static void seat_map_done(const cc_response_t *response, gpointer data) {
+    seat_request_t *request = data;
+    bool is_current = request->serial == booking_serial;
+    int leg = request->leg;
+    g_free(request);
+    if (!is_current || report_error(response)) return;
+    show_seat_map(leg, response);
+}
+
+static void load_seat_maps(void) {
+    for (int leg = 0; leg < leg_count; leg++) {
+        seat_request_t *request = g_new(seat_request_t, 1);
+        request->serial = booking_serial;
+        request->leg = leg;
+        request_async(seat_map_done, request, "SEATMAP", flights[leg].id, seat_class, NULL);
+    }
+}
+
+// ---------- Tạo đơn ----------
+
+// Bỏ khoảng trắng, dấu chấm và gạch nối người dùng hay gõ trong số điện thoại: "0912 345 678" -> "0912345678"
+static void compact_phone(const char *text, char *out, size_t out_size) {
+    size_t length = 0;
+    for (; *text != '\0' && length + 1 < out_size; text++) {
+        if (strchr(" .-", *text) == NULL) out[length++] = *text;
+    }
+    out[length] = '\0';
+}
+
+static bool is_contact_phone(const char *phone) {
+    const char *digits = phone[0] == '+' ? phone + 1 : phone;
+    size_t length = strlen(digits);
+    return length >= MIN_CONTACT_PHONE_DIGITS && strlen(phone) < PHONE_NUMBER_SIZE && strspn(digits, "0123456789") == length;
+}
+
+static void book_done(const cc_response_t *response, gpointer data) {
+    gtk_widget_set_sensitive(book_button, TRUE);
+    if (GPOINTER_TO_INT(data) != booking_serial) return;
+    if (report_error(response)) {
+        if (response->code == 220 || response->code == 221) load_seat_maps();   // ghế vừa bị người khác giữ: vẽ lại sơ đồ
+        return;
+    }
+    // RES|id|101|OK|<số dòng>|<mã đặt chỗ>|<order id>|<tổng tiền>|<hạn giữ ghế>
+    reset_booking();   // đặt xong: lần đặt sau bắt đầu với form trống
+    refresh_bookings();
+    open_payment(cc_field(response, 2));
+}
+
+static void warn_at(GtkWidget *entry, const char *text) {
+    show_toast(text, true);
+    gtk_widget_grab_focus(entry);
+}
+
+static void on_book_clicked(GtkButton *button, gpointer data) {
+    (void)button; (void)data;
+    if (strchr(entry_text(email_entry), '@') == NULL) {
+        warn_at(email_entry, "Hãy nhập email liên hệ để nhận vé");
+        return;
+    }
+    char phone[64];
+    compact_phone(entry_text(phone_entry), phone, sizeof(phone));
+    if (!is_contact_phone(phone)) {
+        warn_at(phone_entry, "Hãy nhập số điện thoại liên hệ, ví dụ 0912345678");
+        return;
+    }
+    char births[MAX_PASSENGERS_PER_BOOKING][16];
+    for (int i = 0; i < passenger_count; i++) {
+        if (combo_text(title_combos[i])[0] == '\0') {
+            warn_at(title_combos[i], "Hãy chọn danh xưng của mọi hành khách");
+            return;
+        }
+        if (entry_text(name_entries[i])[0] == '\0') {
+            warn_at(name_entries[i], "Hãy nhập họ tên của mọi hành khách");
+            return;
+        }
+        if (!birth_picker_get_iso(birth_entries[i], births[i], sizeof(births[i]))) {
+            warn_at(birth_entries[i], "Hãy nhập ngày sinh dạng ngày/tháng/năm, ví dụ 15/03/2004, hoặc bấm biểu tượng lịch để chọn");
+            return;
+        }
+        if (entry_text(id_entries[i])[0] == '\0') {
+            warn_at(id_entries[i], "Hãy nhập số căn cước hoặc hộ chiếu của mọi hành khách");
+            return;
+        }
+    }
+
+    char count_text[8];
+    snprintf(count_text, sizeof(count_text), "%d", passenger_count);
+    GPtrArray *args = g_ptr_array_new();
+    g_ptr_array_add(args, seat_class);
+    g_ptr_array_add(args, (gpointer)entry_text(email_entry));
+    g_ptr_array_add(args, phone);
+    g_ptr_array_add(args, flights[0].id);
+    g_ptr_array_add(args, leg_count > 1 ? flights[1].id : (gpointer)"");
+    g_ptr_array_add(args, count_text);
+    for (int i = 0; i < passenger_count; i++) {
+        g_ptr_array_add(args, (gpointer)combo_text(title_combos[i]));
+        g_ptr_array_add(args, (gpointer)entry_text(name_entries[i]));
+        g_ptr_array_add(args, births[i]);
+        g_ptr_array_add(args, (gpointer)entry_text(id_entries[i]));
+        g_ptr_array_add(args, seats[0][i]);
+        g_ptr_array_add(args, leg_count > 1 ? seats[1][i] : (gpointer)"");
+    }
+    gtk_widget_set_sensitive(book_button, FALSE);
+    request_start(book_done, GINT_TO_POINTER(booking_serial), "BOOK", (const char *const *)args->pdata, args->len);
+    g_ptr_array_free(args, TRUE);
+}
+
+// ---------- Trang ----------
+
+// Về danh sách chuyến bay; thông tin đã nhập được giữ cho lần chọn chuyến sau (open_booking)
+static void on_back_clicked(GtkButton *button, gpointer data) {
+    (void)button; (void)data;
+    show_page("search");
+}
+
+static void add_trip_summary(int leg) {
+    const flight_t *flight = &flights[leg];
+    GtkWidget *row = box_new(GTK_ORIENTATION_HORIZONTAL, 12, NULL);
+    pack(row, airline_badge(flight->airline_code));
+    GtkWidget *texts = box_new(GTK_ORIENTATION_VERTICAL, 2, NULL);
+    char depart[16], arrive[16], day[48];
+    format_clock(flight->depart_at, "%H:%M", depart, sizeof(depart));
+    format_clock(flight->arrive_at, "%H:%M", arrive, sizeof(arrive));
+    format_day(flight->depart_at, day, sizeof(day));
+    char *title = g_strdup_printf("%s: %s → %s", LEG_NAMES[leg], city_name(flight->from), city_name(flight->to));
+    char *detail = g_strdup_printf("%s · %s, %s đến %s", flight->number, day, depart, arrive);
+    pack(texts, text_label(title, "strong"));
+    pack(texts, text_label(detail, "muted"));
+    g_free(title);
+    g_free(detail);
+    pack_fill(row, texts);
+    if (leg == 0) pack(row, action_button("Đổi chuyến", "link", G_CALLBACK(on_back_clicked), NULL));
+    pack(trip_box, row);
+}
+
+static void add_passenger_form(int index) {
+    GtkWidget *card = box_new(GTK_ORIENTATION_VERTICAL, 10, "card");
+    GtkWidget *head = box_new(GTK_ORIENTATION_HORIZONTAL, 12, NULL);
+    GtkWidget *avatar = add_class(svg_icon("user", 18, "#2563eb"), "avatar");
+    gtk_widget_set_valign(avatar, GTK_ALIGN_CENTER);
+    pack(head, avatar);
+    char *title = g_strdup_printf("Hành khách %d", index + 1);
+    pack_fill(head, text_label(title, "strong"));
+    g_free(title);
+    seat_labels[index] = text_label("", "pill");
+    gtk_widget_set_valign(seat_labels[index], GTK_ALIGN_CENTER);
+    pack(head, seat_labels[index]);
+    pack(card, head);
+    name_entries[index] = vietnamese_entry_new();
+    gtk_entry_set_placeholder_text(GTK_ENTRY(name_entries[index]), "Như trên giấy tờ, ví dụ Nguyễn Văn An");
+    title_combos[index] = combo_new();
+    gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(title_combos[index]), "", "Chọn");
+    gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(title_combos[index]), "MR", "Ông (nam)");
+    gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(title_combos[index]), "MS", "Bà (nữ)");
+    gtk_combo_box_set_active(GTK_COMBO_BOX(title_combos[index]), 0);
+    GtkWidget *name_row = box_new(GTK_ORIENTATION_HORIZONTAL, 12, NULL);
+    pack(name_row, field("Danh xưng", title_combos[index]));
+    pack_fill(name_row, field("Họ và tên", name_entries[index]));
+    pack(card, name_row);
+    GtkWidget *row = box_new(GTK_ORIENTATION_HORIZONTAL, 12, NULL);
+    id_entries[index] = gtk_entry_new();
+    birth_entries[index] = birth_picker_new();
+    pack_fill(row, field("Số căn cước hoặc hộ chiếu", id_entries[index]));
+    pack_fill(row, field("Ngày sinh", birth_entries[index]));
+    pack(card, row);
+    pack(passenger_box, card);
+}
+
+// Thông tin một hành khách, chép ra trước khi form bị dựng lại
+typedef struct {
+    char *title, *name, *identity_number, *birth_date;
+} passenger_draft_t;
+
+static passenger_draft_t take_draft(int index) {
+    return (passenger_draft_t){ .title = g_strdup(combo_text(title_combos[index])), .name = g_strdup(entry_text(name_entries[index])),
+                                .identity_number = g_strdup(entry_text(id_entries[index])),
+                                .birth_date = g_strdup(entry_text(birth_entries[index])) };
+}
+
+static void restore_draft(int index, passenger_draft_t *draft) {
+    gtk_combo_box_set_active_id(GTK_COMBO_BOX(title_combos[index]), draft->title);
+    gtk_entry_set_text(GTK_ENTRY(name_entries[index]), draft->name);
+    gtk_entry_set_text(GTK_ENTRY(id_entries[index]), draft->identity_number);
+    gtk_entry_set_text(GTK_ENTRY(birth_entries[index]), draft->birth_date);
+}
+
+static void free_draft(passenger_draft_t *draft) {
+    g_free(draft->title);
+    g_free(draft->name);
+    g_free(draft->identity_number);
+    g_free(draft->birth_date);
+}
+
+void reset_booking(void) {
+    booking_serial++;
+    clear_children(passenger_box);
+    passenger_count = 0;
+    // Điền sẵn theo tài khoản; người đặt hộ thì sửa lại
+    gtk_entry_set_text(GTK_ENTRY(email_entry), app.email);
+    gtk_entry_set_text(GTK_ENTRY(phone_entry), app.phone);
+}
+
+void open_booking(const flight_t *outbound, const flight_t *inbound, int passengers, const char *class_code) {
+    booking_serial++;
+    flights[0] = *outbound;
+    leg_count = 1;
+    if (inbound != NULL) {
+        flights[1] = *inbound;
+        leg_count = 2;
+    }
+    passenger_draft_t drafts[MAX_PASSENGERS_PER_BOOKING];
+    int draft_count = passenger_count;
+    for (int i = 0; i < draft_count; i++) drafts[i] = take_draft(i);
+    passenger_count = passengers;
+    g_strlcpy(seat_class, class_code, sizeof(seat_class));
+    memset(seats, 0, sizeof(seats));
+
+    clear_children(trip_box);
+    clear_children(passenger_box);
+    gint64 total = 0;
+    for (int leg = 0; leg < leg_count; leg++) {
+        add_trip_summary(leg);
+        clear_children(seat_grids[leg]);
+        total += flights[leg].price * passengers;
+    }
+    for (int i = 0; i < passengers; i++) add_passenger_form(i);
+    if (draft_count == 0) {
+        // Bắt đầu đặt mới: điền sẵn liên hệ và hành khách đầu tiên từ hồ sơ tài khoản
+        gtk_entry_set_text(GTK_ENTRY(email_entry), app.email);
+        gtk_entry_set_text(GTK_ENTRY(phone_entry), app.phone);
+        if (passengers > 0) {
+            if (app.title[0] != '\0') gtk_combo_box_set_active_id(GTK_COMBO_BOX(title_combos[0]), app.title);
+            gtk_entry_set_text(GTK_ENTRY(name_entries[0]), app.full_name);
+            birth_picker_set_iso(birth_entries[0], app.birth_date);
+            gtk_entry_set_text(GTK_ENTRY(id_entries[0]), app.identity_number);
+        }
+    }
+    for (int i = 0; i < draft_count; i++) {
+        if (i < passengers) restore_draft(i, &drafts[i]);
+        free_draft(&drafts[i]);
+    }
+    char amount[48];
+    format_money(total, amount, sizeof(amount));
+    gtk_label_set_text(GTK_LABEL(total_label), amount);
+    gtk_widget_show_all(trip_box);
+    gtk_widget_show_all(passenger_box);
+    show_chosen_seats();
+
+    GtkWidget *return_page = gtk_stack_get_child_by_name(GTK_STACK(seat_stack), "return");
+    gtk_stack_set_visible_child_name(GTK_STACK(seat_stack), "depart");
+    gtk_widget_set_visible(return_page, leg_count > 1);
+    gtk_widget_set_visible(seat_switcher, leg_count > 1);
+    gtk_widget_set_sensitive(book_button, TRUE);
+    load_seat_maps();
+    show_page("booking");
+    gtk_widget_grab_focus(title_combos[0]);
+}
+
+static GtkWidget *legend_item(const char *seat_style, const char *text) {
+    GtkWidget *box = box_new(GTK_ORIENTATION_HORIZONTAL, 6, NULL);
+    GtkWidget *sample = add_class(gtk_button_new_with_label(" "), seat_style);
+    gtk_widget_set_can_focus(sample, FALSE);
+    gtk_widget_set_sensitive(sample, FALSE);
+    pack(box, sample);
+    pack(box, text_label(text, "small muted"));
+    return box;
+}
+
+GtkWidget *build_booking_page(void) {
+    GtkWidget *page = box_new(GTK_ORIENTATION_VERTICAL, 14, "page");
+    add_class(page, "padded");
+    pack(page, page_head("Hành khách và chỗ ngồi", "Quay lại", G_CALLBACK(on_back_clicked)));
+    pack(page, stepper_new(2));
+
+    GtkWidget *columns = box_new(GTK_ORIENTATION_HORIZONTAL, 18, NULL);
+    GtkWidget *left = box_new(GTK_ORIENTATION_VERTICAL, 12, NULL);
+    trip_box = box_new(GTK_ORIENTATION_VERTICAL, 12, "card");
+    pack(left, trip_box);
+    GtkWidget *contact = box_new(GTK_ORIENTATION_VERTICAL, 10, "card");
+    email_entry = gtk_entry_new();
+    gtk_entry_set_placeholder_text(GTK_ENTRY(email_entry), "ten@example.com");
+    phone_entry = gtk_entry_new();
+    gtk_entry_set_placeholder_text(GTK_ENTRY(phone_entry), "0912345678");
+    gtk_entry_set_input_purpose(GTK_ENTRY(phone_entry), GTK_INPUT_PURPOSE_PHONE);
+    GtkWidget *contact_row = box_new(GTK_ORIENTATION_HORIZONTAL, 12, NULL);
+    pack_fill(contact_row, field("Email liên hệ", email_entry));
+    pack_fill(contact_row, field("Số điện thoại liên hệ", phone_entry));
+    pack(contact, contact_row);
+    pack(contact, wrap_label("Vé điện tử được gửi tới email này, có thể khác email đăng ký. Hãy kiểm tra kỹ trước khi thanh toán.", "small muted"));
+    pack(left, contact);
+    passenger_box = box_new(GTK_ORIENTATION_VERTICAL, 12, NULL);
+    pack(left, passenger_box);
+    pack_fill(columns, left);
+
+    GtkWidget *right = box_new(GTK_ORIENTATION_VERTICAL, 12, NULL);
+    gtk_widget_set_size_request(right, 410, -1);
+    GtkWidget *seat_card = box_new(GTK_ORIENTATION_VERTICAL, 12, "card");
+    pack(seat_card, text_label("Chọn ghế", "h2"));
+    pack(seat_card, wrap_label("Bấm ghế theo thứ tự hành khách. Khách không chọn sẽ được xếp ghế tự động.", "small muted"));
+    seat_stack = gtk_stack_new();
+    seat_switcher = gtk_stack_switcher_new();
+    gtk_stack_switcher_set_stack(GTK_STACK_SWITCHER(seat_switcher), GTK_STACK(seat_stack));
+    gtk_widget_set_halign(seat_switcher, GTK_ALIGN_CENTER);
+    pack(seat_card, seat_switcher);
+    for (int leg = 0; leg < 2; leg++) {
+        // Thân máy bay nhìn từ trên: mũi, khoang ghế, đuôi
+        GtkWidget *plane = box_new(GTK_ORIENTATION_VERTICAL, 0, NULL);
+        gtk_widget_set_halign(plane, GTK_ALIGN_CENTER);
+        GtkWidget *cabin = box_new(GTK_ORIENTATION_VERTICAL, 0, "cabin");
+        pack(plane, add_class(gtk_label_new("Đầu máy bay"), "nose caption"));
+        pack(plane, cabin);
+        pack(plane, add_class(gtk_label_new("Đuôi"), "tail caption"));
+        seat_grids[leg] = gtk_grid_new();
+        gtk_grid_set_row_spacing(GTK_GRID(seat_grids[leg]), 6);
+        gtk_grid_set_column_spacing(GTK_GRID(seat_grids[leg]), 6);
+        pack(cabin, seat_grids[leg]);
+        gtk_stack_add_titled(GTK_STACK(seat_stack), plane, leg == 0 ? "depart" : "return", LEG_NAMES[leg]);
+    }
+    pack(seat_card, seat_stack);
+    GtkWidget *legend = box_new(GTK_ORIENTATION_HORIZONTAL, 14, NULL);
+    gtk_widget_set_halign(legend, GTK_ALIGN_CENTER);
+    pack(legend, legend_item("seat", "Còn trống"));
+    pack(legend, legend_item("seat mine", "Đang chọn"));
+    pack(legend, legend_item("seat taken", "Đã có người"));
+    pack(seat_card, legend);
+    pack(right, seat_card);
+
+    GtkWidget *total_card = box_new(GTK_ORIENTATION_VERTICAL, 10, "card");
+    pack(total_card, text_label("Tổng tiền", "muted"));
+    total_label = text_label("", "total");
+    pack(total_card, total_label);
+    book_button = action_button("Giữ ghế và thanh toán", "primary", G_CALLBACK(on_book_clicked), NULL);
+    pack(total_card, book_button);
+    pack(right, total_card);
+    pack(columns, right);
+    stack_when_narrow(columns, false);
+    pack(page, columns);
+    return scrolled(clamp_new(page, 1240));
+}
