@@ -3,6 +3,8 @@
 #define SERVER_MODULES_MAILER_MAILER_H
 
 #include <stddef.h>
+#include <stdint.h>
+#include <sqlite3.h>
 #include "status.h"
 
 // Gửi email qua SMTP tự cài trên socket và OpenSSL (docs/project-plan.md mục 3, docs/decisions.md ADR-011).
@@ -14,6 +16,10 @@
 // Lỗi: STATUS_INVALID_VALUE (địa chỉ có ký tự điều khiển, '<' hoặc '>'), STATUS_GATEWAY_UNAVAILABLE (chưa cấu hình,
 // không kết nối được, TLS lỗi, máy chủ từ chối), STATUS_TRUNCATED (thư quá lớn), STATUS_INTERNAL_ERROR.
 status_t mailer_send(const char *to, const char *subject, const char *body);
+
+// Xếp một email vào email_outbox để luồng nền gửi (docs/database.md), dùng chung transaction của người gọi.
+// Lỗi: STATUS_DATABASE_BUSY, STATUS_INTERNAL_ERROR.
+status_t mailer_queue_email(sqlite3 *db, const char *to_email, const char *subject, const char *body, int64_t now);
 
 // Việc nền, đăng ký với scheduler: gửi các email PENDING đến hạn trong email_outbox. Gửi được thì SENT; lỗi thì tăng
 // attempts và dời next_try_at (1, 2, 4, 8 phút), đủ 5 lần lỗi thì FAILED (vé vẫn còn trong ứng dụng).
