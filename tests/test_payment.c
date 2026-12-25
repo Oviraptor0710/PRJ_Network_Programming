@@ -83,7 +83,10 @@ static void add_order(sqlite3 *db, int order_id, int user_id, const char *kind, 
 }
 
 static void create_fixture(void) {
+    // Xóa cả file WAL: file WAL cũ còn sót sẽ bị SQLite đọc lẫn vào database mới
     remove(TEST_DB_PATH);
+    remove(TEST_DB_PATH "-wal");
+    remove(TEST_DB_PATH "-shm");
     sqlite3 *db = NULL;
     if (sqlite3_open(TEST_DB_PATH, &db) != SQLITE_OK) {
         printf("không tạo được %s\n", TEST_DB_PATH);

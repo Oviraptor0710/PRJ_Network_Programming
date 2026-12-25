@@ -80,7 +80,10 @@ static void add_ticket(sqlite3 *db, int id, int booking_id, int flight_id, const
 // Chuyến 2 (VN999): người 2 có 1 vé. Chuyến 3: đã hủy sẵn. Chuyến 4: cùng số hiệu với chuyến 1, giờ đi muộn hơn.
 // Chuyến 5: đã quá giờ đi. Chuyến 6: không có vé.
 static void create_fixture(void) {
+    // Xóa cả file WAL: file WAL cũ còn sót sẽ bị SQLite đọc lẫn vào database mới
     remove(TEST_DB_PATH);
+    remove(TEST_DB_PATH "-wal");
+    remove(TEST_DB_PATH "-shm");
     sqlite3 *db = NULL;
     if (sqlite3_open(TEST_DB_PATH, &db) != SQLITE_OK) {
         printf("không tạo được %s\n", TEST_DB_PATH);
