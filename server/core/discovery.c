@@ -39,7 +39,7 @@ static void *responder_thread(void *arg) {
     int tcp_port = responder->tcp_port;
     free(responder);
 
-    for (;;) {
+    while (1) {
         char request[DATAGRAM_SIZE];
         struct sockaddr_in sender;
         socklen_t sender_length = sizeof(sender);

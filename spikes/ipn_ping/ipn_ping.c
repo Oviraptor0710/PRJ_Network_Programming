@@ -147,7 +147,7 @@ int main(int argc, char *argv[])
     printf("Listening on 127.0.0.1:%ld, path %s\n", port, IPN_PATH);
     fflush(stdout);
 
-    for (;;) {
+    while (1) {
         int client_fd = accept(listener, NULL, NULL);
         if (client_fd < 0) {
             if (errno != EINTR)
