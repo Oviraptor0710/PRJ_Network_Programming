@@ -5,9 +5,9 @@
 #include <string.h>
 #include <time.h>
 #include <openssl/crypto.h>
-#include <sqlite3.h>
 #include "payment.h"
 #include "payment_internal.h"
+#include "payment_repo.h"
 #include "booking.h"
 #include "config.h"
 #include "db.h"
@@ -18,8 +18,8 @@
 //
 // IPN (Instant Payment Notification) là lời gọi GET từ máy chủ VNPAY tới server, mang kết quả thanh toán và chữ ký
 // vnp_SecureHash. Đây là nguồn sự thật chính để cấp vé: kiểm tra chữ ký, merchant, mã giao dịch, số tiền, rồi ghi
-// nhận đúng một lần (lặp lại chỉ nhận RspCode 02). Return URL chỉ là trang cho trình duyệt của khách, KHÔNG đổi
-// trạng thái đơn hay cấp vé.
+// nhận đúng một lần (lặp lại chỉ nhận RspCode 02). Return URL chỉ là trang cho trình duyệt của khách: KHÔNG
+// cấp vé hay chốt đơn, nhiều nhất là đưa đơn sang VERIFYING để querydr xác nhận.
 
 #define MAX_PARAMETERS 48
 #define NAME_SIZE 48
@@ -140,71 +140,6 @@ static bool signature_is_valid(const parameters_t *parameters, const char *hash_
 
 // ---------- Ghi nhận ----------
 
-typedef struct {
-    int64_t payment_id;
-    int64_t order_id;
-    int64_t amount;
-    char status[12];   // PENDING, SUCCESS hoặc FAILED
-} payment_row_t;
-
-// Trả STATUS_NOT_FOUND nếu không có giao dịch txn_ref
-static status_t load_payment(sqlite3 *db, const char *txn_ref, payment_row_t *row) {
-    sqlite3_stmt *stmt = NULL;
-    int rc = sqlite3_prepare_v2(db, "SELECT id, order_id, amount, status FROM payments WHERE txn_ref = ?1", -1,
-                                &stmt, NULL);
-    if (rc != SQLITE_OK) {
-        log_info("payment: prepare load_payment: %s", sqlite3_errmsg(db));
-        return db_status_from_sqlite(rc);
-    }
-    sqlite3_bind_text(stmt, 1, txn_ref, -1, SQLITE_STATIC);
-    rc = sqlite3_step(stmt);
-    status_t status = STATUS_OK;
-    if (rc == SQLITE_ROW) {
-        row->payment_id = sqlite3_column_int64(stmt, 0);
-        row->order_id = sqlite3_column_int64(stmt, 1);
-        row->amount = sqlite3_column_int64(stmt, 2);
-        snprintf(row->status, sizeof(row->status), "%s", (const char *)sqlite3_column_text(stmt, 3));
-    }
-    else if (rc == SQLITE_DONE) {
-        status = STATUS_NOT_FOUND;
-    }
-    else {
-        log_info("payment: step load_payment: %s", sqlite3_errmsg(db));
-        status = db_status_from_sqlite(rc);
-    }
-    sqlite3_finalize(stmt);
-    return status;
-}
-
-// Ghi kết quả vào dòng payments; ipn_received_at chỉ ghi lần đầu.
-static status_t write_payment_result(sqlite3 *db, int64_t payment_id, const char *new_status,
-                                     const parameters_t *parameters, int64_t now) {
-    sqlite3_stmt *stmt = NULL;
-    int rc = sqlite3_prepare_v2(db,
-        "UPDATE payments SET status = ?2, vnp_transaction_no = NULLIF(?3, ''), bank_code = NULLIF(?4, ''), "
-        "response_code = NULLIF(?5, ''), paid_at = ?6, ipn_received_at = COALESCE(ipn_received_at, ?7) WHERE id = ?1",
-        -1, &stmt, NULL);
-    if (rc != SQLITE_OK) {
-        log_info("payment: prepare write_payment_result: %s", sqlite3_errmsg(db));
-        return db_status_from_sqlite(rc);
-    }
-    sqlite3_bind_int64(stmt, 1, payment_id);
-    sqlite3_bind_text(stmt, 2, new_status, -1, SQLITE_STATIC);
-    sqlite3_bind_text(stmt, 3, parameter_value(parameters, "vnp_TransactionNo"), -1, SQLITE_STATIC);
-    sqlite3_bind_text(stmt, 4, parameter_value(parameters, "vnp_BankCode"), -1, SQLITE_STATIC);
-    sqlite3_bind_text(stmt, 5, parameter_value(parameters, "vnp_ResponseCode"), -1, SQLITE_STATIC);
-    if (strcmp(new_status, "SUCCESS") == 0) sqlite3_bind_int64(stmt, 6, now);
-    else sqlite3_bind_null(stmt, 6);
-    sqlite3_bind_int64(stmt, 7, now);
-    rc = sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
-    if (rc != SQLITE_DONE) {
-        log_info("payment: step write_payment_result: %s", sqlite3_errmsg(db));
-        return db_status_from_sqlite(rc);
-    }
-    return STATUS_OK;
-}
-
 typedef enum {
     IPN_CONFIRMED,        // 00: đã ghi nhận
     IPN_NOT_FOUND,        // 01: không có giao dịch
@@ -217,7 +152,15 @@ typedef enum {
 static status_t apply_ipn(sqlite3 *db, const payment_row_t *row, bool is_success, const parameters_t *parameters,
                           int64_t now, settled_order_t *settled, char settled_kind[8]) {
     settled_kind[0] = '\0';
-    status_t status = write_payment_result(db, row->payment_id, is_success ? "SUCCESS" : "FAILED", parameters, now);
+    payment_outcome_t outcome = {
+        .transaction_no = parameter_value(parameters, "vnp_TransactionNo"),
+        .bank_code = parameter_value(parameters, "vnp_BankCode"),
+        .response_code = parameter_value(parameters, "vnp_ResponseCode"),
+        .is_ipn = true
+    };
+    bool changed = false;
+    status_t status = payment_repo_record_outcome(db, row->payment_id, row->status, is_success ? "SUCCESS" : "FAILED",
+                                                  &outcome, now, &changed);
     if (status != STATUS_OK) return status;
 
     if (is_success) {
@@ -226,7 +169,7 @@ static status_t apply_ipn(sqlite3 *db, const payment_row_t *row, bool is_success
             // Tiền đã vào nhưng đơn không còn chờ thanh toán (hết hạn, hoặc thất bại): không cấp vé, hoàn tiền (quy tắc 5)
             log_info("payment: IPN thành công cho đơn %lld không còn chờ thanh toán, tạo yêu cầu hoàn tiền",
                      (long long)row->order_id);
-            return payment_request_late_refund(db, row->payment_id, row->amount, now);
+            return payment_repo_insert_late_refund(db, row->payment_id, row->amount, now);
         }
         if (status == STATUS_OK) snprintf(settled_kind, 8, "PAID");
         return status;
@@ -245,19 +188,13 @@ static ipn_outcome_t process_ipn(const parameters_t *parameters) {
 
     sqlite3 *db = db_get();
     if (db == NULL) return IPN_UNKNOWN_ERROR;
-    int rc = sqlite3_exec(db, "BEGIN IMMEDIATE", NULL, NULL, NULL);
-    if (rc != SQLITE_OK) {
-        log_info("payment: BEGIN IMMEDIATE (IPN): %s", sqlite3_errmsg(db));
-        return IPN_UNKNOWN_ERROR;
-    }
+    if (db_begin_write(db) != STATUS_OK) return IPN_UNKNOWN_ERROR;
 
     ipn_outcome_t outcome = IPN_UNKNOWN_ERROR;
     settled_order_t settled;
     char settled_kind[8] = "";
-    bool commit = false;
-
     payment_row_t row;
-    status_t status = load_payment(db, txn_ref, &row);
+    status_t status = payment_repo_find_by_txn_ref(db, txn_ref, &row);
     char *end = NULL;
     long long amount = strtoll(amount_text, &end, 10);
     if (status == STATUS_NOT_FOUND) {
@@ -266,7 +203,7 @@ static ipn_outcome_t process_ipn(const parameters_t *parameters) {
     else if (status != STATUS_OK) {
         outcome = IPN_UNKNOWN_ERROR;
     }
-    else if (amount_text[0] == '\0' || *end != '\0' || amount != (long long)row.amount * 100) {
+    else if (amount_text[0] == '\0' || *end != '\0' || amount != (long long)row.amount * VNPAY_AMOUNT_FACTOR) {
         outcome = IPN_BAD_AMOUNT;
     }
     else if (strcmp(row.status, "SUCCESS") == 0 || (strcmp(row.status, "FAILED") == 0 && !is_success)) {
@@ -275,24 +212,13 @@ static ipn_outcome_t process_ipn(const parameters_t *parameters) {
     else {
         // PENDING, hoặc FAILED do querydr kết luận nhầm rồi IPN báo trả tiền: ghi nhận (đơn không còn chờ -> hoàn tiền)
         status = apply_ipn(db, &row, is_success, parameters, (int64_t)time(NULL), &settled, settled_kind);
-        if (status == STATUS_OK) {
-            commit = true;
-            outcome = IPN_CONFIRMED;
-        }
+        if (status == STATUS_OK) outcome = IPN_CONFIRMED;
     }
-
-    if (commit) {
-        rc = sqlite3_exec(db, "COMMIT", NULL, NULL, NULL);
-        if (rc != SQLITE_OK) {
-            log_info("payment: COMMIT (IPN): %s", sqlite3_errmsg(db));
-            commit = false;
-            outcome = IPN_UNKNOWN_ERROR;
-        }
-    }
-    if (!commit) sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL);
+    // Lỗi thì ROLLBACK và trả 99, VNPAY sẽ gọi lại; các nhánh không ghi gì thì COMMIT hay ROLLBACK đều như nhau
+    if (db_end_write(db, status) != STATUS_OK && outcome == IPN_CONFIRMED) outcome = IPN_UNKNOWN_ERROR;
 
     // Đẩy PUSH sau COMMIT (docs/project-plan.md mục 2, quy tắc 5)
-    if (commit && settled_kind[0] != '\0') {
+    if (outcome == IPN_CONFIRMED && settled_kind[0] != '\0') {
         log_info("payment: IPN chốt đơn %lld -> %s", (long long)settled.order_id, settled_kind);
         if (strcmp(settled_kind, "PAID") == 0) {
             push_ticket(settled.user_id, settled.booking_code, settled.order_id, settled.ticket_count,
@@ -353,32 +279,125 @@ void payment_handle_ipn(const char *query, http_response_t *response) {
     free(parameters);
 }
 
+// Khách vừa trả xong nhưng IPN có thể chưa tới (hoặc không tới được, khi server chạy trên máy không có địa chỉ công
+// khai): đưa đơn sang VERIFYING để việc nền hỏi querydr. Lỗi chỉ ghi log, đơn vẫn được đối soát khi hết hạn giữ ghế.
+static void start_verifying(const char *txn_ref) {
+    sqlite3 *db = db_get();
+    if (db == NULL) return;
+    if (db_begin_write(db) != STATUS_OK) return;
+    payment_row_t row;
+    status_t status = payment_repo_find_by_txn_ref(db, txn_ref, &row);
+    if (status == STATUS_OK) status = booking_begin_verifying(db, row.order_id, (int64_t)time(NULL));
+    status = db_end_write(db, status);
+    if (status != STATUS_OK) log_info("payment: Return cho giao dịch %s không ghi nhận được (mã %d)", txn_ref, (int)status);
+}
+
+// ---------- Trang kết quả cho trình duyệt ----------
+
+#define RETURN_REFRESH_SECONDS 5
+#define RETURN_DETAILS_SIZE 1024
+
+// Cùng màu và kiểu thẻ với client GTK (client/gtk/assets/style.css). Không dùng JavaScript hay file ngoài.
+static const char RETURN_STYLE[] =
+    "body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f8fafc;color:#0f172a;"
+    "font-family:'Be Vietnam Pro','Segoe UI',Roboto,sans-serif}"
+    "main{width:min(460px,calc(100% - 32px));background:#fff;border:1px solid #e2e8f0;border-radius:22px;overflow:hidden;"
+    "box-shadow:0 12px 32px rgba(15,23,42,.10)}"
+    "header{padding:16px 28px;color:#fff;font-weight:700;background:linear-gradient(90deg,#2563eb,#4f46e5 60%,#7c3aed)}"
+    "section{padding:32px 28px;text-align:center}"
+    ".mark{width:76px;height:76px;margin:0 auto 20px;border-radius:50%;display:flex;align-items:center;justify-content:center;"
+    "font-size:38px;font-weight:700;background:#dbeafe;color:#2563eb}"
+    ".ok{background:#d1fae5;color:#059669}.bad{background:#fee2e2;color:#dc2626}"
+    ".wait::after{content:'';width:30px;height:30px;border:4px solid #93c5fd;border-top-color:#2563eb;border-radius:50%;"
+    "animation:turn 1s linear infinite}@keyframes turn{to{transform:rotate(360deg)}}"
+    "h1{font-size:24px;margin:0 0 10px}p{margin:0;color:#64748b;line-height:1.6}"
+    "dl{margin:24px 0 0;padding:6px 18px;background:#f8fafc;border:1px solid #f1f5f9;border-radius:14px}"
+    "dl div{display:flex;justify-content:space-between;padding:10px 0}dt{color:#64748b}dd{margin:0;font-weight:600}"
+    "footer{padding:16px 28px;border-top:2px dashed #e2e8f0;text-align:center;font-size:14px;color:#64748b}";
+
+typedef struct {
+    const char *mark_class;      // "ok", "bad" hoặc "wait"
+    const char *mark;
+    const char *title;
+    const char *detail;
+    bool is_waiting;             // trang tự tải lại cho đến khi đơn có kết quả
+} return_page_t;
+
+// 1916000 -> "1.916.000"
+static void format_thousands(int64_t amount, char *out, size_t out_size) {
+    char digits[24];
+    int length = snprintf(digits, sizeof(digits), "%lld", (long long)amount);
+    size_t used = 0;
+    for (int i = 0; i < length && used + 2 < out_size; i++) {
+        if (i > 0 && (length - i) % 3 == 0) out[used++] = '.';
+        out[used++] = digits[i];
+    }
+    out[used] = '\0';
+}
+
+// Trang theo trạng thái đơn trong database: kết quả do IPN hoặc querydr quyết định, không do trình duyệt (plan mục 8)
+static return_page_t page_for_order(const char *order_status) {
+    if (strcmp(order_status, "PAID") == 0) {
+        return (return_page_t){ "ok", "&#10003;", "Thanh toán thành công",
+                                "Vé đã được cấp. Hãy quay lại ứng dụng để xem và in vé.", false };
+    }
+    if (strcmp(order_status, "EXPIRED") == 0 || strcmp(order_status, "FAILED") == 0) {
+        return (return_page_t){ "bad", "!", "Đơn đã đóng",
+                                "Hệ thống chưa xác nhận được khoản tiền trước khi hết hạn giữ ghế nên không cấp vé. "
+                                "Khi VNPAY xác nhận đã thu tiền, khoản đó được hoàn lại.", false };
+    }
+    return (return_page_t){ "wait", "", "Đã nhận thanh toán",
+                            "Đang chờ VNPAY xác nhận để cấp vé. Bạn không cần thanh toán lại.", true };
+}
+
+static void render_page(const return_page_t *page, const char *details, http_response_t *response) {
+    char refresh[64] = "";
+    if (page->is_waiting) {
+        snprintf(refresh, sizeof(refresh), "<meta http-equiv=\"refresh\" content=\"%d\">", RETURN_REFRESH_SECONDS);
+    }
+    snprintf(response->body, sizeof(response->body),
+             "<!doctype html><html lang=\"vi\"><head><meta charset=\"utf-8\">"
+             "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">%s<title>%s</title><style>%s</style></head>"
+             "<body><main><header>&#9992;&#65038; Đặt vé máy bay</header><section><div class=\"mark %s\">%s</div>"
+             "<h1>%s</h1><p>%s</p>%s</section><footer>%s</footer></main></body></html>",
+             refresh, page->title, RETURN_STYLE, page->mark_class, page->mark, page->title, page->detail, details,
+             page->is_waiting ? "Trang này và ứng dụng tự cập nhật khi có kết quả."
+                              : "Bạn có thể đóng trang này và quay lại ứng dụng.");
+}
+
 void payment_render_return(const char *query, http_response_t *response) {
     response->status = 200;
     response->content_type = "text/html; charset=utf-8";
 
     const char *hash_secret = config_vnpay_hash_secret();
     parameters_t *parameters = malloc(sizeof(*parameters));
-    const char *title;
-    const char *detail;
+    char details[RETURN_DETAILS_SIZE] = "";
+    return_page_t page;
     if (hash_secret == NULL || parameters == NULL || !parse_query(query, parameters)
         || !signature_is_valid(parameters, hash_secret)) {
-        title = "Không xác minh được kết quả";
-        detail = "Đường dẫn trả về không hợp lệ. Hãy mở ứng dụng để xem trạng thái đơn.";
+        page = (return_page_t){ "bad", "!", "Không xác minh được kết quả",
+                                "Đường dẫn trả về không hợp lệ. Hãy mở ứng dụng để xem trạng thái đơn.", false };
     }
-    else if (strcmp(parameter_value(parameters, "vnp_ResponseCode"), "00") == 0) {
-        title = "Đã nhận thanh toán";
-        detail = "Cảm ơn bạn. Vé sẽ được cấp khi hệ thống xác nhận với VNPAY; hãy quay lại ứng dụng để xem vé.";
+    else if (strcmp(parameter_value(parameters, "vnp_ResponseCode"), "00") != 0) {
+        page = (return_page_t){ "bad", "!", "Thanh toán chưa hoàn tất",
+                                "Giao dịch bị hủy hoặc không thành công. Hãy quay lại ứng dụng để xem trạng thái đơn.", false };
     }
     else {
-        title = "Thanh toán chưa hoàn tất";
-        detail = "Giao dịch bị hủy hoặc không thành công. Hãy quay lại ứng dụng để xem trạng thái đơn.";
+        const char *txn_ref = parameter_value(parameters, "vnp_TxnRef");
+        payment_order_view_t view = { .order_status = "" };
+        sqlite3 *db = db_get();
+        bool is_known = db != NULL && payment_repo_get_order_view(db, txn_ref, &view) == STATUS_OK;
+        // Trang tự tải lại nhiều lần; chỉ lần đầu cần ghi database
+        if (is_known && strcmp(view.order_status, "PENDING_PAYMENT") == 0) start_verifying(txn_ref);
+        page = page_for_order(view.order_status);
+        if (is_known) {
+            char amount[32];
+            format_thousands(view.amount, amount, sizeof(amount));
+            snprintf(details, sizeof(details), "<dl><div><dt>Mã đặt chỗ</dt><dd>%s</dd></div>"
+                     "<div><dt>Số tiền</dt><dd>%s đ</dd></div></dl>", view.booking_code, amount);
+        }
     }
-    // Trang này chỉ để hiển thị: trạng thái đơn do IPN hoặc querydr quyết định, không do trình duyệt (plan mục 8)
-    snprintf(response->body, sizeof(response->body),
-             "<!doctype html><html lang=\"vi\"><head><meta charset=\"utf-8\"><title>%s</title></head>"
-             "<body style=\"font-family:sans-serif;max-width:32em;margin:3em auto\"><h1>%s</h1><p>%s</p></body></html>",
-             title, title, detail);
+    render_page(&page, details, response);
     free(parameters);
 }
 

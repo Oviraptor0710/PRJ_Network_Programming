@@ -25,12 +25,10 @@
 #define RESPONSE_SIZE 4096
 #define HASH_INPUT_SIZE 1536
 #define FIELD_SIZE 256
-#define VNPAY_AMOUNT_FACTOR 100     // vnp_Amount = số tiền VND × 100
 
 // ---------- Dựng request ----------
 
-// txn_ref đi thẳng vào JSON và vnp_OrderInfo nên chỉ nhận ký tự an toàn, khỏi cần thoát ký tự
-static bool is_safe_token(const char *text) {
+bool payment_is_safe_token(const char *text) {
     if (*text == '\0') return false;
     for (; *text != '\0'; text++) {
         if (!isalnum((unsigned char)*text) && *text != '-' && *text != '_') return false;
@@ -41,7 +39,7 @@ static bool is_safe_token(const char *text) {
 status_t payment_build_query_request(const char *tmn_code, const char *hash_secret, const char *request_id,
                                      const char *txn_ref, int64_t transaction_time, int64_t now,
                                      const char *ip_address, char *json, size_t json_size) {
-    if (!is_safe_token(txn_ref) || !is_safe_token(tmn_code) || !is_safe_token(request_id)) {
+    if (!payment_is_safe_token(txn_ref) || !payment_is_safe_token(tmn_code) || !payment_is_safe_token(request_id)) {
         return STATUS_INVALID_VALUE;
     }
     char transaction_date[DATE_TIME_SIZE], create_date[DATE_TIME_SIZE];
@@ -106,20 +104,12 @@ bool payment_json_field(const char *json, const char *name, char *out, size_t ou
     return true;
 }
 
-// Các trường tham gia chữ ký phản hồi, theo thứ tự tài liệu VNPAY. Trường không có được coi là chuỗi rỗng.
-static const char *const RESPONSE_HASH_FIELDS[] = {
-    "vnp_ResponseId", "vnp_Command", "vnp_ResponseCode", "vnp_Message", "vnp_TmnCode", "vnp_TxnRef", "vnp_Amount",
-    "vnp_BankCode", "vnp_PayDate", "vnp_TransactionNo", "vnp_TransactionType", "vnp_TransactionStatus",
-    "vnp_OrderInfo", "vnp_PromotionCode", "vnp_PromotionAmount",
-};
-#define RESPONSE_HASH_FIELD_COUNT (sizeof(RESPONSE_HASH_FIELDS) / sizeof(RESPONSE_HASH_FIELDS[0]))
-
-static bool signature_matches(const char *hash_secret, const char *json) {
+bool payment_response_is_signed(const char *hash_secret, const char *json, const char *const fields[], size_t field_count) {
     char hash_input[HASH_INPUT_SIZE];
     size_t used = 0;
-    for (size_t i = 0; i < RESPONSE_HASH_FIELD_COUNT; i++) {
+    for (size_t i = 0; i < field_count; i++) {
         char value[FIELD_SIZE] = "";
-        payment_json_field(json, RESPONSE_HASH_FIELDS[i], value, sizeof(value));
+        payment_json_field(json, fields[i], value, sizeof(value));
         int written = snprintf(hash_input + used, sizeof(hash_input) - used, "%s%s", i == 0 ? "" : "|", value);
         if (written < 0 || (size_t)written >= sizeof(hash_input) - used) return false;
         used += (size_t)written;
@@ -134,10 +124,24 @@ static bool signature_matches(const char *hash_secret, const char *json) {
     return strlen(received) == length && CRYPTO_memcmp(expected, received, length) == 0;
 }
 
+// Các trường tham gia chữ ký phản hồi, theo thứ tự tài liệu VNPAY. Trường không có được coi là chuỗi rỗng.
+static const char *const RESPONSE_HASH_FIELDS[] = {
+    "vnp_ResponseId", "vnp_Command", "vnp_ResponseCode", "vnp_Message", "vnp_TmnCode", "vnp_TxnRef", "vnp_Amount",
+    "vnp_BankCode", "vnp_PayDate", "vnp_TransactionNo", "vnp_TransactionType", "vnp_TransactionStatus",
+    "vnp_OrderInfo", "vnp_PromotionCode", "vnp_PromotionAmount",
+};
+#define RESPONSE_HASH_FIELD_COUNT (sizeof(RESPONSE_HASH_FIELDS) / sizeof(RESPONSE_HASH_FIELDS[0]))
+
 status_t payment_parse_query_response(const char *hash_secret, const char *json, const char *expected_txn_ref,
                                       int64_t expected_amount, payment_query_result_t *result) {
-    if (!signature_matches(hash_secret, json)) {
-        log_info("payment: phản hồi querydr sai chữ ký, bỏ qua");
+    if (!payment_response_is_signed(hash_secret, json, RESPONSE_HASH_FIELDS, RESPONSE_HASH_FIELD_COUNT)) {
+        // Mã chỉ để tìm lỗi: phản hồi không đúng chữ ký thì không được dùng để đổi trạng thái đơn
+        char code[8] = "";
+        payment_json_field(json, "vnp_ResponseCode", code, sizeof(code));
+        // VNPAY báo lỗi hệ thống (mã 99) thì không ký phản hồi: đừng để log chỉ nhầm sang khóa bí mật
+        bool is_unsigned = strstr(json, "\"vnp_SecureHash\"") == NULL;
+        log_info(is_unsigned ? "payment: querydr báo lỗi và không ký phản hồi (mã %s), sẽ hỏi lại"
+                             : "payment: phản hồi querydr không đúng chữ ký (mã %s), bỏ qua", code);
         return STATUS_GATEWAY_UNAVAILABLE;
     }
     char response_code[FIELD_SIZE] = "";
