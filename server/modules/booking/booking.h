@@ -217,14 +217,15 @@ status_t booking_close_unpaid(sqlite3 *db, int64_t order_id, const char *final_s
 status_t booking_set_refund_status(sqlite3 *db, int64_t ticket_id, const char *old_status, const char *new_status,
                                    int64_t now);
 
-// Dành cho module admin: một người có vé ISSUED trên chuyến bị hãng đổi.
+// Dành cho module admin: một người có vé ISSUED trên chuyến bị hãng đổi, và một email liên hệ của họ.
 typedef struct {
     int64_t user_id;
-    char email[EMAIL_SIZE];
+    char email[EMAIL_SIZE];    // email liên hệ của đặt chỗ, có thể khác email tài khoản
     int64_t notification_id;   // 0 khi trả về; người gọi điền sau khi lưu thông báo
 } booking_affected_user_t;
 
-// Mọi người có vé ISSUED trên chuyến, mỗi người một dòng; *ticket_count là tổng số vé.
+// Mọi người có vé ISSUED trên chuyến, mỗi cặp (người, email liên hệ) một dòng; *ticket_count là tổng số vé.
+// Một người có nhiều đặt chỗ với email liên hệ khác nhau thì có nhiều dòng, luôn nằm liền nhau.
 // Người gọi free(*users). Dùng chung transaction của người gọi. Lỗi thì *users = NULL.
 // Lỗi: STATUS_DATABASE_BUSY, STATUS_INTERNAL_ERROR.
 status_t booking_list_affected_users(sqlite3 *db, int64_t flight_id, booking_affected_user_t **users,
