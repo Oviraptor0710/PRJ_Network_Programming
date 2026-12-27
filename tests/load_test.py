@@ -12,6 +12,7 @@ Chạy từ thư mục gốc của dự án (chỉ cần Python 3, không cần 
 
 Mọi file nằm trong build/load_test/; không đụng tới build/flight.db, không gửi email và không gọi VNPAY:
 sau mỗi lệnh PAY, script đóng vai VNPAY và tự gửi IPN đã ký bằng khóa thử tới cổng HTTP của server.
+Mỗi lần chạy lưu hai file cùng tên: result-<ngày>-<giờ>.md là báo cáo như trên terminal, .json là số liệu đầy đủ.
 
 Cách tính:
 - Mỗi client làm tuần tự: gửi một lệnh, chờ đủ phản hồi, nghỉ rồi gửi lệnh tiếp.
@@ -33,6 +34,7 @@ import multiprocessing
 import os
 import random
 import resource
+import shlex
 import signal
 import socket
 import sqlite3
@@ -624,72 +626,127 @@ def recovery_summary(options, start, records, phases):
                            (overload_begin, overload_end, overload_end + options["recovery"]), phases)]}
 
 
-def print_recovery(clients, r):
-    print("\nBa giai đoạn (%d -> %d -> %d client; độ trễ 95%%, ms)" % (r["base_clients"], clients, r["base_clients"]))
-    print("%-12s %9s %7s %14s %10s %7s" % ("giai đoạn", "đạt/giây", "lỗi %", "BOOK/PAY/IPN", "chờ khóa", "luồng"))
+class Report:
+    """In báo cáo ra terminal, đồng thời gom cùng nội dung đó thành markdown."""
+
+    def __init__(self, title):
+        self.blocks = [("heading", "# " + title)]
+
+    def heading(self, text, note=None):
+        if note:
+            print("\n(%s)" % note)
+        print("\n== " + text)
+        self.blocks.append(("heading", "## " + text))
+        if note:
+            self.blocks.append(("note", "*%s*" % note))
+
+    def subheading(self, text):
+        print("\n" + text)
+        self.blocks.append(("heading", "### " + text))
+
+    def line(self, text):
+        print(text)
+        self.blocks.append(("line", "- " + text))
+
+    def table(self, header_format, header, row_format, rows, notes=None):
+        """notes: {ô đầu của hàng: ghi chú}; terminal in ngay dưới hàng đó, markdown in sau bảng."""
+        notes = notes or {}
+        lines = ["| %s |" % " | ".join(header), "|---|" + "---:|" * (len(header) - 1)]
+        print(header_format % header)
+        for row in rows:
+            print(row_format % row)
+            if row[0] in notes:
+                print("         " + notes[row[0]])
+            # Mỗi cột một định dạng, cách nhau bằng dấu cách
+            lines.append("| %s |" % " | ".join((f % value).strip() for f, value in zip(row_format.split(), row)))
+        self.blocks.append(("table", "\n".join(lines)))
+        for name, note in notes.items():
+            self.blocks.append(("line", "- %s: %s" % (name, note)))
+
+    def checks(self, checks):
+        lines = ["| kết quả | kiểm tra | chi tiết |", "|---|---|---|"]
+        for check in checks:
+            print("  %s %s%s" % ("ok  " if check["ok"] else "SAI ", check["name"],
+                                 " (%s)" % check["detail"] if check["detail"] else ""))
+            lines.append("| %s | %s | %s |" % ("ok" if check["ok"] else "**SAI**", check["name"], check["detail"]))
+        self.blocks.append(("table", "\n".join(lines)))
+
+    def markdown(self):
+        text, previous = "", None
+        for kind, block in self.blocks:
+            if previous:
+                text += "\n" if kind == previous == "line" else "\n\n"
+            text, previous = text + block, kind
+        return text + "\n"
+
+
+def print_recovery(report, clients, r):
+    report.subheading("Ba giai đoạn (%d -> %d -> %d client; độ trễ 95%%, ms)" % (
+        r["base_clients"], clients, r["base_clients"]))
     show = lambda value: "-" if value is None else "%.0f" % value
-    for p in r["phases"]:
-        print("%-12s %9.1f %7.2f %14s %10s %7d" % (p["name"], p["ok_per_second"], p["error_percent"],
-              show(p["write_p95_ms"]), show(p["lock_wait_p95_ms"]), p["threads_max"]))
-    print("Từng giây sau quá tải, 95%% của BOOK/PAY/IPN (ms, ! là có lỗi): %s" % " ".join(
+    report.table("%-12s %9s %7s %14s %10s %7s", ("giai đoạn", "đạt/giây", "lỗi %", "BOOK/PAY/IPN", "chờ khóa", "luồng"),
+                 "%-12s %9.1f %7.2f %14s %10s %7d", [
+                     (p["name"], p["ok_per_second"], p["error_percent"], show(p["write_p95_ms"]),
+                      show(p["lock_wait_p95_ms"]), p["threads_max"]) for p in r["phases"]])
+    report.line("Từng giây sau quá tải, 95%% của BOOK/PAY/IPN (ms, ! là có lỗi): %s" % " ".join(
         show(m["p95_ms"]) + ("!" if m["errors"] else "") for m in r["per_second"]))
     rule = "%d giây liền không lỗi và 95%% không quá %.0f ms" % (RECOVERY_STABLE_SECONDS, r["limit_ms"])
     if not r["base_ok"]:
-        print("KHÔNG KẾT LUẬN ĐƯỢC: server đã có lỗi ngay ở mức bình thường; giảm --base-clients")
+        report.line("KHÔNG KẾT LUẬN ĐƯỢC: server đã có lỗi ngay ở mức bình thường; giảm --base-clients")
     elif not r["overloaded"]:
-        print("KHÔNG KẾT LUẬN ĐƯỢC: %d client chưa làm server quá tải; tăng --clients" % clients)
+        report.line("KHÔNG KẾT LUẬN ĐƯỢC: %d client chưa làm server quá tải; tăng --clients" % clients)
     elif r["recovered_after_s"] is None:
-        print("Thời gian phục hồi: CHƯA phục hồi sau %d giây (%s)" % (len(r["per_second"]), rule))
+        report.line("Thời gian phục hồi: CHƯA phục hồi sau %d giây (%s)" % (len(r["per_second"]), rule))
     else:
-        print("Thời gian phục hồi: %d giây (%s) | số giây chậm lại sau đó: %d" % (
+        report.line("Thời gian phục hồi: %d giây (%s) | số giây chậm lại sau đó: %d" % (
             r["recovered_after_s"], rule, r["slow_seconds_later"]))
 
 
-def print_report(r):
+def print_report(report, r):
     race = r["scenario"] == "race"
-    if r["scenario"] == "recovery":
-        print("\n(Phần đầu báo cáo là số liệu của giai đoạn quá tải)")
-    print("\n== %d client, %s, journal_mode=%s" % (
-        r["clients"], "tranh một ghế" if race else "tải hỗn hợp %d giây" % r["duration"], r["journal_mode"]))
+    report.heading("%d client, %s, journal_mode=%s" % (
+        r["clients"], "tranh một ghế" if race else "tải hỗn hợp %d giây" % r["duration"], r["journal_mode"]),
+        note="Phần đầu báo cáo là số liệu của giai đoạn quá tải" if r["scenario"] == "recovery" else None)
     events = r["events"]
-    print("Vào hệ thống: %d kết nối được | %d nhận 903 | %d bị đóng trước HELLO | %d không kết nối được | %d LOGIN hỏng" % (
+    report.line("Vào hệ thống: %d kết nối được | %d nhận 903 | %d bị đóng trước HELLO | %d không kết nối được | %d LOGIN hỏng" % (
         r["clients"] - sum(events.get(k, 0) for k in ("full", "closed_before_hello", "connect_failed")),
         events.get("full", 0), events.get("closed_before_hello", 0), events.get("connect_failed", 0),
         events.get("login_failed", 0)))
     if r["connect"]:
         c = r["connect"]
-        print("Thời gian kết nối + HELLO (ms): trung vị %.1f | 95%% %.1f | 99%% %.1f | lớn nhất %.1f" % (
+        report.line("Thời gian kết nối + HELLO (ms): trung vị %.1f | 95%% %.1f | 99%% %.1f | lớn nhất %.1f" % (
             c["p50_ms"], c["p95_ms"], c["p99_ms"], c["max_ms"]))
     if not race:
-        print("Client còn sống trong lúc đo: %d đến %d | bị ngắt giữa chừng: %d" % (
+        report.line("Client còn sống trong lúc đo: %d đến %d | bị ngắt giữa chừng: %d" % (
             r["alive_min"], r["alive_max"], events.get("cut", 0)))
-    print("%-8s %8s %8s %9s %9s %9s %9s %9s %7s %6s %7s %7s" % (
-        "lệnh", "yêu cầu", "đạt/giây", "trung vị", "95%", "99%", "lớn nhất", "900/901", "quá hạn", "ngắt", "220/221", "kịch bản"))
+    rows, notes = [], {}
     for name, c in r["commands"].items():
         g = c["groups"]
-        print("%-8s %8d %8s %9.1f %9.1f %9.1f %9.1f %9d %7d %6d %7d %7d" % (
+        rows.append((
             name, c["requests"], "-" if c["ok_per_second"] is None else c["ok_per_second"],
             c["p50_ms"], c["p95_ms"], c["p99_ms"], c["max_ms"], g.get(SERVER_ERROR, 0), g.get(TIMEOUT, 0),
             g.get(CUT, 0), g.get(BUSINESS, 0), g.get(SCRIPT, 0)))
         if g.get(SCRIPT, 0):
-            print("         mã nhận được:", c["codes"])
+            notes[name] = "mã nhận được: %s" % c["codes"]
+    report.table("%-8s %8s %8s %9s %9s %9s %9s %9s %7s %6s %7s %7s", (
+        "lệnh", "yêu cầu", "đạt/giây", "trung vị", "95%", "99%", "lớn nhất", "900/901", "quá hạn", "ngắt", "220/221", "kịch bản"),
+        "%-8s %8d %8s %9.1f %9.1f %9.1f %9.1f %9d %7d %6d %7d %7d", rows, notes)
     if not race:
-        print("Tổng: %.1f yêu cầu thành công/giây | tỷ lệ lỗi do server %.3f%%" % (r["ok_per_second"], r["error_percent"]))
+        report.line("Tổng: %.1f yêu cầu thành công/giây | tỷ lệ lỗi do server %.3f%%" % (r["ok_per_second"], r["error_percent"]))
         s = r["server"]
-        print("Server: CPU trung bình %.0f%%, cao nhất %.0f%% (100%% = một nhân) | bộ nhớ %.0f MB | %d luồng | %d file | ghi đĩa %.2f MB/giây" % (
+        report.line("Server: CPU trung bình %.0f%%, cao nhất %.0f%% (100%% = một nhân) | bộ nhớ %.0f MB | %d luồng | %d file | ghi đĩa %.2f MB/giây" % (
             s["cpu_avg"], s["cpu_max"], s["rss_max_mb"], s["threads_max"], s["files_max"], s["disk_avg_mb_s"]))
     if r["lock_wait"]:
         w = r["lock_wait"]
-        print("Chờ khóa ghi SQLite (ms): trung vị %.1f | 95%% %.1f | 99%% %.1f | lớn nhất %.1f | %d lần xin khóa, %d lần hết hạn chờ" % (
+        report.line("Chờ khóa ghi SQLite (ms): trung vị %.1f | 95%% %.1f | 99%% %.1f | lớn nhất %.1f | %d lần xin khóa, %d lần hết hạn chờ" % (
             w["p50_ms"], w["p95_ms"], w["p99_ms"], w["max_ms"], w["count"], w["timeouts"]))
-    print("TCP cả máy: gửi lại %d gói | tràn hàng đợi listen %d lần" % (r["tcp"]["RetransSegs"], r["tcp"]["ListenOverflows"]))
+    report.line("TCP cả máy: gửi lại %d gói | tràn hàng đợi listen %d lần" % (r["tcp"]["RetransSegs"], r["tcp"]["ListenOverflows"]))
     if r["generator_cpu_max"] > 80:
-        print("CẢNH BÁO: một tiến trình client dùng tới %.0f%% CPU, độ trễ có thể do chính công cụ đo; tăng --processes" %
+        report.line("CẢNH BÁO: một tiến trình client dùng tới %.0f%% CPU, độ trễ có thể do chính công cụ đo; tăng --processes" %
               r["generator_cpu_max"])
     if r.get("recovery"):
-        print_recovery(r["clients"], r["recovery"])
-    for check in r["checks"]:
-        print("  %s %s%s" % ("ok  " if check["ok"] else "SAI ", check["name"], " (%s)" % check["detail"] if check["detail"] else ""))
+        print_recovery(report, r["clients"], r["recovery"])
+    report.checks(r["checks"])
 
 
 # ---------- Chạy ----------
@@ -810,17 +867,20 @@ def main():
     hard = resource.getrlimit(resource.RLIMIT_NOFILE)[1]
     resource.setrlimit(resource.RLIMIT_NOFILE, (hard, hard))    # server chạy sau cũng nhận giới hạn này
 
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    report = Report("Kết quả kiểm thử chịu tải " + time.strftime("%d/%m/%Y %H:%M:%S"))
+    report.blocks.append(("line", "- Lệnh: `%s`" % shlex.join(["python3", "tests/load_test.py"] + sys.argv[1:])))
+    report.blocks.append(("line", "- Độ trễ tính bằng ms; số liệu đầy đủ, kể cả từng giây: `result-%s.json`" % stamp))
     results = []
     for clients in levels:
         for _ in range(args.repeat):
             results.append(run_level(args, clients))
-            print_report(results[-1])
+            print_report(report, results[-1])
             sys.stdout.flush()
 
     if args.scenario == "mix" and len(results) > 1:
-        print("\n== So sánh các mức (độ trễ: 95%%, tính bằng ms; trung vị của %d lần đo)" % args.repeat)
-        print("%7s %10s %8s %16s %8s %8s %8s %8s %8s %8s %8s" % (
-            "client", "đạt/giây", "lỗi %", "lỗi % từng lần", "PING", "SEARCH", "BOOK", "PAY", "chờ khóa", "CPU %", "nhớ MB"))
+        report.heading("So sánh các mức (độ trễ: 95%%, tính bằng ms; trung vị của %d lần đo)" % args.repeat)
+        rows = []
         for clients in dict.fromkeys(levels):
             runs = [r for r in results if r["clients"] == clients]
 
@@ -832,16 +892,22 @@ def main():
                 return "%.0f" % statistics.median(values) if values else "-"
 
             lock_p95 = [r["lock_wait"]["p95_ms"] for r in runs if r["lock_wait"]]
-            print("%7d %10.1f %8.2f %16s %8s %8s %8s %8s %8s %8.0f %8.0f" % (
+            rows.append((
                 clients, median(lambda r: r["ok_per_second"]), median(lambda r: r["error_percent"]),
                 "/".join("%.1f" % r["error_percent"] for r in runs), p95("PING"), p95("SEARCH"), p95("BOOK"), p95("PAY"),
                 "%.0f" % statistics.median(lock_p95) if lock_p95 else "-",
                 median(lambda r: r["server"]["cpu_avg"]), median(lambda r: r["server"]["rss_max_mb"])))
+        report.table("%7s %10s %8s %16s %8s %8s %8s %8s %8s %8s %8s", (
+            "client", "đạt/giây", "lỗi %", "lỗi % từng lần", "PING", "SEARCH", "BOOK", "PAY", "chờ khóa", "CPU %", "nhớ MB"),
+            "%7d %10.1f %8.2f %16s %8s %8s %8s %8s %8s %8.0f %8.0f", rows)
 
-    path = os.path.join(WORK, "result-%s.json" % time.strftime("%Y%m%d-%H%M%S"))
-    with open(path, "w", encoding="utf-8") as file:
+    path = os.path.join(WORK, "result-" + stamp)
+    with open(path + ".json", "w", encoding="utf-8") as file:
         json.dump(results, file, ensure_ascii=False, indent=1)
-    print("\nSố liệu đầy đủ, kể cả từng giây: " + os.path.relpath(path, ROOT))
+    with open(path + ".md", "w", encoding="utf-8") as file:
+        file.write(report.markdown())
+    print("\nBáo cáo markdown: " + os.path.relpath(path + ".md", ROOT))
+    print("Số liệu đầy đủ, kể cả từng giây: " + os.path.relpath(path + ".json", ROOT))
     # Thoát 1 khi dữ liệu sai; chậm hay lỗi do quá tải là kết quả đo, không phải công cụ thất bại
     sys.exit(0 if all(check["ok"] for r in results for check in r["checks"]) else 1)
 
