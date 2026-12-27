@@ -129,8 +129,10 @@ int main(void) {
         printf("không tạo được socketpair\n");
         return 1;
     }
+    conn_t conn;
+    conn_init(&conn, pair[0]);
     auth_user_t user;
-    check_status("đăng nhập", auth_login("nguoimot", "matkhau123", pair[0], &user), STATUS_OK);
+    check_status("đăng nhập", auth_login("nguoimot", "matkhau123", &conn, &user), STATUS_OK);
 
     test_push_lines(pair[1]);
     test_offline_user(pair[1]);

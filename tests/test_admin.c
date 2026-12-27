@@ -272,8 +272,10 @@ int main(void) {
         printf("không tạo được socketpair\n");
         return 1;
     }
+    conn_t conn;
+    conn_init(&conn, pair[0]);
     auth_user_t user;
-    check_status("đăng nhập người 1", auth_login("nguoimot", "matkhau123", pair[0], &user), STATUS_OK);
+    check_status("đăng nhập người 1", auth_login("nguoimot", "matkhau123", &conn, &user), STATUS_OK);
 
     test_delay_with_online_user(pair[1]);
     test_validation();

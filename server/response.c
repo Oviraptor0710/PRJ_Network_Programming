@@ -4,8 +4,8 @@
 #include <string.h>
 #include "response.h"
 #include "codec.h"
+#include "conn.h"
 #include "log.h"
-#include "net.h"
 
 #define MAX_EXTRA_FIELDS 16   // TICKET trả 15 trường sau mã 100|OK
 
@@ -28,8 +28,8 @@ void send_response(client_t *client, const request_t *request, int code, const c
         log_info("send_response: không ghép được phản hồi mã %d", code);
         return;
     }
-    log_message(client->socket, client->peer, LOG_SEND, request->command, line);
-    if (net_send_all(client->socket, line, line_length) == -1) {
+    log_message(client->conn.socket, client->peer, LOG_SEND, request->command, line);
+    if (conn_send(&client->conn, line, line_length) == -1) {
         client->should_close = true;
     }
 }
@@ -90,14 +90,14 @@ void list_reply_add(list_reply_t *reply, const char *const parts[], size_t part_
     }
     memcpy(reply->data + reply->length, line, line_length);
     reply->length += line_length;
-    log_message(reply->client->socket, reply->client->peer, LOG_SEND, reply->request->command, line);
+    log_message(reply->client->conn.socket, reply->client->peer, LOG_SEND, reply->request->command, line);
 }
 
 void list_reply_send(list_reply_t *reply) {
     if (reply->failed) {
         send_response(reply->client, reply->request, STATUS_INTERNAL_ERROR, "Lỗi hệ thống", NULL, 0);
     }
-    else if (net_send_all(reply->client->socket, reply->data, reply->length) == -1) {
+    else if (conn_send(&reply->client->conn, reply->data, reply->length) == -1) {
         reply->client->should_close = true;
     }
     free(reply->data);
