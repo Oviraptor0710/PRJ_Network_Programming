@@ -70,7 +70,7 @@ field        = *(safe-octet / pct-encoded)  ; trường rỗng nghĩa là "khôn
 
 safe-octet   = %x20-24 / %x26-7B / %x7D-7E / %x80-FF
                ; mọi byte trừ ký tự điều khiển %x00-1F, "%" (%x25), "|" (%x7C), DEL (%x7F)
-pct-encoded  = "%" HEXDIG HEXDIG            ; HEXDIG theo RFC 5234: 0-9 A-F
+pct-encoded  = "%" HEXDIG HEXDIG            ; HEXDIG theo RFC 5234: 0-9 A-F; trừ "%00" (mục 3)
 SEP          = "|"
 LF           = %x0A
 DIGIT        = %x30-39
@@ -96,11 +96,12 @@ Bên gửi **PHẢI** mã hóa các byte sau thành `%` + 2 chữ số hex in ho
 | 0x7C | `\|` | `%7C` |
 | 0x0A | LF (xuống dòng) | `%0A` |
 | 0x0D | CR | `%0D` |
-| 0x00–0x1F khác, 0x7F | ký tự điều khiển | `%00` … `%1F`, `%7F` |
+| 0x01–0x1F khác, 0x7F | ký tự điều khiển | `%01` … `%1F`, `%7F` |
 
 - Mã hóa **từng trường** trước khi ghép bằng `|`; giải mã **sau khi** tách trường.
 - Byte UTF-8 (≥ 0x80) giữ nguyên: `Nguyễn Văn An` gửi đi đúng như vậy.
 - Bên nhận gặp `%` không theo sau bởi 2 chữ số hex hợp lệ **PHẢI** coi là lỗi cú pháp `300`.
+- Byte 0 không được phép có trong trường. Bên nhận gặp `%00` hoặc byte `0x00` thô **PHẢI** coi là lỗi cú pháp `300`: chuỗi C kết thúc tại byte 0 nên phần dữ liệu phía sau sẽ bị bỏ qua mà không báo lỗi (tiêm byte rỗng, CWE-158).
 - Tên lệnh, `request id`, mã phản hồi, số, ngày và giá trị liệt kê (`ECONOMY`...) không bao giờ chứa ký tự cần thoát.
 
 Ví dụ: lý do `Thời tiết xấu | bão số 9` gửi thành `Thời tiết xấu %7C bão số 9`. Link thanh toán VNPAY có dấu `%` nên `...vnp_OrderInfo=Thanh%20toan...` gửi thành `...vnp_OrderInfo=Thanh%2520toan...`.
