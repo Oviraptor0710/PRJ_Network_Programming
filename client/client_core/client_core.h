@@ -12,6 +12,8 @@
 // tin PUSH cho hàm gọi lại. Giao diện không bao giờ gọi recv trực tiếp. Hàm cc_request chặn luồng gọi đến khi có
 // phản hồi; GTK gọi nó từ luồng phụ rồi đưa kết quả về luồng giao diện bằng g_idle_add().
 
+// Server mặc định của mọi client; người dùng đổi được lúc chạy (đối số dòng lệnh, ô "Cài đặt kết nối")
+#define CC_DEFAULT_HOST "100.105.66.120"
 #define CC_DEFAULT_PORT 5500
 #define CC_REQUEST_TIMEOUT_SECONDS 30
 #define CC_RECONNECT_ATTEMPTS 3

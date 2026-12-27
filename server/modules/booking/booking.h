@@ -72,6 +72,8 @@ typedef struct {
     int64_t payable_expires_at;
     char contact_email[EMAIL_SIZE];          // thông tin liên hệ hiện tại của đặt chỗ
     char contact_phone[PHONE_NUMBER_SIZE];
+    int64_t ticket_count;                    // số vé đã cấp, không tính vé cũ đã đổi sang vé khác
+    int64_t cancelled_ticket_count;          // trong đó bao nhiêu vé đã hủy
 } booking_summary_t;
 
 // Danh sách đặt chỗ của người dùng, mới nhất trước, tối đa max_rows dòng.

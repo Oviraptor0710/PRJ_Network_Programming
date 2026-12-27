@@ -15,14 +15,6 @@ typedef enum {
     NOTIFY_FILTER_COUNT
 } notify_filter_t;
 
-typedef struct {
-    char id[24];
-    char kind[24];
-    gint64 created_at;
-    bool is_unread;
-    char message[512];
-} notification_row_t;
-
 static GtkWidget *hero_subtitle, *mark_all_button, *notification_list;
 static GtkWidget *filter_buttons[NOTIFY_FILTER_COUNT], *filter_counts[NOTIFY_FILTER_COUNT];
 
@@ -282,13 +274,7 @@ static void notifications_done(const cc_response_t *response, gpointer data) {
     if (GPOINTER_TO_INT(data) != notifications_serial || report_error(response)) return;
     notification_count = 0;
     for (size_t i = 0; i < response->row_count && notification_count < MAX_NOTIFICATION_ROWS; i++) {
-        notification_row_t *item = &notifications[notification_count++];
-        memset(item, 0, sizeof(*item));
-        g_strlcpy(item->id, cc_row_field(response, i, 0), sizeof(item->id));
-        g_strlcpy(item->kind, cc_row_field(response, i, 1), sizeof(item->kind));
-        item->created_at = g_ascii_strtoll(cc_row_field(response, i, 2), NULL, 10);
-        item->is_unread = strcmp(cc_row_field(response, i, 3), "1") != 0;
-        g_strlcpy(item->message, cc_row_field(response, i, 4), sizeof(item->message));
+        notification_from_row(response, i, &notifications[notification_count++]);
     }
     update_summary_and_counts();
     render_notifications();

@@ -39,21 +39,22 @@ static void trip_done(const cc_response_t *response, gpointer data) {
     g_free(asked_code);
     if (!is_current || report_error(response)) return;
     for (size_t i = 0; i < response->row_count; i++) {
-        if (strcmp(cc_row_field(response, i, 0), booking_code) != 0) continue;
-        bool is_round_trip = strcmp(cc_row_field(response, i, 1), "ROUND_TRIP") == 0;
-        const char *from = cc_row_field(response, i, 3), *to = cc_row_field(response, i, 4);
-        char *route = g_strdup_printf("%s %s %s", city_name(from), is_round_trip ? "⇄" : "→", city_name(to));
+        booking_row_t booking;
+        booking_from_row(response, i, &booking);
+        if (strcmp(booking.code, booking_code) != 0) continue;
+        char *route = g_strdup_printf("%s %s %s", city_name(booking.origin), booking.is_round_trip ? "⇄" : "→",
+                                      city_name(booking.destination));
         gtk_label_set_text(GTK_LABEL(route_label), route);
         g_free(route);
         char depart[64];
-        format_clock(g_ascii_strtoll(cc_row_field(response, i, 5), NULL, 10), "Khởi hành %H:%M, %d/%m/%Y", depart, sizeof(depart));
+        format_clock(booking.depart_at, "Khởi hành %H:%M, %d/%m/%Y", depart, sizeof(depart));
         gtk_label_set_text(GTK_LABEL(trip_label), depart);
         // Ảnh thành phố đến cho đủ 10 sân bay; sân bay lạ thì dùng ảnh bìa chung
-        set_city_cover_class(cover, to);
+        set_city_cover_class(cover, booking.destination);
         clear_children(path_box);
-        pack(path_box, place_column(from));
-        pack_fill(path_box, flight_path(NULL, is_round_trip ? "Khứ hồi" : "Một chiều", "small muted"));
-        pack(path_box, place_column(to));
+        pack(path_box, place_column(booking.origin));
+        pack_fill(path_box, flight_path(NULL, booking.is_round_trip ? "Khứ hồi" : "Một chiều", "small muted"));
+        pack(path_box, place_column(booking.destination));
         gtk_widget_show_all(path_box);
         has_trip = true;
     }
@@ -66,15 +67,17 @@ static void tickets_done(const cc_response_t *response, gpointer data) {
     if (!is_current || report_error(response)) return;
     clear_children(ticket_box);
     for (size_t i = 0; i < response->row_count; i++) {
-        if (strcmp(cc_row_field(response, i, 8), "ISSUED") != 0) continue;   // vé đã hủy hoặc đã đổi
+        ticket_row_t ticket;
+        ticket_from_row(response, i, &ticket);
+        if (strcmp(ticket.status, "ISSUED") != 0) continue;   // vé đã hủy hoặc đã đổi
         GtkWidget *row = box_new(GTK_ORIENTATION_HORIZONTAL, 12, "facts");
         GtkWidget *texts = box_new(GTK_ORIENTATION_VERTICAL, 2, NULL);
-        pack(texts, text_label(cc_row_field(response, i, 1), "strong"));
-        char *detail = g_strdup_printf("%s · Vé %s", cc_row_field(response, i, 2), cc_row_field(response, i, 0));
+        pack(texts, text_label(ticket.passenger, "strong"));
+        char *detail = g_strdup_printf("%s · Vé %s", ticket.flight_number, ticket.number);
         pack(texts, text_label(detail, "small muted"));
         g_free(detail);
         pack_fill(row, texts);
-        char *seat = g_strdup_printf("Ghế %s", cc_row_field(response, i, 6));
+        char *seat = g_strdup_printf("Ghế %s", ticket.seat);
         GtkWidget *seat_pill = add_class(gtk_label_new(seat), "pill");
         g_free(seat);
         gtk_widget_set_valign(seat_pill, GTK_ALIGN_CENTER);
@@ -171,15 +174,16 @@ static void order_done(const cc_response_t *response, gpointer data) {
     bool is_current = strcmp(asked_id, order_id) == 0;
     g_free(asked_id);
     if (!is_current || report_error(response)) return;
-    // OK|<order id>|<BOOKING/CHANGE>|<trạng thái>|<số tiền>|<hạn giữ ghế>|<mã đặt chỗ>
-    const char *status = cc_field(response, 2);
+    order_t order;
+    order_from_reply(response, &order);
+    const char *status = order.status;
     char amount[48];
-    cc_format_money(cc_field(response, 3), amount, sizeof(amount));
+    cc_format_money(order.amount, amount, sizeof(amount));
     gtk_label_set_text(GTK_LABEL(amount_label), amount);
-    g_strlcpy(booking_code, cc_field(response, 5), sizeof(booking_code));
+    g_strlcpy(booking_code, order.booking_code, sizeof(booking_code));
     gtk_label_set_text(GTK_LABEL(code_label), booking_code);
-    hold_expires_at = g_ascii_strtoll(cc_field(response, 4), NULL, 10);
-    is_change = strcmp(cc_field(response, 1), "CHANGE") == 0;
+    hold_expires_at = order.hold_expires_at;
+    is_change = order.is_change;
     if (!has_trip) request_async(trip_done, g_strdup(booking_code), "BOOKINGS", NULL);
 
     if (strcmp(status, "PAID") == 0) {
@@ -277,9 +281,9 @@ static void pay_done(const cc_response_t *response, gpointer data) {
         refresh_payment();         // hết hạn hoặc đã trả từ nơi khác: hiện đúng trạng thái
         return;
     }
-    // OK|<link VNPAY>|<hạn thanh toán>. Kết quả đến sau bằng PUSH|ORDER và PUSH|TICKET.
+    // Kết quả đến sau bằng PUSH|ORDER và PUSH|TICKET.
     if (is_current) has_link = true;
-    const char *link = cc_field(response, 0);
+    const char *link = payment_link(response);
     if (open_link(link)) {
         show_toast("Đã mở trang VNPAY trong trình duyệt. Trả xong, ứng dụng sẽ tự cập nhật.", false);
     }
@@ -407,9 +411,11 @@ static GtkWidget *build_summary_card(void) {
 
 GtkWidget *build_payment_page(void) {
     GtkWidget *page = box_new(GTK_ORIENTATION_VERTICAL, 20, "page");
-    add_class(page, "padded");
+    add_class(page, "page-body");
     // Đơn đã tạo và đang giữ ghế nên không quay lại form được; nút về dẫn tới danh sách đơn, nơi trả tiền tiếp được
-    pack(page, page_head("Thanh toán", "Đơn của tôi", G_CALLBACK(on_orders_clicked)));
+    GtkWidget *whole = box_new(GTK_ORIENTATION_VERTICAL, 0, NULL);
+    pack(whole, page_back("Đơn của tôi", G_CALLBACK(on_orders_clicked)));
+    pack(page, text_label("Thanh toán", "h2"));
     stepper = stepper_new(3);
     done_stepper = stepper_new(4);
     pack(page, stepper);
@@ -418,6 +424,7 @@ GtkWidget *build_payment_page(void) {
     pack_fill(columns, build_state_card());
     pack(columns, build_summary_card());
     stack_when_narrow(columns, false);
-    pack(page, clamp_new(columns, 1000));
-    return scrolled(page);
+    pack(page, columns);
+    pack(whole, clamp_new(page, 1048));
+    return scrolled(whole);
 }

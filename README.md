@@ -88,7 +88,7 @@ Dấu `-` là trường rỗng; `search` cần đủ cả dấu `-` cuối (khô
 
 1. Đăng nhập hoặc đăng ký. Quên mật khẩu thì bấm **Quên mật khẩu?** để nhận mã qua email (server phải được cấu hình SMTP). Server ở máy khác thì mở **Cài đặt kết nối** để nhập địa chỉ.
 2. **Tìm chuyến bay**: chọn một chiều hoặc khứ hồi, sân bay, ngày bay. Bấm vào ô của một hãng để chỉ xem hãng đó.
-3. Kiểm tra email và số điện thoại đã điền sẵn, nhập hành khách (ngày sinh gõ tay hoặc bấm biểu tượng lịch) và bấm chọn ghế; khứ hồi thì chọn ghế riêng cho chiều đi và chiều về.
+3. Kiểm tra email và số điện thoại đã điền sẵn, nhập hành khách (ngày sinh gõ tay hoặc bấm biểu tượng lịch), thêm hoặc xóa khách nếu cần (tối đa 9 khách và không quá số ghế còn trống) và bấm chọn ghế; khứ hồi thì chọn ghế riêng cho chiều đi và chiều về.
 4. Bấm thanh toán để mở trang VNPAY trong trình duyệt, hoặc để sau rồi bấm **Thanh toán** trong **Đơn của tôi** trước khi hết hạn giữ ghế.
 
 Đây là VNPAY sandbox (môi trường thử), không trừ tiền thật. **Không quét mã QR bằng ứng dụng ngân hàng thật**: ngân hàng sẽ báo người bán chưa đăng ký. Chọn **Thẻ nội địa và tài khoản ngân hàng**, ngân hàng **NCB**, rồi nhập [thẻ thử của VNPAY](https://sandbox.vnpayment.vn/apis/vnpay-demo/): số thẻ `9704198526191432198`, tên `NGUYEN VAN A`, ngày phát hành `07/15`, mã OTP `123456`.

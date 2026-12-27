@@ -32,6 +32,10 @@
 /* ---------- Chữ ---------- */
 window, viewport, .page { background-color: @canvas; color: @ink; }
 .padded { padding: 24px; }
+/* Nút quay lại ở mọi trang: cách mép trái 24px (thẳng logo), cách thanh điều hướng 20px */
+.page-back { padding: 20px 24px 0 24px; }
+.hero-back { padding: 0 24px; }
+.page-body { padding: 14px 24px 24px 24px; }
 label { color: inherit; }
 .muted { color: @muted; }
 .small { font-size: 12px; }
@@ -54,6 +58,8 @@ label { color: inherit; }
 .logo { background-image: linear-gradient(135deg, @blue, @indigo); color: white; border-radius: 12px; padding: 9px;
     box-shadow: 0 4px 10px rgba(37,99,235,0.28); }
 .brand { font-size: 19px; font-weight: bold; color: @blue-dark; }
+button.home { background: none; border: none; box-shadow: none; padding: 0; }
+button.home:hover .brand { color: @blue; }
 button.nav { background: none; border: none; border-radius: 0; box-shadow: none; text-shadow: none; color: @muted;
     font-weight: 600; padding: 20px 13px 17px 13px; border-bottom: 3px solid transparent; }
 button.nav:hover { color: @ink; }
@@ -65,13 +71,14 @@ button.nav:focus { outline: none; }
 
 /* ---------- Ảnh bìa ---------- */
 .hero, .cover { color: white; background-size: cover; background-position: center; background-repeat: no-repeat; }
-.hero { padding: 32px 28px 36px 28px; background-position: center 15%;
+.hero { padding: 20px 24px 36px 24px; background-position: center 15%;
     background-image: linear-gradient(to bottom, rgba(2,6,23,0.50), rgba(15,23,42,0.22) 55%, rgba(2,6,23,0.55)),
                       url("resource:///vn/edu/flightbooking/hero.jpg"); }
-.page-hero { color: white; padding: 20px 28px 24px 28px; background-size: cover; background-position: center 22%;
+.page-hero { color: white; padding: 20px 0 24px 0; background-size: cover; background-position: center 22%;
     background-repeat: no-repeat;
     background-image: linear-gradient(to bottom, rgba(2,6,23,0.62), rgba(15,23,42,0.34) 55%, rgba(2,6,23,0.68)),
                       url("resource:///vn/edu/flightbooking/hero.jpg"); }
+.page-hero-titles { padding: 0 24px; }
 .page-hero-title { font-size: 28px; font-weight: bold; color: white; text-shadow: 0 2px 10px rgba(2,6,23,0.40); }
 .page-hero-sub { font-size: 14px; color: @blue-tint; text-shadow: 0 1px 4px rgba(2,6,23,0.35); }
 .page-hero-stat { background-color: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.26); color: white;
@@ -246,6 +253,10 @@ button.danger { background-color: @surface; color: @critical; border: 1px solid 
 button.danger:hover { background-color: #fef2f2; }
 button.link { background-color: transparent; border-color: transparent; color: @blue; }
 button.link:hover { background-color: @blue-tint; }
+/* Nút nhỏ nằm cạnh pill, vẫn cao trên 24px cho dễ bấm; di chuột mới hiện màu cảnh báo */
+button.remove { background-image: none; background-color: transparent; border: none; box-shadow: none; text-shadow: none; border-radius: 12px;
+    padding: 5px 11px; min-height: 0; min-width: 0; font-size: 12px; font-weight: 600; color: @muted; }
+button.remove:hover { background-color: @critical-soft; color: @critical-dark; }
 button.round { background-color: @blue-soft; border: 2px solid @blue-tint; color: @blue; border-radius: 22px; padding: 0;
     min-width: 40px; min-height: 40px; }
 button.round:hover { background-color: @blue-tint; }
@@ -326,4 +337,20 @@ popover scrollbar slider:hover { background-color: #94a3b8; }
 dialog, dialog .dialog-vbox, dialog .dialog-action-area { background-color: @canvas; }
 dialog .dialog-action-area { padding: 12px; }
 dialog .dialog-action-area button { margin: 0 4px; }
-messagedialog label { font-size: 14px; }
+/* Hộp thoại của ứng dụng (dialog_new); các luật ở trên chỉ còn cho hộp chọn nơi lưu tệp của GTK */
+.app-dialog decoration { border-radius: 16px; }
+.app-dialog { background-color: @surface; border-radius: 0 0 16px 16px; }   /* hai góc trên là của .dialog-head */
+.app-dialog decoration { border: 1px solid @line; box-shadow: 0 18px 40px rgba(15,23,42,0.28); }
+.app-dialog .dialog-vbox, .app-dialog .dialog-action-area { background-color: transparent; }
+.app-dialog .dialog-head { background: none; background-color: @surface; border: none; box-shadow: none; border-radius: 16px 16px 0 0;
+    padding: 18px 16px 4px 24px; }
+.app-dialog .dialog-body { padding: 4px 24px 0 24px; }
+.app-dialog .dialog-action-area { padding: 20px 0 22px 0; }
+.app-dialog .dialog-action-area button { margin: 0 0 0 10px; }
+.app-dialog .dialog-action-area button.primary { color: white; border: none; padding: 10px 20px; background-image: linear-gradient(to right, @blue, @indigo); }
+.app-dialog .dialog-action-area button.primary:hover { background-image: linear-gradient(to right, @blue-dark, #4338ca); }
+.app-dialog .dialog-action-area button.primary:disabled { background-image: none; background-color: @line-strong; color: #475569; }
+.app-dialog .dialog-action-area button.danger-fill { color: white; border: none; padding: 10px 20px; background-color: @critical; }
+.app-dialog .dialog-action-area button.danger-fill:hover { background-color: @critical-dark; }
+button.dialog-close { background: none; border: none; box-shadow: none; border-radius: 10px; padding: 7px; min-width: 0; min-height: 0; }
+button.dialog-close:hover { background-color: @soft; }

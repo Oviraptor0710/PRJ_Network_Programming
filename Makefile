@@ -41,7 +41,7 @@ build/client: client/cli/main.c $(CLIENT_CORE) client/client_core/client_core.h
 	$(CC) $(CLIENT_CFLAGS) client/cli/main.c $(CLIENT_CORE) -o build/client
 
 # Client GTK 3 (cần libgtk-3-dev; xem README)
-GTK_SRC = client/gtk/main.c client/gtk/style.c client/gtk/util.c client/gtk/datepicker.c client/gtk/login.c client/gtk/profile.c client/gtk/search.c client/gtk/booking.c client/gtk/payment.c client/gtk/tickets.c client/gtk/notify.c client/gtk/admin.c
+GTK_SRC = client/gtk/main.c client/gtk/style.c client/gtk/widgets.c client/gtk/format.c client/gtk/flight_card.c client/gtk/request.c client/gtk/reply.c client/gtk/datepicker.c client/gtk/login.c client/gtk/profile.c client/gtk/search.c client/gtk/booking.c client/gtk/payment.c client/gtk/tickets.c client/gtk/ticket_card.c client/gtk/ticket_change.c client/gtk/notify.c client/gtk/admin.c
 
 # Ảnh và bảng kiểu được nhúng vào file chạy (glib-compile-resources đi kèm libgtk-3-dev)
 GTK_ASSETS = client/gtk/assets
@@ -52,7 +52,7 @@ build/gtk_assets.c: $(GTK_ASSETS)/assets.gresource.xml $(GTK_ASSETS)/style.css $
 build/gtk_assets.o: build/gtk_assets.c
 	$(CC) -c build/gtk_assets.c -o build/gtk_assets.o `pkg-config --cflags gio-2.0`
 
-build/client_gtk: $(GTK_SRC) build/gtk_assets.o client/gtk/app.h $(CLIENT_CORE) client/client_core/client_core.h
+build/client_gtk: $(GTK_SRC) build/gtk_assets.o client/gtk/app.h client/gtk/reply.h client/gtk/tickets_internal.h $(CLIENT_CORE) client/client_core/client_core.h
 	mkdir -p build
 	$(CC) $(CLIENT_CFLAGS) $(GTK_SRC) build/gtk_assets.o $(CLIENT_CORE) -Iclient/gtk -o build/client_gtk `pkg-config --cflags --libs gtk+-3.0 fontconfig`
 
@@ -72,7 +72,7 @@ db:
 	sqlite3 build/flight.db < db/schema.sql
 	sqlite3 build/flight.db < db/seed.sql
 
-test: build/test_log build/test_auth build/test_tickets build/test_payment build/test_notify build/test_conn build/test_push build/test_admin build/test_expire build/test_tls build/test_https build/test_settle build/test_query build/test_ipn build/test_refund build/test_mailer build/test_client_core
+test: build/test_log build/test_auth build/test_tickets build/test_payment build/test_notify build/test_conn build/test_push build/test_admin build/test_expire build/test_tls build/test_https build/test_settle build/test_query build/test_ipn build/test_refund build/test_mailer build/test_client_core build/test_reply
 	./build/test_log
 	./build/test_auth
 	./build/test_tickets
@@ -90,6 +90,7 @@ test: build/test_log build/test_auth build/test_tickets build/test_payment build
 	./build/test_refund
 	./build/test_mailer
 	./build/test_client_core
+	./build/test_reply
 
 build/test_log: tests/test_log.c server/core/log.c server/core/log.h common/size_limits.h
 	mkdir -p build
@@ -177,3 +178,8 @@ build/test_mailer: tests/test_mailer.c tests/fixture.h $(SRC) $(HDR) db/schema.s
 build/test_client_core: tests/test_client_core.c $(CLIENT_CORE) client/client_core/client_core.h
 	mkdir -p build
 	$(CC) $(CLIENT_CFLAGS) tests/test_client_core.c $(CLIENT_CORE) -o build/test_client_core
+
+# Kiểm thử việc đổi phản hồi thành struct của client GTK (không cần GTK); chạy từ thư mục gốc dự án
+build/test_reply: tests/test_reply.c client/gtk/reply.c client/gtk/reply.h $(CLIENT_CORE) client/client_core/client_core.h
+	mkdir -p build
+	$(CC) $(CLIENT_CFLAGS) -Iclient/gtk tests/test_reply.c client/gtk/reply.c $(CLIENT_CORE) -o build/test_reply
