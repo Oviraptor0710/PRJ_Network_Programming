@@ -141,7 +141,7 @@ static void test_order(void) {
 
 static void test_bookings(void) {
     cc_response_t response = make_response("RES|6|101|OK|1",
-        "ROW|6|K7Q2MX|ROUND_TRIP|1797300000|HAN|SGN|1797382800|HOLD|55|2500000|1797301000|a@x.vn|0987654321");
+        "ROW|6|K7Q2MX|ROUND_TRIP|1797300000|HAN|SGN|1797382800|HOLD|55|2500000|1797301000|a@x.vn|0987654321|4|1");
     booking_row_t booking;
     booking_from_row(&response, 0, &booking);
     check_text("BOOKINGS code", booking.code, "K7Q2MX");
@@ -156,6 +156,8 @@ static void test_bookings(void) {
     check_number("BOOKINGS payable expires", booking.payable_expires_at, 1797301000);
     check_text("BOOKINGS email", booking.contact_email, "a@x.vn");
     check_text("BOOKINGS phone", booking.contact_phone, "0987654321");
+    check_number("BOOKINGS tickets", booking.ticket_count, 4);
+    check_number("BOOKINGS cancelled tickets", booking.cancelled_ticket_count, 1);
     cc_response_free(&response);
 }
 

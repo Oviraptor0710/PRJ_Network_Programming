@@ -11,6 +11,7 @@ typedef enum {
     BOOKING_FILTER_ALL = 0,
     BOOKING_FILTER_PAID,
     BOOKING_FILTER_PENDING,
+    BOOKING_FILTER_CANCELLED,
     BOOKING_FILTER_CLOSED,
     BOOKING_FILTER_COUNT
 } booking_filter_t;
@@ -40,15 +41,22 @@ static bool is_pending_booking(const booking_row_t *booking) {
         || strcmp(booking->status, "PENDING_PAYMENT") == 0;
 }
 
+// Mọi vé đều đã hủy. Hủy một phần thì đặt chỗ vẫn còn vé để bay nên vẫn tính là đã thanh toán.
+static bool is_cancelled_booking(const booking_row_t *booking) {
+    return !is_pending_booking(booking) && booking->ticket_count > 0 && booking->cancelled_ticket_count == booking->ticket_count;
+}
+
 static bool is_paid_booking(const booking_row_t *booking) {
-    return booking->payable_order[0] == '\0' && strcmp(booking->status, "PAID") == 0;
+    return !is_pending_booking(booking) && !is_cancelled_booking(booking)
+        && (strcmp(booking->status, "PAID") == 0 || booking->ticket_count > 0);   // đơn đổi vé hết hạn thì vé cũ vẫn còn
 }
 
 static bool booking_matches_filter(const booking_row_t *booking, booking_filter_t filter) {
     if (filter == BOOKING_FILTER_ALL) return true;
     if (filter == BOOKING_FILTER_PAID) return is_paid_booking(booking);
     if (filter == BOOKING_FILTER_PENDING) return is_pending_booking(booking);
-    return !is_paid_booking(booking) && !is_pending_booking(booking);
+    if (filter == BOOKING_FILTER_CANCELLED) return is_cancelled_booking(booking);
+    return !is_paid_booking(booking) && !is_pending_booking(booking) && !is_cancelled_booking(booking);
 }
 
 static const booking_row_t *find_booking(const char *code) {
@@ -96,9 +104,16 @@ static void on_filter_clicked(GtkWidget *button, gpointer data) {
     load_tickets();
 }
 
-static GtkWidget *order_pill(const char *status, bool is_payable) {
-    if (is_payable) return pill("Chờ thanh toán", "wait");
-    if (strcmp(status, "PAID") == 0) return pill("Đã thanh toán", "ok");
+static GtkWidget *order_pill(const booking_row_t *booking) {
+    const char *status = booking->status;
+    if (booking->payable_order[0] != '\0') return pill("Chờ thanh toán", "wait");
+    if (is_cancelled_booking(booking)) return pill("Đã hủy", NULL);
+    if (is_paid_booking(booking)) {
+        if (booking->cancelled_ticket_count == 0) return pill("Đã thanh toán", "ok");
+        char text[48];
+        snprintf(text, sizeof(text), "Đã hủy %d/%d vé", (int)booking->cancelled_ticket_count, (int)booking->ticket_count);
+        return pill(text, "wait");
+    }
     // PENDING_PAYMENT mà không còn trả được: vừa quá hạn, server sắp chuyển sang VERIFYING
     if (strcmp(status, "VERIFYING") == 0 || strcmp(status, "PENDING_PAYMENT") == 0) return pill("Chờ VNPAY xác nhận", "wait");
     if (strcmp(status, "FAILED") == 0) return pill("Thanh toán thất bại", "bad");
@@ -121,7 +136,7 @@ static void add_booking_card(const booking_row_t *booking) {
     char *iata_route = g_strdup_printf("%s %s %s", booking->origin, booking->is_round_trip ? "⇄" : "→", booking->destination);
     pack_fill(head, text_label(iata_route, "route-code"));
     g_free(iata_route);
-    pack(head, order_pill(booking->status, booking->payable_order[0] != '\0'));
+    pack(head, order_pill(booking));
     pack(content, head);
 
     // Hàng giữa: tên thành phố
@@ -169,6 +184,7 @@ static void update_filter_counts(void) {
         counts[BOOKING_FILTER_ALL]++;
         if (is_paid_booking(&bookings[i])) counts[BOOKING_FILTER_PAID]++;
         else if (is_pending_booking(&bookings[i])) counts[BOOKING_FILTER_PENDING]++;
+        else if (is_cancelled_booking(&bookings[i])) counts[BOOKING_FILTER_CANCELLED]++;
         else counts[BOOKING_FILTER_CLOSED]++;
     }
     for (int i = 0; i < BOOKING_FILTER_COUNT; i++) {
@@ -357,7 +373,7 @@ static void update_detail_banner(const booking_row_t *booking) {
     gtk_label_set_text(GTK_LABEL(detail_code_label), booking->code);
 
     clear_children(detail_pill_box);
-    pack(detail_pill_box, order_pill(booking->status, booking->payable_order[0] != '\0'));
+    pack(detail_pill_box, order_pill(booking));
     gtk_widget_show_all(detail_pill_box);
 
     clear_children(detail_meta_row);
@@ -447,7 +463,7 @@ static void load_tickets(void) {
 
 static GtkWidget *build_filter_bar(void) {
     static const char *const LABELS[BOOKING_FILTER_COUNT] = {
-        "Tất cả", "Đã thanh toán", "Chờ thanh toán", "Hết hạn / Lỗi"
+        "Tất cả", "Đã thanh toán", "Chờ thanh toán", "Đã hủy", "Hết hạn / Lỗi"
     };
     GtkWidget *bar = box_new(GTK_ORIENTATION_HORIZONTAL, 4, "filter-bar");
     for (int i = 0; i < BOOKING_FILTER_COUNT; i++) {

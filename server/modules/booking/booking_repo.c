@@ -270,11 +270,13 @@ status_t booking_repo_list_bookings(sqlite3 *db, int64_t user_id, int64_t now, b
     // Chặng đầu là chuyến có giờ đi sớm nhất trong đơn đặt mới (đơn đổi vé không tính).
     // Trạng thái đơn gần nhất là đơn có id lớn nhất của đặt chỗ.
     // Đơn chờ trả tiền tính riêng: một đặt chỗ có thể có hai đơn đổi vé cùng chờ, trả đơn này xong vẫn còn đơn kia.
+    // Số vé gom một lần cho mọi đặt chỗ của người dùng, không đếm lại ở từng dòng.
     sqlite3_stmt *stmt = NULL;
     status_t status = db_prepare(db,
         "SELECT b.code, b.trip_type, b.created_at, f.origin, f.destination, f.depart_at, "
                "(SELECT o2.status FROM orders o2 WHERE o2.booking_id = b.id ORDER BY o2.id DESC LIMIT 1), "
-               "h.id, h.amount, h.hold_expires_at, b.contact_email, b.contact_phone "
+               "h.id, h.amount, h.hold_expires_at, b.contact_email, b.contact_phone, "
+               "v.ticket_count, v.cancelled_count "
         "FROM bookings b "
         "LEFT JOIN orders h ON h.id = (SELECT o3.id FROM orders o3 "
                                       "WHERE o3.booking_id = b.id AND o3.status IN ('HOLD', 'PENDING_PAYMENT') "
@@ -285,6 +287,10 @@ status_t booking_repo_list_bookings(sqlite3 *db, int64_t user_id, int64_t now, b
                                        "JOIN flights f2 ON f2.id = oi.flight_id "
                                        "WHERE o.booking_id = b.id AND o.kind = 'BOOKING' "
                                        "ORDER BY f2.depart_at LIMIT 1) "
+        "LEFT JOIN (SELECT o4.booking_id AS booking_id, COUNT(*) AS ticket_count, SUM(t.status <> 'ISSUED') AS cancelled_count "
+                   "FROM bookings b2 JOIN orders o4 ON o4.booking_id = b2.id "
+                   "JOIN order_items oi2 ON oi2.order_id = o4.id JOIN tickets t ON t.order_item_id = oi2.id "
+                   "WHERE b2.user_id = ?1 AND t.status <> 'EXCHANGED' GROUP BY o4.booking_id) v ON v.booking_id = b.id "
         "WHERE b.user_id = ?1 ORDER BY b.created_at DESC, b.id DESC LIMIT ?2", &stmt,
         "booking: list_bookings");
     if (status != STATUS_OK) return status;
@@ -308,6 +314,8 @@ status_t booking_repo_list_bookings(sqlite3 *db, int64_t user_id, int64_t now, b
         row->payable_expires_at = sqlite3_column_int64(stmt, 9);
         db_copy_text(stmt, 10, row->contact_email, sizeof(row->contact_email));
         db_copy_text(stmt, 11, row->contact_phone, sizeof(row->contact_phone));
+        row->ticket_count = sqlite3_column_int64(stmt, 12);      // chưa có vé thì NULL, đọc ra 0
+        row->cancelled_ticket_count = sqlite3_column_int64(stmt, 13);
         count++;
     }
     if (rc != SQLITE_ROW && rc != SQLITE_DONE) status = db_step_failed(db, rc, "booking: list_bookings");

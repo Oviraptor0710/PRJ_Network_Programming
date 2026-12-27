@@ -105,6 +105,7 @@ typedef struct {
     int64_t payable_expires_at;
     char contact_email[EMAIL_SIZE];
     char contact_phone[PHONE_NUMBER_SIZE];
+    int64_t ticket_count, cancelled_ticket_count;
 } booking_row_t;
 void booking_from_row(const cc_response_t *response, size_t row, booking_row_t *booking);
 

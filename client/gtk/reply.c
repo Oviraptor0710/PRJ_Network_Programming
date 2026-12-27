@@ -95,7 +95,7 @@ const char *affected_ticket_count(const cc_response_t *response) {
 // ---------- Đặt chỗ và vé ----------
 
 // <mã đặt chỗ>|<ONE_WAY/ROUND_TRIP>|<ngày tạo>|<from>|<to>|<giờ đi>|<trạng thái đơn>|[order id chờ trả]|[số tiền]|[hạn giữ ghế]|
-// <email liên hệ>|[điện thoại liên hệ]
+// <email liên hệ>|[điện thoại liên hệ]|<số vé>|<số vé đã hủy>
 void booking_from_row(const cc_response_t *response, size_t row, booking_row_t *booking) {
     COPY(booking->code, cc_row_field(response, row, 0));
     booking->is_round_trip = strcmp(cc_row_field(response, row, 1), "ROUND_TRIP") == 0;
@@ -109,6 +109,8 @@ void booking_from_row(const cc_response_t *response, size_t row, booking_row_t *
     booking->payable_expires_at = to_number(cc_row_field(response, row, 9));
     COPY(booking->contact_email, cc_row_field(response, row, 10));
     COPY(booking->contact_phone, cc_row_field(response, row, 11));
+    booking->ticket_count = to_number(cc_row_field(response, row, 12));
+    booking->cancelled_ticket_count = to_number(cc_row_field(response, row, 13));
 }
 
 // <số vé>|<họ tên>|<số hiệu>|<from>|<to>|<giờ đi>|<ghế>|<hạng>|<trạng thái>|<giá>
