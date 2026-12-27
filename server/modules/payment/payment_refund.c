@@ -94,7 +94,16 @@ typedef enum {
 static refund_result_t classify_response(const char *hash_secret, const char *json, char code[8]) {
     code[0] = '\0';
     if (!payment_response_is_signed(hash_secret, json, REFUND_RESPONSE_FIELDS, REFUND_RESPONSE_FIELD_COUNT)) {
-        log_info("payment: phản hồi refund sai chữ ký, bỏ qua");
+        // Mã và lời báo chỉ để tìm lỗi: phản hồi không đúng chữ ký thì không được dùng để đổi trạng thái khoản hoàn
+        char unverified_code[8] = "", message[FIELD_SIZE] = "";
+        payment_json_field(json, "vnp_ResponseCode", unverified_code, sizeof(unverified_code));
+        payment_json_field(json, "vnp_Message", message, sizeof(message));
+        for (char *c = message; *c != '\0'; c++) {
+            if ((unsigned char)*c < 0x20) *c = ' ';      // lời báo từ bên ngoài không được tạo thêm dòng log
+        }
+        bool is_unsigned = strstr(json, "\"vnp_SecureHash\"") == NULL;
+        log_info(is_unsigned ? "payment: VNPAY báo lỗi refund và không ký phản hồi (mã %s: %s), sẽ gửi lại"
+                             : "payment: phản hồi refund sai chữ ký (mã %s: %s), sẽ gửi lại", unverified_code, message);
         return REFUND_RESULT_RETRY;
     }
     payment_json_field(json, "vnp_ResponseCode", code, 8);
