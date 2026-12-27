@@ -351,7 +351,7 @@ static int discovery_port(void) {
 
 int main(int argc, char *argv[]) {
     interactive = isatty(STDIN_FILENO);
-    char host[64] = "127.0.0.1";
+    char host[64] = "100.105.66.120";
     int port = CC_DEFAULT_PORT;
 
     if (argc >= 2 && strcmp(argv[1], "--help") == 0) {
