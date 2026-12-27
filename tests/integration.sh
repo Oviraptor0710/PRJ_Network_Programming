@@ -102,6 +102,17 @@ browser_return() { curl -s "http://127.0.0.1:$HTTP_PORT/vnpay/return?$(signed_qu
 
 echo "== Chế độ: $MODE (TCP $PORT, HTTP $HTTP_PORT)"
 
+# ---------- 0. Byte rỗng trong dòng ----------
+echo "-- Byte rỗng"
+# Gửi thẳng qua socket vì client dòng lệnh không gửi được byte 0; QUIT ở cuối để server đóng kết nối và cat dừng
+exec {RAW_FD}<>"/dev/tcp/127.0.0.1/$PORT"
+printf 'HELLO|1|1|test\nPING|2\0rac\nPING|3%%00rac\nPING|4\nQUIT|5\n' >&"$RAW_FD"
+OUT=$(timeout 5 cat <&"$RAW_FD")
+exec {RAW_FD}>&-
+check "byte 0 thô và %00 đều bị từ chối (300)" '[ "$(echo "$OUT" | grep -c "^RES|0|300|")" = 2 ]'
+check "dòng có byte 0 không bị xử lý như lệnh đã cắt cụt" '! echo "$OUT" | grep -qE "^RES\|[23]\|"'
+check "kết nối vẫn dùng được sau dòng lỗi" 'echo "$OUT" | grep -q "^RES|4|100|PONG|"'
+
 # ---------- 1. Tài khoản ----------
 echo "-- Tài khoản"
 OUT=$(printf 'REGISTER nguoi1 u1@x.vn matkhau123 -\nREGISTER nguoi1 khac@x.vn matkhau123 -\nREGISTER nguoi2 u2@x.vn matkhau123 -\nREGISTER quantri ad@x.vn matkhau123 -\nLOGIN nguoi1 saimatkhau\nquit\n' | oneshot)

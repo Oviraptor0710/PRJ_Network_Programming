@@ -76,7 +76,7 @@ static void add_ticket(sqlite3 *db, int id, int booking_id, int flight_id, const
     run_sql(db, sql);
 }
 
-// Chuyến 1 (VN213): người 1 có 2 vé, người 3 có 1 vé, người 1 còn một vé đã hủy (không tính).
+// Chuyến 1 (VN213): người 1 có 4 vé trong 3 đặt chỗ, người 3 có 1 vé, người 1 còn một vé đã hủy (không tính).
 // Chuyến 2 (VN999): người 2 có 1 vé. Chuyến 3: đã hủy sẵn. Chuyến 4: cùng số hiệu với chuyến 1, giờ đi muộn hơn.
 // Chuyến 5: đã quá giờ đi. Chuyến 6: không có vé.
 static void create_fixture(void) {
@@ -122,14 +122,21 @@ static void create_users_and_tickets(void) {
     check_status("fixture: người 2", auth_register("nguoihai", "hai@x.vn", "matkhau123", "", &id), STATUS_OK);
     check_status("fixture: người 3", auth_register("nguoiba", "ba@x.vn", "matkhau123", "", &id), STATUS_OK);
 
+    // Email liên hệ khác email tài khoản. Người 1 có thêm đặt chỗ 4 (email liên hệ khác) và 5 (trùng đặt chỗ 1, khác hoa thường)
+    const struct { int user; const char *contact_email; } bookings[] = {
+        { BUYER, "lienhe1@x.vn" }, { OTHER_BUYER, "lienhe2@x.vn" }, { OFFLINE_BUYER, "lienhe3@x.vn" },
+        { BUYER, "nguoithan@x.vn" }, { BUYER, "LienHe1@x.vn" },
+    };
     sqlite3 *db = db_get();
-    for (int user = 1; user <= 3; user++) {
+    for (int i = 0; i < (int)(sizeof(bookings) / sizeof(bookings[0])); i++) {
+        int booking_id = i + 1;
         char sql[512];
         snprintf(sql, sizeof(sql),
             "INSERT INTO bookings (id, code, user_id, trip_type, contact_email, created_at) "
-            "VALUES (%d, 'ABCD0%d', %d, 'ONE_WAY', 'x@x.vn', 1);"
+            "VALUES (%d, 'ABCD0%d', %d, 'ONE_WAY', '%s', 1);"
             "INSERT INTO orders (id, booking_id, kind, status, amount, hold_expires_at, created_at, updated_at) "
-            "VALUES (%d, %d, 'BOOKING', 'PAID', 1000000, 1, 1, 1)", user, user, user, user, user);
+            "VALUES (%d, %d, 'BOOKING', 'PAID', 1000000, 1, 1, 1)", booking_id, booking_id, bookings[i].user,
+            bookings[i].contact_email, booking_id, booking_id);
         run_sql(db, sql);
     }
     add_ticket(db, 1, BUYER, 1, "ISSUED");
@@ -137,6 +144,8 @@ static void create_users_and_tickets(void) {
     add_ticket(db, 3, BUYER, 1, "REFUNDED");
     add_ticket(db, 4, OFFLINE_BUYER, 1, "ISSUED");
     add_ticket(db, 5, OTHER_BUYER, 2, "ISSUED");
+    add_ticket(db, 6, 4, 1, "ISSUED");
+    add_ticket(db, 7, 5, 1, "ISSUED");
 }
 
 static long long query_int(const char *sql) {
@@ -168,7 +177,7 @@ static void test_delay_with_online_user(int buyer_peer) {
     check_status("delay: thành công",
                  admin_change_flight(1, ADMIN_FLIGHT_DELAY, DEPART + 3600, "Thời tiết xấu | bão", NOW, &tickets, &pushed),
                  STATUS_OK);
-    check_int("delay: số vé bị ảnh hưởng (không tính vé đã hoàn)", tickets, 3);
+    check_int("delay: số vé bị ảnh hưởng (không tính vé đã hoàn)", tickets, 5);
     check_int("delay: chỉ người 1 đang online", pushed, 1);
 
     check_int("delay: giờ đi mới", query_int("SELECT depart_at FROM flights WHERE id = 1"), DEPART + 3600);
@@ -186,9 +195,10 @@ static void test_delay_with_online_user(int buyer_peer) {
               query_int("SELECT COUNT(*) FROM notifications WHERE user_id = 3 AND kind = 'FLIGHT'"), 1);
     check_int("delay: người 2 không có vé chuyến 1 nên không có thông báo",
               query_int("SELECT COUNT(*) FROM notifications WHERE user_id = 2"), 0);
-    check_int("delay: email cho cả người offline", query_int("SELECT COUNT(*) FROM email_outbox WHERE status = 'PENDING'"), 2);
-    query_text("SELECT to_email FROM email_outbox ORDER BY id LIMIT 1", text, sizeof(text));
-    check_text("delay: email đầu tiên", text, "mot@x.vn");
+    // Email tới email liên hệ của từng đặt chỗ, không phải email tài khoản; trùng email thì chỉ một thư
+    query_text("SELECT group_concat(to_email, ',') FROM (SELECT lower(to_email) AS to_email FROM email_outbox "
+               "WHERE status = 'PENDING' ORDER BY id)", text, sizeof(text));
+    check_text("delay: email tới các email liên hệ, cả người offline", text, "lienhe1@x.vn,nguoithan@x.vn,lienhe3@x.vn");
 
     char line[512];
     read_pushed(buyer_peer, line, sizeof(line));
@@ -272,8 +282,10 @@ int main(void) {
         printf("không tạo được socketpair\n");
         return 1;
     }
+    conn_t conn;
+    conn_init(&conn, pair[0]);
     auth_user_t user;
-    check_status("đăng nhập người 1", auth_login("nguoimot", "matkhau123", pair[0], &user), STATUS_OK);
+    check_status("đăng nhập người 1", auth_login("nguoimot", "matkhau123", &conn, &user), STATUS_OK);
 
     test_delay_with_online_user(pair[1]);
     test_validation();

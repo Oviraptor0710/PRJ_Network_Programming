@@ -54,8 +54,10 @@ static void test_request(void) {
 static void test_reset(void) {
     int sockets[2];
     socketpair(AF_UNIX, SOCK_STREAM, 0, sockets);
+    conn_t conn;
+    conn_init(&conn, sockets[0]);
     auth_user_t user;
-    check_int("đăng nhập bằng mật khẩu cũ", auth_login("hien1", "matkhaucu", sockets[0], &user), STATUS_OK);
+    check_int("đăng nhập bằng mật khẩu cũ", auth_login("hien1", "matkhaucu", &conn, &user), STATUS_OK);
 
     char code[RESET_CODE_SIZE], bad[RESET_CODE_SIZE];
     latest_code(code);
@@ -71,10 +73,11 @@ static void test_reset(void) {
     char line[128] = "";
     ssize_t length = recv(sockets[1], line, sizeof(line) - 1, MSG_DONTWAIT);
     check_true("phiên cũ bị ngắt", length > 0 && strstr(line, "PUSH|SESSION|KICKED|") == line);
-    check_int("token cũ hết hiệu lực", auth_resume(user.token, sockets[0], &user), STATUS_SESSION_INVALID);
-    check_int("mật khẩu cũ bị từ chối", auth_login("hien1", "matkhaucu", sockets[0], &user), STATUS_BAD_CREDENTIALS);
-    check_int("mật khẩu mới dùng được", auth_login("hien1", "matkhaumoi", sockets[0], &user), STATUS_OK);
-    auth_logout(user.user_id, sockets[0]);
+    check_int("token cũ hết hiệu lực", auth_resume(user.token, &conn, &user), STATUS_SESSION_INVALID);
+    check_int("mật khẩu cũ bị từ chối", auth_login("hien1", "matkhaucu", &conn, &user), STATUS_BAD_CREDENTIALS);
+    check_int("mật khẩu mới dùng được", auth_login("hien1", "matkhaumoi", &conn, &user), STATUS_OK);
+    auth_logout(user.user_id, &conn);
+    conn_destroy(&conn);
     close(sockets[0]);
     close(sockets[1]);
 }
@@ -125,8 +128,10 @@ static void test_profile_and_password(int64_t user_id) {
     // Cập nhật đầy đủ hồ sơ + kiểm tra phiên RESUME nhận email/phone mới
     int sockets[2];
     socketpair(AF_UNIX, SOCK_STREAM, 0, sockets);
+    conn_t conn;
+    conn_init(&conn, sockets[0]);
     auth_user_t user;
-    check_int("đăng nhập trước khi sửa hồ sơ", auth_login("hien1", "matkhaumoi", sockets[0], &user), STATUS_OK);
+    check_int("đăng nhập trước khi sửa hồ sơ", auth_login("hien1", "matkhaumoi", &conn, &user), STATUS_OK);
 
     auth_profile_update_t full = {
         .email = "HIEN.NEW@x.vn", .phone = "+84912345678", .title = "MR",
@@ -142,7 +147,7 @@ static void test_profile_and_password(int64_t user_id) {
     check_true("id_number đã lưu", strcmp(profile.identity_number, "001204000123") == 0);
 
     auth_user_t resumed;
-    check_int("RESUME nhận email/phone mới", auth_resume(user.token, sockets[0], &resumed), STATUS_OK);
+    check_int("RESUME nhận email/phone mới", auth_resume(user.token, &conn, &resumed), STATUS_OK);
     check_true("RESUME email mới", strcmp(resumed.email, "hien.new@x.vn") == 0);
     check_true("RESUME phone mới", strcmp(resumed.phone, "+84912345678") == 0);
 
@@ -158,9 +163,10 @@ static void test_profile_and_password(int64_t user_id) {
     check_int("đổi mật khẩu: sai mật khẩu cũ", auth_change_password(user_id, "saimatkhau", "matkhau999"), STATUS_BAD_CREDENTIALS);
     check_int("đổi mật khẩu: mật khẩu mới quá ngắn", auth_change_password(user_id, "matkhaumoi", "123"), STATUS_WEAK_PASSWORD);
     check_int("đổi mật khẩu thành công", auth_change_password(user_id, "matkhaumoi", "matkhau999"), STATUS_OK);
-    check_int("mật khẩu cũ không dùng được nữa", auth_login("hien1", "matkhaumoi", sockets[0], &user), STATUS_BAD_CREDENTIALS);
-    check_int("mật khẩu mới đăng nhập được", auth_login("hien1", "matkhau999", sockets[0], &user), STATUS_OK);
-    auth_logout(user_id, sockets[0]);
+    check_int("mật khẩu cũ không dùng được nữa", auth_login("hien1", "matkhaumoi", &conn, &user), STATUS_BAD_CREDENTIALS);
+    check_int("mật khẩu mới đăng nhập được", auth_login("hien1", "matkhau999", &conn, &user), STATUS_OK);
+    auth_logout(user_id, &conn);
+    conn_destroy(&conn);
     close(sockets[0]);
     close(sockets[1]);
 }

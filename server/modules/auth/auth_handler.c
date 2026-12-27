@@ -56,7 +56,7 @@ void auth_handle_login(client_t *client, const request_t *request, char *fields[
     if (!check_field_count(client, request, field_count, LOGIN_EXPECTED_FIELD_COUNT)) return;
 
     auth_user_t user;
-    status_t status = auth_login(fields[2], fields[3], client->socket, &user);
+    status_t status = auth_login(fields[2], fields[3], &client->conn, &user);
     if (status != STATUS_OK) {
         send_error(client, request, status < 300 || status == STATUS_DATABASE_BUSY ? status : STATUS_INTERNAL_ERROR,
                    account_error_text(status));
@@ -78,7 +78,7 @@ void auth_handle_resume(client_t *client, const request_t *request, char *fields
     if (!check_field_count(client, request, field_count, RESUME_EXPECTED_FIELD_COUNT)) return;
 
     auth_user_t user;
-    status_t status = auth_resume(fields[2], client->socket, &user);
+    status_t status = auth_resume(fields[2], &client->conn, &user);
     if (status != STATUS_OK) {
         send_error(client, request, status < 300 || status == STATUS_DATABASE_BUSY ? status : STATUS_INTERNAL_ERROR,
                    account_error_text(status));
@@ -125,7 +125,7 @@ void auth_handle_logout(client_t *client, const request_t *request, size_t field
     if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
     if (!check_field_count(client, request, field_count, LOGOUT_EXPECTED_FIELD_COUNT)) return;
 
-    auth_logout(client->user_id, client->socket);
+    auth_logout(client->user_id, &client->conn);
     client->state = STATE_READY;
     client->is_admin = false;
     send_response(client, request, REPLY_OK, "OK", NULL, 0);

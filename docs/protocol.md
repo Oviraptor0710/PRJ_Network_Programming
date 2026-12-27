@@ -70,7 +70,7 @@ field        = *(safe-octet / pct-encoded)  ; trường rỗng nghĩa là "khôn
 
 safe-octet   = %x20-24 / %x26-7B / %x7D-7E / %x80-FF
                ; mọi byte trừ ký tự điều khiển %x00-1F, "%" (%x25), "|" (%x7C), DEL (%x7F)
-pct-encoded  = "%" HEXDIG HEXDIG            ; HEXDIG theo RFC 5234: 0-9 A-F
+pct-encoded  = "%" HEXDIG HEXDIG            ; HEXDIG theo RFC 5234: 0-9 A-F; trừ "%00" (mục 3)
 SEP          = "|"
 LF           = %x0A
 DIGIT        = %x30-39
@@ -96,11 +96,12 @@ Bên gửi **PHẢI** mã hóa các byte sau thành `%` + 2 chữ số hex in ho
 | 0x7C | `\|` | `%7C` |
 | 0x0A | LF (xuống dòng) | `%0A` |
 | 0x0D | CR | `%0D` |
-| 0x00–0x1F khác, 0x7F | ký tự điều khiển | `%00` … `%1F`, `%7F` |
+| 0x01–0x1F khác, 0x7F | ký tự điều khiển | `%01` … `%1F`, `%7F` |
 
 - Mã hóa **từng trường** trước khi ghép bằng `|`; giải mã **sau khi** tách trường.
 - Byte UTF-8 (≥ 0x80) giữ nguyên: `Nguyễn Văn An` gửi đi đúng như vậy.
 - Bên nhận gặp `%` không theo sau bởi 2 chữ số hex hợp lệ **PHẢI** coi là lỗi cú pháp `300`.
+- Byte 0 không được phép có trong trường. Bên nhận gặp `%00` hoặc byte `0x00` thô **PHẢI** coi là lỗi cú pháp `300`: chuỗi C kết thúc tại byte 0 nên phần dữ liệu phía sau sẽ bị bỏ qua mà không báo lỗi (tiêm byte rỗng, CWE-158).
 - Tên lệnh, `request id`, mã phản hồi, số, ngày và giá trị liệt kê (`ECONOMY`...) không bao giờ chứa ký tự cần thoát.
 
 Ví dụ: lý do `Thời tiết xấu | bão số 9` gửi thành `Thời tiết xấu %7C bão số 9`. Link thanh toán VNPAY có dấu `%` nên `...vnp_OrderInfo=Thanh%20toan...` gửi thành `...vnp_OrderInfo=Thanh%2520toan...`.
@@ -174,7 +175,16 @@ ROW|<request id>|<trường...>
 ... (n dòng)
 ```
 
-Server **PHẢI** gửi toàn bộ phản hồi nhiều dòng trong **một lần gọi `conn_send()`** (giữ `send_mutex` trong suốt). Nhờ vậy tin `PUSH` không bao giờ chen vào giữa các dòng `ROW` của cùng một phản hồi. `n` = 0 là hợp lệ (không có kết quả).
+Server **PHẢI** gửi toàn bộ phản hồi nhiều dòng trong **một lần gọi `conn_send()`** (giữ `send_mutex` của kết nối trong suốt). Nhờ vậy tin `PUSH` không bao giờ chen vào giữa các dòng `ROW` của cùng một phản hồi. `n` = 0 là hợp lệ (không có kết quả).
+
+Vì sao cần khóa: luồng của client gửi `RES`/`ROW`, còn luồng khác (HTTP, luồng nền, luồng của quản trị viên) gửi `PUSH` vào **cùng một socket**. TCP là dòng byte không có ranh giới bản tin, nên khi bộ đệm gửi đầy, tin của luồng kia có thể rơi vào giữa một dòng. Ví dụ `ROW|5|12A|FREE` bị tách thành:
+
+```
+ROW|5|12PUSH|ORDER|12|PAID|34|...
+A|FREE
+```
+
+Client đọc sai dữ liệu của dòng `ROW` và mất tin `PUSH`. Cách làm trong code: `server/core/conn.c`, quyết định ở [decisions.md](decisions.md) ADR-018.
 
 `text` là mô tả ngắn cho người đọc, tiếng Việt có dấu, đã thoát ký tự. Client **KHÔNG ĐƯỢC** dựa vào nội dung `text` để quyết định; chỉ dựa vào mã.
 
@@ -438,7 +448,7 @@ RES|<id>|100|OK|<số vé bị ảnh hưởng>
 Server ghi `flight_events`, cập nhật chuyến, rồi gửi `PUSH|FLIGHT` cho mọi người có vé đang online, lưu thông báo và email cho tất cả (kể cả người offline).
 
 - `giờ đi mới` là thời điểm (giờ Unix, mục 9). `DELAY`: phải sau giờ đi cũ. `RESCHEDULE`: phải khác giờ đi cũ và ở tương lai. Giờ đến dời cùng khoảng với giờ đi.
-- `<lý do>` bắt buộc, tối đa 255 byte. Mỗi người có vé nhận **một** thông báo cho chuyến, dù có nhiều vé. Chỉ tính vé `ISSUED`.
+- `<lý do>` bắt buộc, tối đa 255 byte. Mỗi người có vé nhận **một** thông báo cho chuyến, dù có nhiều vé. Email gửi tới `email liên hệ` của đặt chỗ; các đặt chỗ có email khác nhau thì mỗi email nhận một thư. Chỉ tính vé `ISSUED`.
 - Cả thay đổi, thông báo và email nằm trong một transaction: lỗi thì không có gì được ghi. Tin `PUSH` chỉ gửi sau khi đã lưu xong.
 - Lỗi: `306` không phải quản trị, `302` sai số trường, `200` sai định dạng, thiếu lý do, `giờ đi mới` sai quy tắc hoặc trùng giờ với chuyến khác cùng số hiệu, `210` không có chuyến, `211` chuyến đã hủy, đã bay hoặc quá giờ đi.
 
@@ -453,6 +463,8 @@ Tin đẩy không có `request id` và không cần trả lời. Client **PHẢI
 | `PUSH\|FLIGHT\|<flight id>\|<số hiệu>\|<DELAY/RESCHEDULE/CANCEL>\|<giờ đi cũ>\|[giờ đi mới]\|<notification id>\|<lý do>` | Chuyến có vé của người này bị thay đổi |
 | `PUSH\|REFUND\|<số vé>\|<REFUNDED/REFUND_REJECTED>\|<số tiền>\|<notification id>` | Có kết quả hoàn tiền |
 | `PUSH\|SESSION\|KICKED\|<lý do>` | Tài khoản đăng nhập ở nơi khác hoặc vừa đặt lại mật khẩu; server đóng kết nối ngay sau tin này |
+
+Tin đẩy được gửi **nhiều nhất một lần** và không bảo đảm đến nơi. Server bỏ tin nếu người dùng không online, nếu khóa gửi của kết nối bận quá 50 ms, hoặc nếu bộ đệm gửi đầy vì client đọc chậm. Nếu chỉ gửi được một phần của tin, server đóng kết nối, vì phần còn thiếu làm hỏng các dòng sau; client kết nối lại bằng `RESUME`. Trừ `SESSION`, nội dung luôn có trong bảng `notifications` nên client đọc lại được bằng `NOTIFICATIONS`.
 
 Tin đẩy chỉ mang thông tin tóm tắt. Muốn xem chi tiết, client gửi yêu cầu (`TICKETS`, `ORDER`...). Cách này giữ dòng ngắn và để database là nơi duy nhất có dữ liệu đầy đủ.
 

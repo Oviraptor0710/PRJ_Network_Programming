@@ -141,14 +141,7 @@ Mỗi vùng nhớ cấp phát động có **đúng một chủ sở hữu** tạ
 Luồng là chỗ dễ sai quyền sở hữu nhất (lỗi `&client_socket` mà STYLE.md mục 5.3 đã ghi lại).
 
 - **Đối số cho luồng mới:** cấp phát riêng (`malloc`), **luồng nhận sở hữu** và giải phóng khi kết thúc. Luồng gọi `pthread_create` không đụng vào nữa. Nếu `pthread_create` thất bại, luồng gọi tự giải phóng.
-- **Struct kết nối (`conn_t`)** được nhiều luồng dùng (luồng client, luồng IPN, luồng nền đẩy tin) nên dùng **bộ đếm tham chiếu** thay vì một chủ duy nhất (quy tắc 3 của plan):
-
-```c
-conn_t *conn_retain(conn_t *conn);   // tăng đếm, trả lại chính conn; gọi khi giữ lại con trỏ
-void conn_release(conn_t *conn);     // giảm đếm; về 0 thì đóng socket và giải phóng
-```
-
-  Ai lấy `conn_t *` từ bảng client online (dưới `online_mutex`) **PHẢI** `conn_retain` trước khi nhả khóa và `conn_release` khi dùng xong.
+- **Struct kết nối (`conn_t`, `server/core/conn.h`)** nằm trong stack của luồng client. Bảng phiên chỉ **mượn** con trỏ tới nó, và luồng khác (IPN, luồng nền, quản trị viên) chỉ được dùng con trỏ đó khi đang giữ `sessions_lock`. Luồng client **PHẢI** gỡ con trỏ bằng `auth_detach` hoặc `auth_logout` trước khi gọi `conn_destroy`. Nhờ quy tắc này nên không cần bộ đếm tham chiếu.
 - **Không chia sẻ** buffer trên stack của luồng này cho luồng khác.
 
 ### 2.3. Ví dụ đúng và sai
@@ -253,7 +246,7 @@ Bổ sung cho 5 quy tắc đồng bộ của plan:
 | # | Quy tắc | Dựa trên |
 |---|---|---|
 | T1 | Mỗi `pthread_mutex_lock` có đúng một `pthread_mutex_unlock` trên **mọi** đường thoát; khi có `goto cleanup`, mở khóa trong `cleanup` dựa vào cờ `is_locked` | CERT **POS48-C** |
-| T2 | Không gọi hàm chậm (SMTP, HTTPS, `send` tới client khác) khi đang giữ khóa | Plan, quy tắc 5 |
+| T2 | Không gọi hàm chậm (SMTP, HTTPS, `send` tới client khác) khi đang giữ khóa. Ngoại lệ: `conn_try_send` được gọi khi giữ `sessions_lock`, vì nó chờ nhiều nhất 50 ms | Plan, quy tắc 5 |
 | T3 | Biến toàn cục dùng chung giữa luồng chỉ đọc/ghi khi giữ khóa của nó; ghi tên khóa bảo vệ trong comment cạnh khai báo | CERT **CON32-C** |
 | T4 | Bỏ qua tín hiệu `SIGPIPE` một lần trong `main` (`signal(SIGPIPE, SIG_IGN)`), để `send` vào socket đã đóng trả `-1` thay vì giết cả server | Kiến thức socket Linux; decisions.md ADR-005 |
 
