@@ -269,6 +269,14 @@ void reset_search(void) {
     gtk_widget_show(intro);
 }
 
+void set_search_passengers(int count) {
+    if (passenger_count == 0 || passenger_count == count) return;
+    passenger_count = count;
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(passengers_spin), count);
+    load_airlines();
+    load_flights();
+}
+
 // Đang chọn chiều về thì lùi về chiều đi; đang chọn chiều đi thì về trang chủ, ô tìm kiếm giữ nguyên
 static void on_results_back(GtkButton *button, gpointer data) {
     if (current_leg == INBOUND) on_change_outbound(button, data);

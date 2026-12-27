@@ -142,6 +142,7 @@ GtkWidget *build_profile_page(void);            // profile.c
 void refresh_profile(void);
 GtkWidget *build_search_page(void);             // search.c
 void reset_search(void);
+void set_search_passengers(int count);          // số khách đổi ở trang đặt vé: danh sách chuyến lọc lại theo số mới
 GtkWidget *build_booking_page(void);            // booking.c
 void reset_booking(void);
 void open_booking(const flight_t *outbound, const flight_t *inbound, int passengers, const char *seat_class);   // inbound NULL: một chiều
