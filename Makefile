@@ -16,10 +16,10 @@ build/server: $(SRC) $(HDR)
 run: build/server
 	set -a; . ./.env; ./build/server "$$SERVER_PORT"
 
-# Bản server để đo tải: cùng mã nguồn, chỉ khác tối ưu -O2
+# Bản server để đo tải: cùng mã nguồn, khác ở tối ưu -O2 và có ghi thời gian chờ khóa ghi vào log
 build/server_load: $(SRC) $(HDR)
 	mkdir -p build
-	$(CC) $(CFLAGS) -O2 $(SRC) -o build/server_load $(LDLIBS)
+	$(CC) $(CFLAGS) -O2 -DDB_MEASURE_LOCK_WAIT $(SRC) -o build/server_load $(LDLIBS)
 
 # Kiểm thử chịu tải trên database riêng; ví dụ: make load ARGS="--clients 64,500 --repeat 3"
 load:
