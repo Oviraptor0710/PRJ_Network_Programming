@@ -1,6 +1,6 @@
 # Kiến trúc phần mềm
 
-Tài liệu này mô tả cách tổ chức mã nguồn của server (và phần dùng chung với client). Mô hình đồng thời (luồng, khóa) nằm ở mục 2 của [project-plan.md](project-plan.md); quy tắc nghiệp vụ ở [business-rules.md](business-rules.md); cơ sở dữ liệu ở [database.md](database.md). Sơ đồ thành phần: [diagrams/components.drawio](diagrams/components.drawio).
+Tài liệu này mô tả cách tổ chức mã nguồn của server (mục 1 đến 6), client (mục 7) và phần dùng chung. Mô hình đồng thời (luồng, khóa) nằm ở mục 2 của [project-plan.md](project-plan.md); quy tắc nghiệp vụ ở [business-rules.md](business-rules.md); cơ sở dữ liệu ở [database.md](database.md). Sơ đồ thành phần: [diagrams/components.drawio](diagrams/components.drawio).
 
 ## 1. Kiểu kiến trúc
 
@@ -75,8 +75,7 @@ client/
   client_core/   kết nối TCP, luồng nhận, ghép bản tin, bảng request id đang chờ,
                  tự kết nối lại bằng RESUME (cc_reconnect)
   cli/           giao diện dòng lệnh
-  gtk/           giao diện GTK: main (điều hướng, kết nối lại, tin PUSH), login, search, booking (hành khách, ghế),
-                 payment, tickets, notify, admin; dùng chung util, datepicker, style (CSS)
+  gtk/           giao diện GTK, chi tiết từng file ở mục 7
     assets/      bảng kiểu CSS và ảnh (nhúng vào file chạy bằng glib-compile-resources), phông chữ, CREDITS.md
 ```
 
@@ -148,6 +147,31 @@ Một chỗ tự nhiên sẽ tạo vòng, và cách phá vòng:
 ## 7. Phía client
 
 `client_core` là module dùng chung; `cli` và `gtk` chỉ là phần hiển thị. `client_core` không `#include` bất kỳ file nào của `cli` hay `gtk`. Luồng nhận trong `client_core` chuyển dữ liệu lên giao diện bằng callback; với GTK, callback đó dùng `g_idle_add()`.
+
+Client không chia ba tầng trong từng module như server, vì không có SQL và luật nghiệp vụ (giá, phí, giữ ghế) do server quyết định. Client GTK chia **tầng chung cho cả chương trình, module theo màn hình**:
+
+| Tầng | File trong `client/gtk/` | Việc |
+|---|---|---|
+| Điều hướng | `main.c` | Cửa sổ chính, chuyển trang, phiên đăng nhập, tự kết nối lại, nhận tin `PUSH` |
+| Màn hình | `login.c`, `profile.c`, `search.c`, `booking.c` (hành khách, ghế), `payment.c`, `tickets.c`, `notify.c`, `admin.c` | Mỗi màn hình một file: dựng widget, kiểm tra ô nhập, gửi yêu cầu, hiện kết quả |
+| Phần riêng của "Đơn của tôi" | `ticket_card.c` (khung vé, chi tiết, lưu để in), `ticket_change.c` (hủy, đổi vé), `tickets_internal.h` | Chỉ `tickets.c` và hai file này dùng |
+| Widget dùng chung | `widgets.c`, `flight_card.c`, `datepicker.c`, `format.c` (giờ, tiền, tên thành phố), `style.c` (CSS) | Không gửi yêu cầu tới server |
+| Đường tới server | `request.c`, `reply.c` | `request.c` gửi yêu cầu và kết nối trên luồng phụ; `reply.c` đổi phản hồi thành struct có tên trường |
+| Mạng | `client/client_core/` | Kết nối TCP, luồng nhận, khớp request id, địa chỉ server mặc định |
+
+Quy tắc phụ thuộc:
+
+- Màn hình không gọi `cc_request()` hay `cc_connect()`: hai hàm này chặn luồng gọi nên sẽ làm đơ cửa sổ. Dùng `request_async()`, `connect_async()` trong `request.c`; hàm nhận kết quả luôn chạy trên luồng giao diện.
+- Màn hình không đọc phản hồi bằng số thứ tự trường (`cc_field(response, 5)`). Chỉ `reply.c` biết thứ tự đó, nên giao thức đổi thì sửa một file. `reply.c` không dùng GTK và có kiểm thử riêng `tests/test_reply.c`. Tin `PUSH` được đọc ở một chỗ duy nhất, hàm `push_arrived()` trong `main.c`.
+- Màn hình gọi nhau qua các hàm khai báo trong `app.h` (ví dụ `open_payment()`, `refresh_bookings()`), không dùng biến của nhau.
+- Địa chỉ server mặc định là `CC_DEFAULT_HOST` và `CC_DEFAULT_PORT` trong `client_core.h`; cả `cli` và `gtk` dùng chung, người dùng đổi được lúc chạy.
+
+Ví dụ, khi bấm "Giữ ghế và thanh toán":
+
+1. `booking.c` kiểm tra ô nhập, khóa nút rồi gọi `request_start(book_done, ..., "BOOK", ...)`.
+2. `request.c` tạo luồng phụ gọi `cc_request()`; `client_core` gửi dòng `BOOK|...` và chờ luồng nhận ghép đủ phản hồi mang đúng request id.
+3. Có phản hồi, `request.c` dùng `g_idle_add()` để gọi `book_done()` trên luồng giao diện.
+4. `book_done()` gọi `report_error()` nếu lỗi; thành công thì lấy mã đơn bằng `booked_order_id()` của `reply.c` rồi gọi `open_payment()` để sang màn hình thanh toán.
 
 ## 8. Phân công theo module
 
