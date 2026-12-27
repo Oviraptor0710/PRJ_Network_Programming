@@ -46,7 +46,14 @@ make load ARGS="--clients 64,500 --duration 60"         # tự chọn mức và 
 make load ARGS="--clients 500 --journal delete"         # tắt WAL để so sánh
 make load ARGS="--repeat 3"                             # mỗi mức đo 3 lần, lấy trung vị
 make load ARGS="--scenario race --clients 64"           # mọi client cùng đặt một ghế
+make load ARGS="--scenario recovery --clients 1000"      # thời gian phục hồi sau quá tải (khoảng 2,5 phút)
 ```
+
+Báo cáo có dòng **Chờ khóa ghi SQLite**: thời gian mỗi giao dịch ghi phải đợi đến lượt, và số lần đợi quá 5 giây nên bị lỗi. Số liệu này chỉ được đo trong bản `build/server_load`, `build/server` không ghi.
+
+Các kịch bản đo chính thức và ngưỡng đạt: [docs/load-test-plan.md](docs/load-test-plan.md).
+
+Kịch bản `recovery` chạy 200 client (đổi bằng `--base-clients`), tăng lên mức `--clients`, rồi giảm về 200. **Thời gian phục hồi** tính từ lúc giảm tải đến khi `BOOK`, `PAY` và IPN không lỗi và đủ nhanh trong 5 giây liền; "đủ nhanh" là 95% không quá 100 ms hoặc gấp đôi lúc bình thường, lấy số lớn hơn.
 
 `make db` xóa `build/flight.db` rồi tạo lại, nên tài khoản và vé đã có sẽ mất. Chạy lại `make db` khi `db/schema.sql` thay đổi hoặc khi chuyến bay mẫu đã hết hạn.
 

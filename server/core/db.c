@@ -1,5 +1,7 @@
 #include <pthread.h>
+#include <stdint.h>
 #include <stdio.h>
+#include <time.h>
 #include "db.h"
 #include "log.h"
 
@@ -47,8 +49,33 @@ status_t db_status_from_sqlite(int result_code) {
     return (primary_code == SQLITE_BUSY || primary_code == SQLITE_LOCKED) ? STATUS_DATABASE_BUSY : STATUS_INTERNAL_ERROR;
 }
 
+// Đo thời gian chờ khóa ghi: chỉ có trong build/server_load (Makefile), server thật không chạy phần này.
+// tests/load_test.py đọc các dòng "LOCK_WAIT <lúc bắt đầu, ns> <thời gian chờ, ns> <mã SQLite>" trong log.
+#ifdef DB_MEASURE_LOCK_WAIT
+static _Thread_local int64_t lock_wait_start;
+static _Thread_local int64_t lock_wait_duration;
+
+static int64_t monotonic_ns(void) {
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (int64_t)now.tv_sec * 1000000000 + now.tv_nsec;
+}
+
+static void log_lock_wait(int result_code) {
+    log_info("LOCK_WAIT %lld %lld %d", (long long)lock_wait_start, (long long)lock_wait_duration, result_code & 0xFF);
+}
+#endif
+
 status_t db_begin_write(sqlite3 *db) {
+#ifdef DB_MEASURE_LOCK_WAIT
+    lock_wait_start = monotonic_ns();
+#endif
     int rc = sqlite3_exec(db, "BEGIN IMMEDIATE", NULL, NULL, NULL);
+#ifdef DB_MEASURE_LOCK_WAIT
+    lock_wait_duration = monotonic_ns() - lock_wait_start;
+    // Lấy được khóa thì để db_end_write ghi log, kẻo việc ghi log làm khóa bị giữ lâu hơn
+    if (rc != SQLITE_OK) log_lock_wait(rc);
+#endif
     return rc == SQLITE_OK ? STATUS_OK : db_step_failed(db, rc, "db: BEGIN IMMEDIATE");
 }
 
@@ -60,6 +87,9 @@ status_t db_end_write(sqlite3 *db, status_t status) {
     if (status != STATUS_OK) {
         sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL);
     }
+#ifdef DB_MEASURE_LOCK_WAIT
+    log_lock_wait(SQLITE_OK);
+#endif
     return status;
 }
 
