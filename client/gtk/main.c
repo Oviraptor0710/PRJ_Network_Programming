@@ -72,10 +72,12 @@ void set_unread_count(int count) {
 // ---------- Phiên đăng nhập ----------
 
 static void apply_session(const cc_response_t *response) {
-    g_strlcpy(app.username, cc_field(response, 1), sizeof(app.username));
-    app.is_admin = strcmp(cc_field(response, 2), "1") == 0;
-    g_strlcpy(app.email, cc_field(response, 4), sizeof(app.email));
-    g_strlcpy(app.phone, cc_field(response, 5), sizeof(app.phone));
+    session_t session;
+    session_from_reply(response, &session);
+    g_strlcpy(app.username, session.username, sizeof(app.username));
+    app.is_admin = session.is_admin;
+    g_strlcpy(app.email, session.email, sizeof(app.email));
+    g_strlcpy(app.phone, session.phone, sizeof(app.phone));
     gtk_label_set_text(GTK_LABEL(user_label), app.username);
     gtk_widget_set_visible(nav_buttons[3], app.is_admin);   // mục "Quản trị"
 }

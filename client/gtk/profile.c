@@ -18,15 +18,20 @@ static void fill_profile_form(void) {
     gtk_entry_set_text(GTK_ENTRY(id_entry), app.identity_number);
 }
 
+static void remember_profile(const profile_t *profile) {
+    g_strlcpy(app.email, profile->email, sizeof(app.email));
+    g_strlcpy(app.phone, profile->phone, sizeof(app.phone));
+    g_strlcpy(app.title, profile->title, sizeof(app.title));
+    g_strlcpy(app.full_name, profile->full_name, sizeof(app.full_name));
+    g_strlcpy(app.birth_date, profile->birth_date, sizeof(app.birth_date));
+    g_strlcpy(app.identity_number, profile->identity_number, sizeof(app.identity_number));
+}
+
 static void profile_loaded(const cc_response_t *response, gpointer data) {
     if (GPOINTER_TO_INT(data) != profile_serial || report_error(response)) return;
-    // RES|id|100|OK|<user_id>|<username>|<email>|[phone]|[title]|[full_name]|[birth_date]|[id_number]
-    g_strlcpy(app.email, cc_field(response, 2), sizeof(app.email));
-    g_strlcpy(app.phone, cc_field(response, 3), sizeof(app.phone));
-    g_strlcpy(app.title, cc_field(response, 4), sizeof(app.title));
-    g_strlcpy(app.full_name, cc_field(response, 5), sizeof(app.full_name));
-    g_strlcpy(app.birth_date, cc_field(response, 6), sizeof(app.birth_date));
-    g_strlcpy(app.identity_number, cc_field(response, 7), sizeof(app.identity_number));
+    profile_t profile;
+    profile_from_reply(response, &profile);
+    remember_profile(&profile);
     fill_profile_form();
 }
 
@@ -43,25 +48,11 @@ static void compact_phone(const char *text, char *out, size_t out_size) {
     out[length] = '\0';
 }
 
-typedef struct {
-    char email[EMAIL_SIZE];
-    char phone[PHONE_NUMBER_SIZE];
-    char title[TITLE_SIZE];
-    char full_name[FULL_NAME_SIZE];
-    char birth_date[DATE_SIZE];
-    char identity_number[IDENTITY_NUMBER_SIZE];
-} profile_draft_t;
-
 static void update_profile_done(const cc_response_t *response, gpointer data) {
-    profile_draft_t *draft = data;
+    profile_t *draft = data;
     gtk_widget_set_sensitive(save_button, TRUE);
     if (!report_error(response)) {
-        g_strlcpy(app.email, draft->email, sizeof(app.email));
-        g_strlcpy(app.phone, draft->phone, sizeof(app.phone));
-        g_strlcpy(app.title, draft->title, sizeof(app.title));
-        g_strlcpy(app.full_name, draft->full_name, sizeof(app.full_name));
-        g_strlcpy(app.birth_date, draft->birth_date, sizeof(app.birth_date));
-        g_strlcpy(app.identity_number, draft->identity_number, sizeof(app.identity_number));
+        remember_profile(draft);
         show_toast("Đã cập nhật hồ sơ tài khoản", false);
     }
     g_free(draft);
@@ -92,7 +83,7 @@ static void on_save_profile_clicked(GtkButton *button, gpointer data) {
         return;
     }
 
-    profile_draft_t *draft = g_new0(profile_draft_t, 1);
+    profile_t *draft = g_new0(profile_t, 1);
     g_strlcpy(draft->email, email, sizeof(draft->email));
     g_strlcpy(draft->phone, phone, sizeof(draft->phone));
     g_strlcpy(draft->title, combo_text(title_combo), sizeof(draft->title));

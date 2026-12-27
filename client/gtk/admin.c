@@ -106,7 +106,7 @@ static void admin_done(const cc_response_t *response, gpointer data) {
     (void)data;
     gtk_widget_set_sensitive(send_button, TRUE);
     if (report_error(response)) return;
-    char *text = g_strdup_printf("Đã cập nhật chuyến bay, %s vé bị ảnh hưởng", cc_field(response, 0));
+    char *text = g_strdup_printf("Đã cập nhật chuyến bay, %s vé bị ảnh hưởng", affected_ticket_count(response));
     show_toast(text, false);
     g_free(text);
     gtk_entry_set_text(GTK_ENTRY(flight_entry), "");

@@ -150,9 +150,11 @@ static void airlines_done(const cc_response_t *response, gpointer data) {
     gint64 total = 0, lowest = G_MAXINT64;
     bool is_filter_present = legs[current_leg].airline[0] == '\0';
     for (size_t i = 0; i < response->row_count; i++) {
-        total += g_ascii_strtoll(cc_row_field(response, i, 2), NULL, 10);
-        lowest = MIN(lowest, g_ascii_strtoll(cc_row_field(response, i, 3), NULL, 10));
-        if (strcmp(cc_row_field(response, i, 0), legs[current_leg].airline) == 0) is_filter_present = true;
+        airline_offer_t offer;
+        airline_offer_from_row(response, i, &offer);
+        total += offer.flight_count;
+        lowest = MIN(lowest, offer.lowest_price);
+        if (strcmp(offer.code, legs[current_leg].airline) == 0) is_filter_present = true;
     }
     if (!is_filter_present) {      // đổi ngày mà hãng đang lọc không bay: về lại mọi hãng
         legs[current_leg].airline[0] = '\0';
@@ -167,13 +169,15 @@ static void airlines_done(const cc_response_t *response, gpointer data) {
     g_free(line);
     g_free(detail);
     for (size_t i = 0; i < response->row_count; i++) {
-        cc_format_money(cc_row_field(response, i, 3), price, sizeof(price));
-        cc_format_money(cc_row_field(response, i, 4), average, sizeof(average));
-        format_duration((int)g_ascii_strtoll(cc_row_field(response, i, 5), NULL, 10), duration, sizeof(duration));
-        format_clock(g_ascii_strtoll(cc_row_field(response, i, 6), NULL, 10), "%H:%M", earliest, sizeof(earliest));
+        airline_offer_t offer;
+        airline_offer_from_row(response, i, &offer);
+        format_money(offer.lowest_price, price, sizeof(price));
+        format_money(offer.average_price, average, sizeof(average));
+        format_duration(offer.shortest_minutes, duration, sizeof(duration));
+        format_clock(offer.earliest_depart_at, "%H:%M", earliest, sizeof(earliest));
         line = g_strdup_printf("Từ %s, trung bình %s", price, average);
-        detail = g_strdup_printf("%s chuyến, sớm nhất %s, bay %s", cc_row_field(response, i, 2), earliest, duration);
-        add_airline_chip(cc_row_field(response, i, 0), cc_row_field(response, i, 1), line, detail);
+        detail = g_strdup_printf("%lld chuyến, sớm nhất %s, bay %s", (long long)offer.flight_count, earliest, duration);
+        add_airline_chip(offer.code, offer.name, line, detail);
         g_free(line);
         g_free(detail);
     }

@@ -79,18 +79,19 @@ static void show_seat_map(int leg, const cc_response_t *response) {
     GtkWidget *grid = seat_grids[leg];
     clear_children(grid);
     for (size_t i = 0; i < response->row_count; i++) {
-        const char *seat = cc_row_field(response, i, 0);
+        seat_t info;
+        seat_from_row(response, i, &info);
+        const char *seat = info.number;
         if (seat[0] == '\0') continue;
-        bool is_free = strcmp(cc_row_field(response, i, 1), "FREE") == 0;
         // Hàng là số đứng đầu, cột là chữ cái cuối: 12A -> hàng 12, cột A; chừa lối đi sau cột C
         int row = atoi(seat);
         int column = seat[strlen(seat) - 1] - 'A';
         if (column < 0 || column > 25) continue;
-        GtkWidget *button = add_class(gtk_button_new_with_label(seat), is_free ? "seat" : "seat taken");
-        gtk_widget_set_sensitive(button, is_free);
+        GtkWidget *button = add_class(gtk_button_new_with_label(seat), info.is_free ? "seat" : "seat taken");
+        gtk_widget_set_sensitive(button, info.is_free);
         g_signal_connect(button, "clicked", G_CALLBACK(on_seat_clicked), GINT_TO_POINTER(leg));
         gtk_grid_attach(GTK_GRID(grid), button, column + (column >= 3 ? 1 : 0), row, 1, 1);
-        if (!is_free) {
+        if (!info.is_free) {
             // Tải lại sau khi ghế vừa bị người khác lấy: bỏ ghế đó khỏi lựa chọn
             for (int p = 0; p < passenger_count; p++) {
                 if (strcmp(seats[leg][p], seat) == 0) seats[leg][p][0] = '\0';
@@ -150,10 +151,9 @@ static void book_done(const cc_response_t *response, gpointer data) {
         if (response->code == 220 || response->code == 221) load_seat_maps();   // ghế vừa bị người khác giữ: vẽ lại sơ đồ
         return;
     }
-    // RES|id|101|OK|<số dòng>|<mã đặt chỗ>|<order id>|<tổng tiền>|<hạn giữ ghế>
     reset_booking();   // đặt xong: lần đặt sau bắt đầu với form trống
     refresh_bookings();
-    open_payment(cc_field(response, 2));
+    open_payment(booked_order_id(response));
 }
 
 static void warn_at(GtkWidget *entry, const char *text) {

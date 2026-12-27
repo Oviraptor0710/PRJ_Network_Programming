@@ -13,20 +13,6 @@ typedef enum {
     BOOKING_FILTER_COUNT
 } booking_filter_t;
 
-typedef struct {
-    char code[16];
-    bool is_round_trip;
-    gint64 created_at;
-    char origin[8], destination[8];
-    gint64 depart_at;
-    char status[24];
-    char payable_order[24];
-    char payable_amount[32];
-    gint64 payable_expires_at;
-    char contact_email[EMAIL_SIZE];
-    char contact_phone[PHONE_NUMBER_SIZE];
-} booking_row_t;
-
 static GtkWidget *hero_subtitle, *booking_list, *ticket_list, *tickets_section_title;
 static GtkWidget *detail_banner, *detail_cover, *detail_route_label, *detail_date_label, *detail_code_label, *detail_pill_box;
 static GtkWidget *detail_meta_row;
@@ -231,20 +217,7 @@ static void bookings_done(const cc_response_t *response, gpointer data) {
     if (GPOINTER_TO_INT(data) != bookings_serial || report_error(response)) return;
     booking_count = 0;
     for (size_t i = 0; i < response->row_count && booking_count < MAX_BOOKING_ROWS; i++) {
-        booking_row_t *row = &bookings[booking_count++];
-        memset(row, 0, sizeof(*row));
-        g_strlcpy(row->code, cc_row_field(response, i, 0), sizeof(row->code));
-        row->is_round_trip = strcmp(cc_row_field(response, i, 1), "ROUND_TRIP") == 0;
-        row->created_at = g_ascii_strtoll(cc_row_field(response, i, 2), NULL, 10);
-        g_strlcpy(row->origin, cc_row_field(response, i, 3), sizeof(row->origin));
-        g_strlcpy(row->destination, cc_row_field(response, i, 4), sizeof(row->destination));
-        row->depart_at = g_ascii_strtoll(cc_row_field(response, i, 5), NULL, 10);
-        g_strlcpy(row->status, cc_row_field(response, i, 6), sizeof(row->status));
-        g_strlcpy(row->payable_order, cc_row_field(response, i, 7), sizeof(row->payable_order));
-        g_strlcpy(row->payable_amount, cc_row_field(response, i, 8), sizeof(row->payable_amount));
-        row->payable_expires_at = g_ascii_strtoll(cc_row_field(response, i, 9), NULL, 10);
-        g_strlcpy(row->contact_email, cc_row_field(response, i, 10), sizeof(row->contact_email));
-        g_strlcpy(row->contact_phone, cc_row_field(response, i, 11), sizeof(row->contact_phone));
+        booking_from_row(response, i, &bookings[booking_count++]);
     }
 
     update_filter_counts();
@@ -282,10 +255,10 @@ void select_booking(const char *code) {
 
 // ---------- Chi tiết vé ----------
 
-static void save_ticket(const cc_response_t *response) {
+static void save_ticket(const cc_response_t *response, const char *number) {
     GtkWidget *chooser = gtk_file_chooser_dialog_new("Lưu vé", GTK_WINDOW(app.window), GTK_FILE_CHOOSER_ACTION_SAVE,
                                                      "Hủy", GTK_RESPONSE_CANCEL, "Lưu", GTK_RESPONSE_ACCEPT, NULL);
-    char *name = g_strdup_printf("ve-%s.html", cc_field(response, 0));
+    char *name = g_strdup_printf("ve-%s.html", number);
     gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(chooser), name);
     g_free(name);
     gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(chooser), TRUE);
@@ -367,21 +340,23 @@ static GtkWidget *ticket_view(const char *number, const char *flight, const char
 static void ticket_detail_done(const cc_response_t *response, gpointer data) {
     (void)data;
     if (report_error(response)) return;
+    ticket_detail_t ticket;
+    ticket_detail_from_reply(response, &ticket);
     char depart[48], arrive[48], price[48];
-    cc_format_time(cc_field(response, 8), depart, sizeof(depart));
-    cc_format_time(cc_field(response, 9), arrive, sizeof(arrive));
-    cc_format_money(cc_field(response, 12), price, sizeof(price));
-    char *flight = g_strdup_printf("%s, %s", cc_field(response, 5), cc_field(response, 4));
-    char *seat = g_strdup_printf("%s, %s", cc_field(response, 10), seat_class_name(cc_field(response, 11)));
+    format_clock(ticket.depart_at, "%d/%m/%Y %H:%M", depart, sizeof(depart));
+    format_clock(ticket.arrive_at, "%d/%m/%Y %H:%M", arrive, sizeof(arrive));
+    cc_format_money(ticket.price, price, sizeof(price));
+    char *flight = g_strdup_printf("%s, %s", ticket.flight_number, ticket.airline_name);
+    char *seat = g_strdup_printf("%s, %s", ticket.seat, seat_class_name(ticket.seat_class));
     const char *const facts[][2] = {
-        { "Hành khách", cc_field(response, 2) }, { "Số giấy tờ", cc_field(response, 3) }, { "Khởi hành", depart },
-        { "Đến nơi", arrive }, { "Ghế", seat }, { "Mã đặt chỗ", cc_field(response, 1) },
+        { "Hành khách", ticket.passenger }, { "Số giấy tờ", ticket.identity_number }, { "Khởi hành", depart },
+        { "Đến nơi", arrive }, { "Ghế", seat }, { "Mã đặt chỗ", ticket.booking_code },
     };
     GtkWidget *dialog = gtk_dialog_new_with_buttons("Vé điện tử", GTK_WINDOW(app.window), GTK_DIALOG_MODAL,
                                                     "Lưu để in", GTK_RESPONSE_ACCEPT, "Đóng", GTK_RESPONSE_CLOSE, NULL);
     GtkWidget *foot;
-    GtkWidget *view = ticket_view(cc_field(response, 0), flight, cc_field(response, 13), cc_field(response, 6), cc_field(response, 7),
-                                  g_ascii_strtoll(cc_field(response, 8), NULL, 10), facts, G_N_ELEMENTS(facts), 2, &foot);
+    GtkWidget *view = ticket_view(ticket.number, flight, ticket.status, ticket.from, ticket.to, ticket.depart_at, facts,
+                                  G_N_ELEMENTS(facts), 2, &foot);
     pack_fill(foot, text_label("Giá vé", "muted"));
     pack(foot, text_label(price, "price"));
     gtk_widget_set_size_request(view, 560, -1);
@@ -390,7 +365,7 @@ static void ticket_detail_done(const cc_response_t *response, gpointer data) {
     gtk_widget_show_all(dialog);
     int answer = gtk_dialog_run(GTK_DIALOG(dialog));
     gtk_widget_destroy(dialog);
-    if (answer == GTK_RESPONSE_ACCEPT) save_ticket(response);
+    if (answer == GTK_RESPONSE_ACCEPT) save_ticket(response, ticket.number);
     g_free(flight);
     g_free(seat);
 }
@@ -400,10 +375,11 @@ static void ticket_detail_done(const cc_response_t *response, gpointer data) {
 static void cancel_done(const cc_response_t *response, gpointer data) {
     (void)data;
     if (report_error(response)) return;
+    cancel_result_t result;
+    cancel_result_from_reply(response, &result);
     char refund[48];
-    cc_format_money(cc_field(response, 1), refund, sizeof(refund));
-    bool is_waiting = strcmp(cc_field(response, 0), "CANCEL_REQUESTED") == 0;
-    char *text = g_strdup_printf(is_waiting ? "Đã hủy vé, đang gửi yêu cầu hoàn %s sang VNPAY" : "Đã hủy vé, hoàn %s", refund);
+    cc_format_money(result.refund, refund, sizeof(refund));
+    char *text = g_strdup_printf(result.is_refund_pending ? "Đã hủy vé, đang gửi yêu cầu hoàn %s sang VNPAY" : "Đã hủy vé, hoàn %s", refund);
     show_toast(text, false);
     g_free(text);
     refresh_bookings();
@@ -412,9 +388,11 @@ static void cancel_done(const cc_response_t *response, gpointer data) {
 static void cancel_quote_done(const cc_response_t *response, gpointer data) {
     char *ticket = data;
     if (!report_error(response)) {
+        cancel_quote_t quote;
+        cancel_quote_from_reply(response, &quote);
         char fee[48], refund[48];
-        cc_format_money(cc_field(response, 0), fee, sizeof(fee));
-        cc_format_money(cc_field(response, 1), refund, sizeof(refund));
+        cc_format_money(quote.fee, fee, sizeof(fee));
+        cc_format_money(quote.refund, refund, sizeof(refund));
         char *text = g_strdup_printf("Hủy vé %s?\n\nPhí hủy: %s\nSố tiền được hoàn: %s", ticket, fee, refund);
         if (confirm(text, "Hủy vé")) request_async(cancel_done, NULL, "CANCEL", ticket, NULL);
         g_free(text);
@@ -443,21 +421,20 @@ static void change_done(const cc_response_t *response, gpointer data) {
     (void)data;
     if (report_error(response)) return;
     refresh_bookings();
-    if (strcmp(cc_text(response), "PAYMENT_REQUIRED") == 0) {
-        open_payment(cc_field(response, 0));
-    }
-    else {
-        show_toast("Đã đổi vé, vé mới đã được cấp", false);
-    }
+    const char *order_id = change_order_id(response);
+    if (order_id != NULL) open_payment(order_id);
+    else show_toast("Đã đổi vé, vé mới đã được cấp", false);
 }
 
 static void change_quote_done(const cc_response_t *response, gpointer data) {
     change_request_t *request = data;
     if (!report_error(response)) {
+        change_quote_t quote;
+        change_quote_from_reply(response, &quote);
         char fee[48], difference[48], total[48], depart[48];
-        cc_format_money(cc_field(response, 0), fee, sizeof(fee));
-        cc_format_money(cc_field(response, 1), difference, sizeof(difference));
-        cc_format_money(cc_field(response, 2), total, sizeof(total));
+        cc_format_money(quote.fee, fee, sizeof(fee));
+        cc_format_money(quote.fare_difference, difference, sizeof(difference));
+        cc_format_money(quote.total, total, sizeof(total));
         format_clock(request->depart_at, "%H:%M ngày %d/%m/%Y", depart, sizeof(depart));
         char *text = g_strdup_printf("Đổi sang chuyến %s, %s?\n\nPhí đổi: %s\nChênh lệch giá vé: %s\nTổng phải trả: %s",
                                      request->number, depart, fee, difference, total);
@@ -558,58 +535,46 @@ static void open_change_dialog(const char *ticket, const char *from, const char 
 
 // ---------- Danh sách vé ----------
 
-typedef struct {
-    char number[24], from[8], to[8], seat_class[12];
-    gint64 depart_at;
-} ticket_t;
-
 static void on_detail_clicked(GtkWidget *button, gpointer data) {
     (void)data;
-    const ticket_t *ticket = g_object_get_data(G_OBJECT(button), "ticket");
+    const ticket_row_t *ticket = g_object_get_data(G_OBJECT(button), "ticket");
     request_async(ticket_detail_done, NULL, "TICKET", ticket->number, NULL);
 }
 
 static void on_cancel_clicked(GtkWidget *button, gpointer data) {
     (void)data;
-    const ticket_t *ticket = g_object_get_data(G_OBJECT(button), "ticket");
+    const ticket_row_t *ticket = g_object_get_data(G_OBJECT(button), "ticket");
     request_async(cancel_quote_done, g_strdup(ticket->number), "CANCEL_QUOTE", ticket->number, NULL);
 }
 
 static void on_change_clicked(GtkWidget *button, gpointer data) {
     (void)data;
-    ticket_t ticket = *(const ticket_t *)g_object_get_data(G_OBJECT(button), "ticket");   // nút có thể bị vẽ lại khi hộp thoại mở
+    ticket_row_t ticket = *(const ticket_row_t *)g_object_get_data(G_OBJECT(button), "ticket");   // nút có thể bị vẽ lại khi hộp thoại mở
     open_change_dialog(ticket.number, ticket.from, ticket.to, ticket.seat_class, ticket.depart_at);
 }
 
-static void add_ticket_action(GtkWidget *box, const char *text, const char *style, GCallback callback, const ticket_t *ticket) {
+static void add_ticket_action(GtkWidget *box, const char *text, const char *style, GCallback callback, const ticket_row_t *ticket) {
     GtkWidget *button = action_button(text, style, callback, NULL);
-    ticket_t *copy = g_new(ticket_t, 1);
+    ticket_row_t *copy = g_new(ticket_row_t, 1);
     *copy = *ticket;
     g_object_set_data_full(G_OBJECT(button), "ticket", copy, g_free);
     pack(box, button);
 }
 
-// Cột: <số vé>|<họ tên>|<số hiệu>|<from>|<to>|<giờ đi>|<ghế>|<hạng>|<trạng thái>|<giá>
 static void add_ticket_card(const cc_response_t *response, size_t row) {
-    ticket_t ticket;
-    memset(&ticket, 0, sizeof(ticket));
-    g_strlcpy(ticket.number, cc_row_field(response, row, 0), sizeof(ticket.number));
-    g_strlcpy(ticket.from, cc_row_field(response, row, 3), sizeof(ticket.from));
-    g_strlcpy(ticket.to, cc_row_field(response, row, 4), sizeof(ticket.to));
-    ticket.depart_at = g_ascii_strtoll(cc_row_field(response, row, 5), NULL, 10);
-    g_strlcpy(ticket.seat_class, cc_row_field(response, row, 7), sizeof(ticket.seat_class));
-
+    ticket_row_t ticket;
+    ticket_from_row(response, row, &ticket);
     char price[48], clock_text[16];
-    cc_format_money(cc_row_field(response, row, 9), price, sizeof(price));
+    cc_format_money(ticket.price, price, sizeof(price));
     format_clock(ticket.depart_at, "%H:%M", clock_text, sizeof(clock_text));
     const char *const facts[][2] = {
-        { "Hành khách", cc_row_field(response, row, 1) }, { "Khởi hành", clock_text }, { "Ghế", cc_row_field(response, row, 6) },
+        { "Hành khách", ticket.passenger }, { "Khởi hành", clock_text }, { "Ghế", ticket.seat },
         { "Hạng", seat_class_name(ticket.seat_class) }, { "Giá vé", price },
     };
-    bool is_issued = strcmp(cc_row_field(response, row, 8), "ISSUED") == 0;
+    bool is_issued = strcmp(ticket.status, "ISSUED") == 0;
     GtkWidget *foot;
-    GtkWidget *view = ticket_view(ticket.number, cc_row_field(response, row, 2), cc_row_field(response, row, 8), ticket.from, ticket.to,
-                                  ticket.depart_at, facts, G_N_ELEMENTS(facts), G_N_ELEMENTS(facts), &foot);
+    GtkWidget *view = ticket_view(ticket.number, ticket.flight_number, ticket.status, ticket.from, ticket.to, ticket.depart_at,
+                                  facts, G_N_ELEMENTS(facts), G_N_ELEMENTS(facts), &foot);
     add_ticket_action(foot, "Xem và in vé", "plain", G_CALLBACK(on_detail_clicked), &ticket);
     if (is_issued) {
         add_ticket_action(foot, "Đổi chuyến", "plain", G_CALLBACK(on_change_clicked), &ticket);

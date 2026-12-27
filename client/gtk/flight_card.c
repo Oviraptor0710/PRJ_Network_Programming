@@ -5,23 +5,6 @@
 
 // ---------- Chuyến bay ----------
 
-bool flight_from_row(const cc_response_t *response, size_t row, flight_t *flight) {
-    memset(flight, 0, sizeof(*flight));
-    g_strlcpy(flight->id, cc_row_field(response, row, 1), sizeof(flight->id));
-    g_strlcpy(flight->airline_code, cc_row_field(response, row, 2), sizeof(flight->airline_code));
-    g_strlcpy(flight->airline_name, cc_row_field(response, row, 3), sizeof(flight->airline_name));
-    g_strlcpy(flight->number, cc_row_field(response, row, 4), sizeof(flight->number));
-    g_strlcpy(flight->from, cc_row_field(response, row, 5), sizeof(flight->from));
-    g_strlcpy(flight->to, cc_row_field(response, row, 6), sizeof(flight->to));
-    flight->depart_at = g_ascii_strtoll(cc_row_field(response, row, 7), NULL, 10);
-    flight->arrive_at = g_ascii_strtoll(cc_row_field(response, row, 8), NULL, 10);
-    flight->minutes = (int)g_ascii_strtoll(cc_row_field(response, row, 9), NULL, 10);
-    flight->price = g_ascii_strtoll(cc_row_field(response, row, 11), NULL, 10);
-    flight->free_seats = (int)g_ascii_strtoll(cc_row_field(response, row, 12), NULL, 10);
-    g_strlcpy(flight->status, cc_row_field(response, row, 13), sizeof(flight->status));
-    return flight->id[0] != '\0' && flight->depart_at > 0;
-}
-
 GtkWidget *airline_badge(const char *airline_code) {
     char *lower = g_ascii_strdown(airline_code, -1);
     char *svg_path = g_strdup_printf("/vn/edu/flightbooking/airlines/%s.svg", lower);

@@ -5,6 +5,7 @@
 #include <gtk/gtk.h>
 #include <stdbool.h>
 #include "client_core.h"
+#include "reply.h"
 
 // Trạng thái dùng chung và hàm tiện ích của client GTK. Mỗi màn hình nằm trong một file riêng (login.c, profile.c,
 // search.c, booking.c, payment.c, tickets.c, notify.c, admin.c) và chỉ nói chuyện với nhau qua các hàm khai báo ở đây.
@@ -28,20 +29,6 @@ typedef struct {
 } app_t;
 
 extern app_t app;
-
-// Một chuyến bay lấy từ ROW của SEARCH (protocol.md mục 7.2)
-typedef struct {
-    char id[24];
-    char airline_code[8];
-    char airline_name[48];
-    char number[16];
-    char from[8], to[8];
-    gint64 depart_at, arrive_at;   // giờ Unix
-    int minutes;
-    gint64 price;                  // giá một khách
-    int free_seats;
-    char status[16];
-} flight_t;
 
 // ---------- widgets.c: hộp thoại, widget nhỏ, bố cục ----------
 void show_message(GtkMessageType type, const char *text);
@@ -102,7 +89,6 @@ GtkWidget *class_combo_new(void);                                 // hạng gh�
 GtkWidget *airport_combo_new(const char *active_code);            // sân bay; id là mã IATA
 
 // ---------- flight_card.c: thẻ chuyến bay ----------
-bool flight_from_row(const cc_response_t *response, size_t row, flight_t *flight);
 // Thẻ chuyến bay: hãng, giờ đi, giờ đến, giá và nút chọn. callback(button, data); lấy chuyến bằng button_flight(button).
 GtkWidget *flight_card(const flight_t *flight, const char *button_text, GCallback callback, gpointer data);
 GtkWidget *flight_button(const flight_t *flight, const char *text, GCallback callback, gpointer data);
