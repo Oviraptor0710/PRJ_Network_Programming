@@ -31,7 +31,7 @@ static void render_booking_list(void);
 
 static void on_new_flight_clicked(GtkButton *button, gpointer data) {
     (void)button; (void)data;
-    show_page("search");
+    show_home();
 }
 
 static bool is_pending_booking(const booking_row_t *booking) {

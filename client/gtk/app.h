@@ -56,8 +56,9 @@ GtkWidget *icon_label(const char *icon_name, const char *text);   // biểu tư�
 GtkWidget *action_button(const char *text, const char *css_class, GCallback callback, gpointer data);
 // Nút quay lại có mũi tên trái; dùng trên nền sáng ("back-btn") hoặc trên ảnh bìa ("hero-btn")
 GtkWidget *back_button(const char *text, const char *css_class, GCallback back);
-// Đầu trang trên nền sáng: nút quay lại ở góc trên bên trái rồi tên trang. back(button, NULL) khi bấm.
-GtkWidget *page_head(const char *title, const char *back_text, GCallback back);
+// Hàng đầu của trang nền sáng: nút quay lại ở góc trên bên trái cửa sổ, trùng chỗ với nút của page_hero để mọi trang như nhau.
+// Hàng này nằm ngoài clamp_new, tên trang nằm trong phần nội dung bên dưới. back(button, NULL) khi bấm.
+GtkWidget *page_back(const char *text, GCallback back);
 // Đầu trang dạng ảnh bìa gọn khớp với trang chủ: nút quay lại, tiêu đề, phụ đề (trả về qua subtitle_out nếu cần cập nhật),
 // và vùng đặt nút hành động bên phải (right_action có thể NULL).
 GtkWidget *page_hero(const char *title, const char *subtitle, int max_width, GCallback back,
@@ -130,6 +131,7 @@ bool report_error(const cc_response_t *response);
 void load_style(void);
 
 // ---------- main.c ----------
+void show_home(void);                           // về trang chủ: bỏ kết quả tìm kiếm, giữ các ô đã nhập
 void show_page(const char *name);               // chuyển trang và tô đậm mục tương ứng trên thanh điều hướng
 void on_page_back(GtkButton *button, gpointer data);   // nút quay lại của Đơn của tôi, Thông báo, Quản trị: về trang trước đó
 void enter_session(const cc_response_t *login); // sau LOGIN: mở phần chính của ứng dụng

@@ -227,7 +227,8 @@ static GtkWidget *build_connection_settings(void) {
 
 static GtkWidget *build_forgot_form(void) {
     GtkWidget *form = box_new(GTK_ORIENTATION_VERTICAL, 12, NULL);
-    pack(form, page_head("Lấy lại mật khẩu", "Đăng nhập", G_CALLBACK(on_back_to_login_clicked)));
+    pack(form, back_button("Đăng nhập", "back-btn", G_CALLBACK(on_back_to_login_clicked)));
+    pack(form, text_label("Lấy lại mật khẩu", "h2"));
     reset_email_entry = gtk_entry_new();
     g_signal_connect(reset_email_entry, "activate", G_CALLBACK(on_send_code_clicked), NULL);
     pack(form, field("Email đã đăng ký", reset_email_entry));

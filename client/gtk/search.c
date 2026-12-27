@@ -13,7 +13,7 @@ typedef struct {
 
 static GtkWidget *one_way_radio, *round_trip_radio, *from_combo, *to_combo, *depart_picker, *return_picker, *return_field;
 static GtkWidget *passengers_spin, *class_combo, *sort_combo;
-static GtkWidget *results, *results_title, *results_day, *previous_day_button, *chosen_strip, *chosen_label;
+static GtkWidget *results, *results_back, *results_title, *results_day, *previous_day_button, *chosen_strip, *chosen_label;
 static GtkWidget *airline_chips, *flight_list, *popular, *intro;
 
 // Điều kiện của lần tìm gần nhất. Tách khỏi ô nhập để sửa ô nhập không ảnh hưởng kết quả đang xem.
@@ -110,6 +110,7 @@ static void load_flights(void) {
     }
     gtk_widget_hide(popular);
     gtk_widget_hide(intro);        // nhường chỗ cho danh sách chuyến bay
+    gtk_widget_show(results_back);
     gtk_widget_show(results);
 
     show_flights_placeholder(add_class(gtk_label_new("Đang tìm chuyến bay..."), "card muted"));
@@ -265,6 +266,7 @@ void reset_search(void) {
     search_serial++;               // phản hồi của phiên trước không được hiện ở phiên này
     passenger_count = 0;
     gtk_widget_hide(results);
+    gtk_widget_hide(results_back);
     gtk_widget_show(popular);
     gtk_widget_show(intro);
 }
@@ -394,15 +396,12 @@ static GtkWidget *build_results(void) {
     pack(results, chosen_strip);
 
     GtkWidget *head = box_new(GTK_ORIENTATION_HORIZONTAL, 8, NULL);
-    GtkWidget *back_row = box_new(GTK_ORIENTATION_HORIZONTAL, 12, NULL);
-    pack(back_row, back_button("Quay lại", "back-btn", G_CALLBACK(on_results_back)));
     GtkWidget *titles = box_new(GTK_ORIENTATION_VERTICAL, 2, NULL);
     results_title = text_label("", "h2");
     results_day = text_label("", "muted");
     pack(titles, results_title);
     pack(titles, results_day);
-    pack_fill(back_row, titles);
-    pack_fill(head, back_row);
+    pack_fill(head, titles);
     GtkWidget *tools = box_new(GTK_ORIENTATION_HORIZONTAL, 8, NULL);
     pack(head, tools);
     stack_when_narrow(head, false);
@@ -434,7 +433,14 @@ GtkWidget *build_search_page(void) {
     GtkWidget *page = box_new(GTK_ORIENTATION_VERTICAL, 0, "page");
     GtkWidget *hero = box_new(GTK_ORIENTATION_VERTICAL, 6, "hero");
     GtkWidget *title = add_class(gtk_label_new("Bạn muốn bay đến đâu?"), "headline");
+    results_back = back_button("Quay lại", "hero-btn", G_CALLBACK(on_results_back));
+    gtk_widget_set_margin_bottom(results_back, 8);
+    gtk_widget_show_all(results_back);
+    gtk_widget_set_no_show_all(results_back, TRUE);   // trang chủ không có nút quay lại
+    gtk_widget_hide(results_back);
+    pack(hero, results_back);
     intro = box_new(GTK_ORIENTATION_VERTICAL, 6, NULL);
+    gtk_widget_set_margin_top(intro, 12);
     pack(intro, title);
     GtkWidget *hint = add_class(gtk_label_new("Chuyến bay nội địa của Vietnam Airlines, Vietjet Air và Vietravel Airlines"), "tagline");
     gtk_widget_set_margin_bottom(hint, 22);

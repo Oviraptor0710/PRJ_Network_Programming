@@ -445,8 +445,8 @@ static GtkWidget *legend_item(const char *seat_style, const char *text) {
 
 GtkWidget *build_booking_page(void) {
     GtkWidget *page = box_new(GTK_ORIENTATION_VERTICAL, 14, "page");
-    add_class(page, "padded");
-    pack(page, page_head("Hành khách và chỗ ngồi", "Quay lại", G_CALLBACK(on_back_clicked)));
+    add_class(page, "page-body");
+    pack(page, text_label("Hành khách và chỗ ngồi", "h2"));
     pack(page, stepper_new(2));
 
     GtkWidget *columns = box_new(GTK_ORIENTATION_HORIZONTAL, 18, NULL);
@@ -518,5 +518,8 @@ GtkWidget *build_booking_page(void) {
     pack(columns, right);
     stack_when_narrow(columns, false);
     pack(page, columns);
-    return scrolled(clamp_new(page, 1240));
+    GtkWidget *whole = box_new(GTK_ORIENTATION_VERTICAL, 0, NULL);
+    pack(whole, page_back("Quay lại", G_CALLBACK(on_back_clicked)));
+    pack(whole, clamp_new(page, 1240));
+    return scrolled(whole);
 }

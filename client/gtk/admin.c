@@ -201,8 +201,8 @@ GtkWidget *build_admin_page(void) {
     GtkWidget *page = box_new(GTK_ORIENTATION_HORIZONTAL, 0, "page");
 
     GtkWidget *left = box_new(GTK_ORIENTATION_VERTICAL, 12, NULL);
-    add_class(left, "padded");
-    pack(left, page_head("Quản trị", "Quay lại", G_CALLBACK(on_page_back)));
+    add_class(left, "page-body");
+    pack(left, text_label("Quản trị", "h2"));
     pack(left, text_label("Chọn chuyến bay (hạng phổ thông còn ghế)", "strong"));
     GtkWidget *row = box_new(GTK_ORIENTATION_HORIZONTAL, 10, NULL);
     from_combo = airport_combo_new("HAN");
@@ -225,7 +225,7 @@ GtkWidget *build_admin_page(void) {
     pack_fill(page, scrolled(left));
 
     GtkWidget *right = box_new(GTK_ORIENTATION_VERTICAL, 12, NULL);
-    add_class(right, "padded");
+    add_class(right, "page-body");
     GtkWidget *card = box_new(GTK_ORIENTATION_VERTICAL, 12, "card");
     pack(card, text_label("Thay đổi chuyến bay", "h2"));
     flight_entry = gtk_entry_new();
@@ -253,5 +253,8 @@ GtkWidget *build_admin_page(void) {
     gtk_widget_set_size_request(right_scroll, 440, -1);
     gtk_box_pack_start(GTK_BOX(page), right_scroll, FALSE, TRUE, 0);
     stack_when_narrow(page, true);
-    return page;
+    GtkWidget *whole = box_new(GTK_ORIENTATION_VERTICAL, 0, "page");
+    pack(whole, page_back("Quay lại", G_CALLBACK(on_page_back)));
+    pack_fill(whole, page);
+    return whole;
 }

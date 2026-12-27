@@ -411,9 +411,11 @@ static GtkWidget *build_summary_card(void) {
 
 GtkWidget *build_payment_page(void) {
     GtkWidget *page = box_new(GTK_ORIENTATION_VERTICAL, 20, "page");
-    add_class(page, "padded");
+    add_class(page, "page-body");
     // Đơn đã tạo và đang giữ ghế nên không quay lại form được; nút về dẫn tới danh sách đơn, nơi trả tiền tiếp được
-    pack(page, page_head("Thanh toán", "Đơn của tôi", G_CALLBACK(on_orders_clicked)));
+    GtkWidget *whole = box_new(GTK_ORIENTATION_VERTICAL, 0, NULL);
+    pack(whole, page_back("Đơn của tôi", G_CALLBACK(on_orders_clicked)));
+    pack(page, text_label("Thanh toán", "h2"));
     stepper = stepper_new(3);
     done_stepper = stepper_new(4);
     pack(page, stepper);
@@ -422,6 +424,7 @@ GtkWidget *build_payment_page(void) {
     pack_fill(columns, build_state_card());
     pack(columns, build_summary_card());
     stack_when_narrow(columns, false);
-    pack(page, clamp_new(columns, 1000));
-    return scrolled(page);
+    pack(page, columns);
+    pack(whole, clamp_new(page, 1048));
+    return scrolled(whole);
 }

@@ -211,6 +211,7 @@ GtkWidget *icon_label(const char *icon_name, const char *text) {
 GtkWidget *back_button(const char *text, const char *css_class, GCallback back) {
     GtkWidget *button = add_class(gtk_button_new(), css_class);
     gtk_widget_set_valign(button, GTK_ALIGN_CENTER);
+    gtk_widget_set_halign(button, GTK_ALIGN_START);
     GtkWidget *inside = box_new(GTK_ORIENTATION_HORIZONTAL, 6, NULL);
     const char *color = css_class != NULL && strstr(css_class, "hero") != NULL ? "#ffffff" : "#334155";
     pack(inside, svg_icon("arrow-left", 16, color));
@@ -220,27 +221,26 @@ GtkWidget *back_button(const char *text, const char *css_class, GCallback back) 
     return button;
 }
 
-GtkWidget *page_head(const char *title, const char *back_text, GCallback back) {
-    GtkWidget *head = box_new(GTK_ORIENTATION_HORIZONTAL, 12, NULL);
-    pack(head, back_button(back_text, "back-btn", back));
-    pack(head, text_label(title, "h2"));
-    return head;
+GtkWidget *page_back(const char *text, GCallback back) {
+    GtkWidget *row = box_new(GTK_ORIENTATION_HORIZONTAL, 0, "page-back");
+    pack(row, back_button(text, "back-btn", back));
+    return row;
 }
 
 GtkWidget *page_hero(const char *title, const char *subtitle, int max_width, GCallback back,
                      GtkWidget *right_action, GtkWidget **subtitle_out) {
-    GtkWidget *hero = box_new(GTK_ORIENTATION_VERTICAL, 0, "page-hero");
-    GtkWidget *inner = box_new(GTK_ORIENTATION_VERTICAL, 10, NULL);
-    GtkWidget *top_row = box_new(GTK_ORIENTATION_HORIZONTAL, 12, NULL);
-    pack(top_row, back_button("Quay lại", "hero-btn", back));
-    if (right_action != NULL) gtk_box_pack_end(GTK_BOX(top_row), right_action, FALSE, FALSE, 0);
-    pack(inner, top_row);
+    GtkWidget *hero = box_new(GTK_ORIENTATION_VERTICAL, 10, "page-hero");
+    GtkWidget *back_row = box_new(GTK_ORIENTATION_HORIZONTAL, 0, "hero-back");
+    pack(back_row, back_button("Quay lại", "hero-btn", back));
+    pack(hero, back_row);
+    GtkWidget *inner = box_new(GTK_ORIENTATION_HORIZONTAL, 12, "page-hero-titles");
     GtkWidget *titles = box_new(GTK_ORIENTATION_VERTICAL, 4, NULL);
     pack(titles, text_label(title, "page-hero-title"));
     GtkWidget *sub = text_label(subtitle, "page-hero-sub");
     if (subtitle_out != NULL) *subtitle_out = sub;
     pack(titles, sub);
-    pack(inner, titles);
+    pack_fill(inner, titles);
+    if (right_action != NULL) pack(inner, right_action);
     pack(hero, clamp_new(inner, max_width));
     return hero;
 }
