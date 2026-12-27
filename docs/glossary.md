@@ -163,7 +163,7 @@ Một nhóm thao tác chạy trọn gói, không ai chen vào giữa. *Ví dụ:
 Hai luồng giữ khóa của nhau và chờ khóa kia mãi, chương trình đứng. Tránh bằng cách luôn lấy khóa theo cùng một thứ tự.
 
 **`send_mutex`**
-Khóa riêng của mỗi kết nối, giữ khi gửi dữ liệu để hai bản tin không chen nhau trên cùng một socket.
+Khóa riêng của mỗi kết nối (nằm trong `conn_t`, `server/core/conn.h`), giữ khi gửi dữ liệu để hai bản tin không chen nhau trên cùng một socket. *Ví dụ:* một micro dùng chung, ai cầm micro thì nói hết câu rồi mới chuyển cho người khác.
 
 **`online_mutex`**
 Khóa bảo vệ bảng "user nào đang dùng kết nối nào".
@@ -172,13 +172,16 @@ Khóa bảo vệ bảng "user nào đang dùng kết nối nào".
 Khóa bảo vệ thao tác đặt, giữ ghế, cấp vé, hủy, đổi vé.
 
 **Thứ tự khóa**
-Quy ước `booking_mutex` → `online_mutex` → `send_mutex`. Luôn lấy theo thứ tự này, không bao giờ ngược lại.
+Quy ước trong code: `sessions_lock` (khóa bảng phiên) → `send_mutex`. Luôn lấy theo thứ tự này, không bao giờ ngược lại.
 
 **Bộ đếm tham chiếu (reference count)**
 Số nơi đang dùng một kết nối. Chỉ giải phóng khi về 0, để không gửi tin vào kết nối vừa bị đóng.
 
 **`conn_send()`**
-Hàm duy nhất được dùng để gửi tin đến một kết nối: lấy `send_mutex`, lặp `send()` đến hết, nhả khóa.
+Hàm luồng của client dùng để gửi `RES` và `ROW`: lấy `send_mutex`, lặp `send()` đến hết, nhả khóa.
+
+**`conn_try_send()`**
+Hàm luồng khác dùng để gửi tin `PUSH`: chờ `send_mutex` nhiều nhất 50 ms rồi gửi một lần, không chờ client chậm. Không gửi được thì bỏ tin; chỉ gửi được một phần thì ngắt kết nối.
 
 **Bảng client online**
 Bảng ánh xạ `user_id` → kết nối. Dùng để tìm đúng người nhận khi server đẩy `PUSH|`.

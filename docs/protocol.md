@@ -174,7 +174,16 @@ ROW|<request id>|<trường...>
 ... (n dòng)
 ```
 
-Server **PHẢI** gửi toàn bộ phản hồi nhiều dòng trong **một lần gọi `conn_send()`** (giữ `send_mutex` trong suốt). Nhờ vậy tin `PUSH` không bao giờ chen vào giữa các dòng `ROW` của cùng một phản hồi. `n` = 0 là hợp lệ (không có kết quả).
+Server **PHẢI** gửi toàn bộ phản hồi nhiều dòng trong **một lần gọi `conn_send()`** (giữ `send_mutex` của kết nối trong suốt). Nhờ vậy tin `PUSH` không bao giờ chen vào giữa các dòng `ROW` của cùng một phản hồi. `n` = 0 là hợp lệ (không có kết quả).
+
+Vì sao cần khóa: luồng của client gửi `RES`/`ROW`, còn luồng khác (HTTP, luồng nền, luồng của quản trị viên) gửi `PUSH` vào **cùng một socket**. TCP là dòng byte không có ranh giới bản tin, nên khi bộ đệm gửi đầy, tin của luồng kia có thể rơi vào giữa một dòng. Ví dụ `ROW|5|12A|FREE` bị tách thành:
+
+```
+ROW|5|12PUSH|ORDER|12|PAID|34|...
+A|FREE
+```
+
+Client đọc sai dữ liệu của dòng `ROW` và mất tin `PUSH`. Cách làm trong code: `server/core/conn.c`, quyết định ở [decisions.md](decisions.md) ADR-018.
 
 `text` là mô tả ngắn cho người đọc, tiếng Việt có dấu, đã thoát ký tự. Client **KHÔNG ĐƯỢC** dựa vào nội dung `text` để quyết định; chỉ dựa vào mã.
 
@@ -453,6 +462,8 @@ Tin đẩy không có `request id` và không cần trả lời. Client **PHẢI
 | `PUSH\|FLIGHT\|<flight id>\|<số hiệu>\|<DELAY/RESCHEDULE/CANCEL>\|<giờ đi cũ>\|[giờ đi mới]\|<notification id>\|<lý do>` | Chuyến có vé của người này bị thay đổi |
 | `PUSH\|REFUND\|<số vé>\|<REFUNDED/REFUND_REJECTED>\|<số tiền>\|<notification id>` | Có kết quả hoàn tiền |
 | `PUSH\|SESSION\|KICKED\|<lý do>` | Tài khoản đăng nhập ở nơi khác hoặc vừa đặt lại mật khẩu; server đóng kết nối ngay sau tin này |
+
+Tin đẩy được gửi **nhiều nhất một lần** và không bảo đảm đến nơi. Server bỏ tin nếu người dùng không online, nếu khóa gửi của kết nối bận quá 50 ms, hoặc nếu bộ đệm gửi đầy vì client đọc chậm. Nếu chỉ gửi được một phần của tin, server đóng kết nối, vì phần còn thiếu làm hỏng các dòng sau; client kết nối lại bằng `RESUME`. Trừ `SESSION`, nội dung luôn có trong bảng `notifications` nên client đọc lại được bằng `NOTIFICATIONS`.
 
 Tin đẩy chỉ mang thông tin tóm tắt. Muốn xem chi tiết, client gửi yêu cầu (`TICKETS`, `ORDER`...). Cách này giữ dòng ngắn và để database là nơi duy nhất có dữ liệu đầy đủ.
 

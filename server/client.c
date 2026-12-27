@@ -6,6 +6,7 @@
 #include "dispatch.h"
 #include "auth.h"
 #include "codec.h"
+#include "conn.h"
 #include "framer.h"
 #include "log.h"
 #include "net.h"
@@ -33,7 +34,7 @@ static void process_line(client_t *client, char *line) {
     // Ghi log trước khi tách: codec_split sửa trực tiếp trong `line` (thay '|' bằng '\0', giải %XX)
     char command[COMMAND_NAME_SIZE];
     log_extract_command(line, command, sizeof(command));
-    log_message(client->socket, client->peer, LOG_RECV, command, line);
+    log_message(client->conn.socket, client->peer, LOG_RECV, command, line);
 
     // Lỗi trước khi đọc được request id thì phản hồi dùng request id 0 (protocol.md mục 4)
     request_t unreadable_request = { .id = "0", .command = command };
@@ -51,7 +52,8 @@ static void process_line(client_t *client, char *line) {
 }
 
 void handle_client(int client_socket) {
-    client_t client = { .socket = client_socket, .state = STATE_CONNECTED, .user_id = 0, .should_close = false };
+    client_t client = { .state = STATE_CONNECTED, .user_id = 0, .should_close = false };
+    conn_init(&client.conn, client_socket);
     format_peer(client_socket, client.peer, sizeof(client.peer));
     log_info("fd=%d %s CONNECT", client_socket, client.peer);
 
@@ -87,7 +89,8 @@ void handle_client(int client_socket) {
     }
     // Phải gỡ phiên trước khi net.c đóng socket, kẻo fd bị tái dùng mà phiên cũ còn trỏ vào nó
     if (client.state == STATE_AUTHENTICATED) {
-        auth_detach(client.user_id, client_socket);
+        auth_detach(client.user_id, &client.conn);
     }
+    conn_destroy(&client.conn);   // sau auth_detach: từ đây không luồng nào còn giữ con trỏ tới conn
     log_info("fd=%d %s CLOSE", client_socket, client.peer);
 }

@@ -18,7 +18,7 @@ static bool send_push(int64_t user_id, const char *const parts[], size_t part_co
         return false;
     }
     bool sent = auth_send_line(user_id, line, line_length);
-    log_info("push: user_id=%lld %s %s", (long long)user_id, parts[1], sent ? "đã gửi" : "người dùng không online");
+    log_info("push: user_id=%lld %s %s", (long long)user_id, parts[1], sent ? "đã gửi" : "không gửi được (không online hoặc kết nối đang bận)");
     return sent;
 }
 

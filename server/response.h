@@ -8,6 +8,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "conn.h"
 #include "size_limits.h"
 #include "status.h"
 
@@ -20,7 +21,7 @@ typedef enum {
 
 // Trạng thái của một client; sống trong stack của luồng handle_client.
 typedef struct {
-    int socket;
+    conn_t conn;         // socket và khóa gửi; mọi phản hồi gửi bằng conn_send
     session_state_t state;
     int64_t user_id;     // người dùng của kết nối; chỉ có nghĩa khi state == STATE_AUTHENTICATED
     bool is_admin;       // tài khoản quản trị; chỉ có nghĩa khi state == STATE_AUTHENTICATED
@@ -56,7 +57,7 @@ bool check_field_count(client_t *client, const request_t *request, size_t field_
 
 // ---------- Phản hồi nhiều dòng (mã 101) ----------
 
-// Gom dòng RES và các dòng ROW vào một buffer rồi gửi bằng một lần net_send_all,
+// Gom dòng RES và các dòng ROW vào một buffer rồi gửi bằng một lần conn_send,
 // để tin đẩy PUSH không chen vào giữa (protocol.md mục 6.1).
 typedef struct {
     client_t *client;

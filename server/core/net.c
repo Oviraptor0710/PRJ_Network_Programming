@@ -7,6 +7,7 @@
 #include <arpa/inet.h>
 #include <sys/socket.h>
 #include <pthread.h>
+#include "conn.h"
 #include "log.h"
 #include "net.h"
 #include "size_limits.h"
@@ -16,16 +17,6 @@
 
 static int active_clients = 0;
 static pthread_mutex_t active_clients_mutex = PTHREAD_MUTEX_INITIALIZER;
-
-int net_send_all(int socket, const char *data, size_t size) {
-    size_t sent = 0;
-    while (sent < size) {
-        ssize_t bytes_sent = send(socket, data + sent, size - sent, MSG_NOSIGNAL);
-        if (bytes_sent <= 0) return -1;
-        sent += (size_t)bytes_sent;
-    }
-    return 0;
-}
 
 // Giữ một chỗ cho client mới. Trả false nếu đã đủ max_clients.
 static bool reserve_slot(int max_clients) {
@@ -60,7 +51,10 @@ static void reject_full(int client_socket) {
     int length = snprintf(message, sizeof(message), "RES|0|%d|%s\n",
                           STATUS_SERVER_FULL, "Server da du so client toi da");
     log_info("fd=%d SEND RES|0|%d|%s (đủ số client tối đa, đóng kết nối)", client_socket, STATUS_SERVER_FULL, "Server da du so client toi da");
-    net_send_all(client_socket, message, (size_t)length);
+    conn_t conn;
+    conn_init(&conn, client_socket);
+    conn_send(&conn, message, (size_t)length);
+    conn_destroy(&conn);
     close(client_socket);
 }
 

@@ -2,8 +2,8 @@ CC = gcc
 CFLAGS = -std=gnu11 -Wall -Wextra -Wpedantic -Wshadow -g -O0 -pthread -Icommon -Iserver -Iserver/core -Iserver/modules/auth -Iserver/modules/flight -Iserver/modules/booking -Iserver/modules/payment -Iserver/modules/notify -Iserver/modules/push -Iserver/modules/admin -Iserver/modules/mailer
 LDLIBS = -lsqlite3 -lssl -lcrypto
 
-SRC = server/main.c server/client.c server/dispatch.c server/response.c server/core/config.c server/core/log.c server/core/net.c server/core/db.c server/core/scheduler.c server/core/tls_conn.c server/core/https.c server/core/http.c server/modules/auth/auth.c server/modules/auth/auth_handler.c server/modules/auth/auth_repo.c server/modules/flight/flight.c server/modules/flight/flight_handler.c server/modules/flight/flight_repo.c server/modules/booking/booking_create.c server/modules/booking/booking_expire.c server/modules/booking/booking_manage.c server/modules/booking/booking_order.c server/modules/booking/booking_paid.c server/modules/booking/booking_handler.c server/modules/booking/booking_repo.c server/modules/payment/payment.c server/modules/payment/payment_ipn.c server/modules/payment/payment_query.c server/modules/payment/payment_reconcile.c server/modules/payment/payment_refund.c server/modules/payment/payment_handler.c server/modules/payment/payment_repo.c server/modules/mailer/mailer.c server/modules/mailer/mailer_outbox.c server/modules/mailer/mailer_repo.c server/modules/notify/notify.c server/modules/notify/notify_handler.c server/modules/notify/notify_repo.c server/modules/push/push.c server/modules/admin/admin.c server/modules/admin/admin_handler.c common/framer.c common/codec.c
-HDR = common/codec.h common/framer.h common/protocol.h common/size_limits.h common/status.h server/dispatch.h server/response.h server/core/config.h server/core/log.h server/core/net.h server/core/db.h server/core/scheduler.h server/core/tls_conn.h server/core/https.h server/core/http.h server/modules/auth/auth.h server/modules/auth/auth_handler.h server/modules/auth/auth_repo.h server/modules/flight/flight.h server/modules/flight/flight_handler.h server/modules/flight/flight_repo.h server/modules/booking/booking.h server/modules/booking/booking_handler.h server/modules/booking/booking_repo.h server/modules/booking/booking_internal.h server/modules/payment/payment.h server/modules/payment/payment_internal.h server/modules/payment/payment_handler.h server/modules/payment/payment_repo.h server/modules/notify/notify.h server/modules/notify/notify_handler.h server/modules/notify/notify_repo.h server/modules/push/push.h server/modules/admin/admin.h server/modules/admin/admin_handler.h server/modules/mailer/mailer.h server/modules/mailer/mailer_repo.h
+SRC = server/main.c server/client.c server/dispatch.c server/response.c server/core/config.c server/core/log.c server/core/net.c server/core/conn.c server/core/db.c server/core/scheduler.c server/core/tls_conn.c server/core/https.c server/core/http.c server/modules/auth/auth.c server/modules/auth/auth_handler.c server/modules/auth/auth_repo.c server/modules/flight/flight.c server/modules/flight/flight_handler.c server/modules/flight/flight_repo.c server/modules/booking/booking_create.c server/modules/booking/booking_expire.c server/modules/booking/booking_manage.c server/modules/booking/booking_order.c server/modules/booking/booking_paid.c server/modules/booking/booking_handler.c server/modules/booking/booking_repo.c server/modules/payment/payment.c server/modules/payment/payment_ipn.c server/modules/payment/payment_query.c server/modules/payment/payment_reconcile.c server/modules/payment/payment_refund.c server/modules/payment/payment_handler.c server/modules/payment/payment_repo.c server/modules/mailer/mailer.c server/modules/mailer/mailer_outbox.c server/modules/mailer/mailer_repo.c server/modules/notify/notify.c server/modules/notify/notify_handler.c server/modules/notify/notify_repo.c server/modules/push/push.c server/modules/admin/admin.c server/modules/admin/admin_handler.c common/framer.c common/codec.c
+HDR = common/codec.h common/framer.h common/protocol.h common/size_limits.h common/status.h server/dispatch.h server/response.h server/core/config.h server/core/log.h server/core/net.h server/core/conn.h server/core/db.h server/core/scheduler.h server/core/tls_conn.h server/core/https.h server/core/http.h server/modules/auth/auth.h server/modules/auth/auth_handler.h server/modules/auth/auth_repo.h server/modules/flight/flight.h server/modules/flight/flight_handler.h server/modules/flight/flight_repo.h server/modules/booking/booking.h server/modules/booking/booking_handler.h server/modules/booking/booking_repo.h server/modules/booking/booking_internal.h server/modules/payment/payment.h server/modules/payment/payment_internal.h server/modules/payment/payment_handler.h server/modules/payment/payment_repo.h server/modules/notify/notify.h server/modules/notify/notify_handler.h server/modules/notify/notify_repo.h server/modules/push/push.h server/modules/admin/admin.h server/modules/admin/admin_handler.h server/modules/mailer/mailer.h server/modules/mailer/mailer_repo.h
 
 # Nghiệp vụ và repo, không có tầng giao thức: các file kiểm thử gọi thẳng hàm nghiệp vụ
 TEST_SRC = $(filter-out server/main.c server/client.c server/dispatch.c server/response.c %_handler.c server/core/net.c common/framer.c,$(SRC))
@@ -72,12 +72,13 @@ db:
 	sqlite3 build/flight.db < db/schema.sql
 	sqlite3 build/flight.db < db/seed.sql
 
-test: build/test_log build/test_auth build/test_tickets build/test_payment build/test_notify build/test_push build/test_admin build/test_expire build/test_tls build/test_https build/test_settle build/test_query build/test_ipn build/test_refund build/test_mailer build/test_client_core
+test: build/test_log build/test_auth build/test_tickets build/test_payment build/test_notify build/test_conn build/test_push build/test_admin build/test_expire build/test_tls build/test_https build/test_settle build/test_query build/test_ipn build/test_refund build/test_mailer build/test_client_core
 	./build/test_log
 	./build/test_auth
 	./build/test_tickets
 	./build/test_payment
 	./build/test_notify
+	./build/test_conn
 	./build/test_push
 	./build/test_admin
 	./build/test_expire
@@ -116,6 +117,11 @@ build/test_payment: tests/test_payment.c tests/fixture.h $(SRC) $(HDR) db/schema
 build/test_notify: tests/test_notify.c $(SRC) $(HDR) db/schema.sql
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_notify.c $(TEST_SRC) -o build/test_notify $(LDLIBS)
+
+# Kiểm thử khóa gửi: phản hồi nhiều dòng và tin PUSH từ hai luồng không chen nhau
+build/test_conn: tests/test_conn.c server/core/conn.c server/core/conn.h server/core/log.c server/core/log.h
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_conn.c server/core/conn.c server/core/log.c -o build/test_conn
 
 # Kiểm thử các tin PUSH trên socket thật và database tạo từ db/schema.sql; chạy từ thư mục gốc dự án
 build/test_push: tests/test_push.c $(SRC) $(HDR) db/schema.sql
