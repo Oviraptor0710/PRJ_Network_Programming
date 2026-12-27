@@ -10,12 +10,6 @@
 static GtkWidget *toast_revealer, *toast_box, *toast_label;
 static guint toast_timer;
 
-void show_message(GtkMessageType type, const char *text) {
-    GtkWidget *dialog = gtk_message_dialog_new(GTK_WINDOW(app.window), GTK_DIALOG_MODAL, type, GTK_BUTTONS_OK, "%s", text);
-    gtk_dialog_run(GTK_DIALOG(dialog));
-    gtk_widget_destroy(dialog);
-}
-
 static gboolean hide_toast(gpointer unused) {
     (void)unused;
     gtk_revealer_set_reveal_child(GTK_REVEALER(toast_revealer), FALSE);
@@ -54,11 +48,70 @@ GtkWidget *build_toast(void) {
     return toast_revealer;
 }
 
-bool confirm(const char *text, const char *accept_label) {
-    GtkWidget *dialog = gtk_message_dialog_new(GTK_WINDOW(app.window), GTK_DIALOG_MODAL, GTK_MESSAGE_QUESTION,
-                                               GTK_BUTTONS_NONE, "%s", text);
-    gtk_dialog_add_buttons(GTK_DIALOG(dialog), "Quay lại", GTK_RESPONSE_CANCEL, accept_label, GTK_RESPONSE_ACCEPT, NULL);
-    gtk_widget_set_size_request(dialog, 440, -1);   // đủ rộng để mỗi dòng số tiền không bị ngắt
+// ---------- Hộp thoại ----------
+
+static void on_dialog_closed(GtkButton *button, gpointer dialog) {
+    (void)button;
+    gtk_dialog_response(GTK_DIALOG(dialog), GTK_RESPONSE_CANCEL);
+}
+
+GtkWidget *dialog_new(const char *title) {
+    GtkWidget *dialog = add_class(gtk_dialog_new(), "app-dialog");
+    gtk_window_set_title(GTK_WINDOW(dialog), title);
+    gtk_window_set_transient_for(GTK_WINDOW(dialog), GTK_WINDOW(app.window));
+    gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
+    gtk_window_set_resizable(GTK_WINDOW(dialog), FALSE);
+    gtk_container_set_border_width(GTK_CONTAINER(dialog), 0);      // lề do CSS quyết định
+
+    // Thanh tiêu đề tự vẽ: cùng nền trắng với phần thân, thay cho thanh xám của hệ thống
+    GtkWidget *head = box_new(GTK_ORIENTATION_HORIZONTAL, 16, "dialog-head");
+    pack_fill(head, text_label(title, "h2"));
+    GtkWidget *close = add_class(gtk_button_new(), "dialog-close");
+    gtk_container_add(GTK_CONTAINER(close), svg_icon("x", 16, "#64748b"));
+    gtk_widget_set_valign(close, GTK_ALIGN_CENTER);
+    gtk_widget_set_can_focus(close, FALSE);
+    gtk_widget_set_tooltip_text(close, "Đóng");
+    g_signal_connect(close, "clicked", G_CALLBACK(on_dialog_closed), dialog);
+    pack(head, close);
+    gtk_widget_show_all(head);
+    gtk_window_set_titlebar(GTK_WINDOW(dialog), head);
+
+    GtkWidget *area = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
+    add_class(area, "dialog-body");
+    gtk_box_set_spacing(GTK_BOX(area), 14);
+    return dialog;
+}
+
+GtkWidget *dialog_button(GtkWidget *dialog, const char *text, int answer, const char *css_class) {
+    return add_class(gtk_dialog_add_button(GTK_DIALOG(dialog), text, answer), css_class);
+}
+
+bool confirm(const confirm_t *question) {
+    GtkWidget *dialog = dialog_new(question->title);
+    GtkWidget *area = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
+    gtk_widget_set_size_request(area, 420, -1);
+    if (question->hint != NULL) {
+        GtkWidget *hint = wrap_label(question->hint, "muted");
+        gtk_label_set_max_width_chars(GTK_LABEL(hint), 52);
+        pack(area, hint);
+    }
+    if (question->fact_count > 0) {
+        GtkWidget *facts = box_new(GTK_ORIENTATION_VERTICAL, 10, "facts");
+        for (size_t i = 0; i < question->fact_count; i++) {
+            bool is_total = i + 1 == question->fact_count;     // dòng cuối là con số người dùng cần nhìn nhất
+            if (is_total && i > 0) pack(facts, gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
+            GtkWidget *row = box_new(GTK_ORIENTATION_HORIZONTAL, 16, NULL);
+            pack_fill(row, text_label(question->facts[i].name, is_total ? "strong" : "muted"));
+            pack(row, text_label(question->facts[i].value, is_total ? "h2" : "strong"));
+            pack(facts, row);
+        }
+        pack(area, facts);
+    }
+    dialog_button(dialog, "Quay lại", GTK_RESPONSE_CANCEL, "plain");
+    dialog_button(dialog, question->accept_label, GTK_RESPONSE_ACCEPT, question->is_danger ? "danger-fill" : "primary");
+    // Việc không hoàn tác được thì phím Enter không được làm thay người dùng
+    gtk_dialog_set_default_response(GTK_DIALOG(dialog), question->is_danger ? GTK_RESPONSE_CANCEL : GTK_RESPONSE_ACCEPT);
+    gtk_widget_show_all(dialog);
     int answer = gtk_dialog_run(GTK_DIALOG(dialog));
     gtk_widget_destroy(dialog);
     return answer == GTK_RESPONSE_ACCEPT;

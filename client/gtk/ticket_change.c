@@ -27,9 +27,17 @@ static void cancel_quote_done(const cc_response_t *response, gpointer data) {
         char fee[48], refund[48];
         cc_format_money(quote.fee, fee, sizeof(fee));
         cc_format_money(quote.refund, refund, sizeof(refund));
-        char *text = g_strdup_printf("Hủy vé %s?\n\nPhí hủy: %s\nSố tiền được hoàn: %s", ticket, fee, refund);
-        if (confirm(text, "Hủy vé")) request_async(cancel_done, NULL, "CANCEL", ticket, NULL);
-        g_free(text);
+        char *title = g_strdup_printf("Hủy vé %s?", ticket);
+        confirm_t question = {
+            .title = title,
+            .hint = "Vé mất hiệu lực và ghế được nhả ngay. Bạn không thể hoàn tác.",
+            .facts = { { "Phí hủy", fee }, { "Số tiền được hoàn", refund } },
+            .fact_count = 2,
+            .accept_label = "Hủy vé",
+            .is_danger = true,
+        };
+        if (confirm(&question)) request_async(cancel_done, NULL, "CANCEL", ticket, NULL);
+        g_free(title);
     }
     g_free(ticket);
 }
@@ -74,12 +82,20 @@ static void change_quote_done(const cc_response_t *response, gpointer data) {
         cc_format_money(quote.fare_difference, difference, sizeof(difference));
         cc_format_money(quote.total, total, sizeof(total));
         format_clock(request->depart_at, "%H:%M ngày %d/%m/%Y", depart, sizeof(depart));
-        char *text = g_strdup_printf("Đổi sang chuyến %s, %s?\n\nPhí đổi: %s\nChênh lệch giá vé: %s\nTổng phải trả: %s",
-                                     request->number, depart, fee, difference, total);
-        if (confirm(text, "Đổi vé")) {
+        char *title = g_strdup_printf("Đổi sang chuyến %s?", request->number);
+        char *hint = g_strdup_printf("Khởi hành %s.", depart);
+        confirm_t question = {
+            .title = title,
+            .hint = hint,
+            .facts = { { "Phí đổi", fee }, { "Chênh lệch giá vé", difference }, { "Tổng phải trả", total } },
+            .fact_count = 3,
+            .accept_label = "Đổi vé",
+        };
+        if (confirm(&question)) {
             request_async(change_done, NULL, "CHANGE", request->ticket, request->flight, request->seat_class, "", NULL);
         }
-        g_free(text);
+        g_free(title);
+        g_free(hint);
     }
     g_free(request);
 }
@@ -129,15 +145,16 @@ void change_ticket(const ticket_row_t *ticket) {
     g_strlcpy(change.ticket, ticket->number, sizeof(change.ticket));
     g_strlcpy(change.from, ticket->from, sizeof(change.from));
     g_strlcpy(change.to, ticket->to, sizeof(change.to));
-    change.dialog = gtk_dialog_new_with_buttons("Đổi vé", GTK_WINDOW(app.window), GTK_DIALOG_MODAL, "Đóng", GTK_RESPONSE_CLOSE, NULL);
+    char *title = g_strdup_printf("Đổi vé %s", ticket->number);
+    change.dialog = dialog_new(title);
+    g_free(title);
+    dialog_button(change.dialog, "Đóng", GTK_RESPONSE_CLOSE, "plain");
+    gtk_window_set_resizable(GTK_WINDOW(change.dialog), TRUE);
     gtk_window_set_default_size(GTK_WINDOW(change.dialog), 1020, 620);
     GtkWidget *area = gtk_dialog_get_content_area(GTK_DIALOG(change.dialog));
-    gtk_container_set_border_width(GTK_CONTAINER(area), 14);
-    gtk_box_set_spacing(GTK_BOX(area), 12);
-
-    char *title = g_strdup_printf("%s → %s, vé %s", city_name(ticket->from), city_name(ticket->to), ticket->number);
-    pack(area, text_label(title, "h2"));
-    g_free(title);
+    char *route = g_strdup_printf("%s → %s", city_name(ticket->from), city_name(ticket->to));
+    pack(area, text_label(route, "strong"));
+    g_free(route);
     GtkWidget *row = box_new(GTK_ORIENTATION_HORIZONTAL, 12, NULL);
     change.picker = date_picker_new(on_change_date, NULL);
     GDate date = vietnam_date(ticket->depart_at);

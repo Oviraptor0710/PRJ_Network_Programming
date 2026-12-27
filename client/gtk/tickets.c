@@ -251,49 +251,90 @@ void select_booking(const char *code) {
 
 // ---------- Đơn đang chọn: liên hệ, hành trình và các vé ----------
 
+// Hộp thoại mở cho tới khi server nhận: thông tin sai thì báo ngay dưới ô nhập, người dùng không phải gõ lại từ đầu
+typedef struct {
+    char code[16];
+    GtkWidget *dialog, *email, *phone, *error, *save;      // dialog NULL khi đang đóng
+    int serial;
+} contact_form_t;
+
+static contact_form_t contact_form;
+
 static void contact_update_done(const cc_response_t *response, gpointer data) {
-    (void)data;
-    if (report_error(response)) return;
+    bool is_open = contact_form.dialog != NULL && GPOINTER_TO_INT(data) == contact_form.serial;
+    if (response->code == 0 || response->code >= 200) {
+        if (!is_open) {
+            report_error(response);
+            return;
+        }
+        gtk_widget_set_sensitive(contact_form.save, TRUE);
+        const char *text = response->code == 0 ? "Mất kết nối tới server, hãy thử lại"
+                         : response->code == 200 ? "Email hoặc số điện thoại không đúng" : cc_text(response);
+        gtk_label_set_text(GTK_LABEL(contact_form.error), text);
+        gtk_widget_show(contact_form.error);
+        return;
+    }
+    if (is_open) gtk_widget_destroy(contact_form.dialog);
     show_toast("Đã cập nhật thông tin liên hệ của đặt chỗ", false);
     refresh_bookings();
+}
+
+static void on_contact_response(GtkDialog *dialog, int answer, gpointer data) {
+    (void)data;
+    if (answer != GTK_RESPONSE_ACCEPT) {
+        gtk_widget_destroy(GTK_WIDGET(dialog));
+        return;
+    }
+    if (!gtk_widget_get_sensitive(contact_form.save)) return;      // đang gửi
+    char phone[64];
+    size_t length = 0;
+    for (const char *p = entry_text(contact_form.phone); *p != '\0' && length + 1 < sizeof(phone); p++) {
+        if (strchr(" .-", *p) == NULL) phone[length++] = *p;
+    }
+    phone[length] = '\0';
+    gtk_widget_hide(contact_form.error);
+    gtk_widget_set_sensitive(contact_form.save, FALSE);
+    request_async(contact_update_done, GINT_TO_POINTER(contact_form.serial), "BOOKING_CONTACT", contact_form.code,
+                  entry_text(contact_form.email), phone, NULL);
 }
 
 static void on_edit_contact_clicked(GtkButton *button, gpointer data) {
     (void)button; (void)data;
     const booking_row_t *booking = find_booking(selected_code);
-    if (booking == NULL) return;
+    if (booking == NULL || contact_form.dialog != NULL) return;
+    g_strlcpy(contact_form.code, booking->code, sizeof(contact_form.code));
+    contact_form.serial++;
 
-    char *title = g_strdup_printf("Liên hệ đặt chỗ %s", booking->code);
-    GtkWidget *dialog = gtk_dialog_new_with_buttons(title, GTK_WINDOW(app.window), GTK_DIALOG_MODAL,
-                                                    "Hủy", GTK_RESPONSE_CANCEL, "Lưu", GTK_RESPONSE_ACCEPT, NULL);
-    g_free(title);
-    GtkWidget *area = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
-    gtk_container_set_border_width(GTK_CONTAINER(area), 16);
-    gtk_box_set_spacing(GTK_BOX(area), 12);
+    contact_form.dialog = dialog_new("Sửa thông tin liên hệ");
+    g_signal_connect(contact_form.dialog, "destroy", G_CALLBACK(gtk_widget_destroyed), &contact_form.dialog);
+    g_signal_connect(contact_form.dialog, "response", G_CALLBACK(on_contact_response), NULL);
+    GtkWidget *area = gtk_dialog_get_content_area(GTK_DIALOG(contact_form.dialog));
+    gtk_widget_set_size_request(area, 420, -1);
 
-    GtkWidget *email_in = gtk_entry_new();
-    gtk_entry_set_text(GTK_ENTRY(email_in), booking->contact_email);
-    gtk_widget_set_size_request(email_in, 320, -1);
-    GtkWidget *phone_in = gtk_entry_new();
-    gtk_entry_set_text(GTK_ENTRY(phone_in), booking->contact_phone);
-    gtk_entry_set_input_purpose(GTK_ENTRY(phone_in), GTK_INPUT_PURPOSE_PHONE);
+    char *hint_text = g_strdup_printf("Vé và thông báo về sau của đặt chỗ %s sẽ gửi tới đây. Email đăng nhập không đổi.", booking->code);
+    GtkWidget *hint = wrap_label(hint_text, "muted");
+    g_free(hint_text);
+    gtk_label_set_max_width_chars(GTK_LABEL(hint), 52);
+    pack(area, hint);
+    contact_form.email = gtk_entry_new();
+    gtk_entry_set_text(GTK_ENTRY(contact_form.email), booking->contact_email);
+    gtk_entry_set_input_purpose(GTK_ENTRY(contact_form.email), GTK_INPUT_PURPOSE_EMAIL);
+    gtk_entry_set_activates_default(GTK_ENTRY(contact_form.email), TRUE);
+    pack(area, field("Email liên hệ", contact_form.email));
+    contact_form.phone = gtk_entry_new();
+    gtk_entry_set_text(GTK_ENTRY(contact_form.phone), booking->contact_phone);
+    gtk_entry_set_input_purpose(GTK_ENTRY(contact_form.phone), GTK_INPUT_PURPOSE_PHONE);
+    gtk_entry_set_activates_default(GTK_ENTRY(contact_form.phone), TRUE);
+    pack(area, field("Số điện thoại liên hệ", contact_form.phone));
+    contact_form.error = wrap_label("", "small error-text");
+    gtk_widget_set_no_show_all(contact_form.error, TRUE);
+    pack(area, contact_form.error);
 
-    pack(area, field("Email liên hệ *", email_in));
-    pack(area, field("Số điện thoại liên hệ *", phone_in));
-    pack(area, wrap_label("Thay đổi áp dụng cho các email vé và thông báo chuyến bay gửi về sau.", "small muted"));
-    gtk_widget_show_all(dialog);
-
-    if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
-        char email[EMAIL_SIZE], phone[64];
-        g_strlcpy(email, entry_text(email_in), sizeof(email));
-        size_t length = 0;
-        for (const char *p = entry_text(phone_in); *p != '\0' && length + 1 < sizeof(phone); p++) {
-            if (strchr(" .-", *p) == NULL) phone[length++] = *p;
-        }
-        phone[length] = '\0';
-        request_async(contact_update_done, NULL, "BOOKING_CONTACT", booking->code, email, phone, NULL);
-    }
-    gtk_widget_destroy(dialog);
+    dialog_button(contact_form.dialog, "Hủy", GTK_RESPONSE_CANCEL, "plain");
+    contact_form.save = dialog_button(contact_form.dialog, "Lưu", GTK_RESPONSE_ACCEPT, "primary");
+    gtk_dialog_set_default_response(GTK_DIALOG(contact_form.dialog), GTK_RESPONSE_ACCEPT);
+    gtk_widget_show_all(contact_form.dialog);
+    gtk_editable_set_position(GTK_EDITABLE(contact_form.email), -1);      // không bôi đen sẵn địa chỉ đang có
 }
 
 static void update_detail_banner(const booking_row_t *booking) {

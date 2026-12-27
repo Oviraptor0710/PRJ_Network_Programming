@@ -86,6 +86,10 @@ Tất cả được khai báo tập trung ở đầu `client/gtk/assets/style.cs
 4. **Thanh lọc (Filter Tabs):** dùng **tab gạch chân mảnh** `.filter-bar` trải ngang theo đường kẻ `@line`, mục đang chọn đổi chữ sang `@ink` và gạch chân `2px solid @blue` (không bọc thêm khung trắng lồng ngoài).
 5. **Phân cấp nút:** mỗi thẻ chỉ có tối đa **1 nút `.primary`** (hành động chính như *Thanh toán*, *Tìm chuyến bay*); hành động phụ dùng `.plain` hoặc `.link`; hành động phá hủy (*Hủy vé*) dùng `.danger`. Nút xóa nhỏ trên đầu thẻ (*Xóa* hành khách) dùng `.remove`: chữ xám, di chuột mới hiện nền đỏ nhạt.
 6. **Trạng thái trống (Empty State):** luôn có biểu tượng Phosphor Duotone (`48px`), tiêu đề rõ ràng, gợi ý ngắn và **1 nút hành động tiếp theo** (ví dụ *Tìm chuyến bay mới* hoặc *Xem tất cả thông báo*).
+7. **Hộp thoại (Dialog):** luôn tạo bằng `dialog_new()` và `confirm()`, không dùng `gtk_message_dialog_new` (biểu tượng và khung của hệ thống lệch với giao diện).
+   - Tiêu đề nêu đúng việc (*Hủy vé 0785…?*), nút ghi đúng hành động (*Hủy vé*), không ghi *Đồng ý*. Nút phụ bên trái, nút chính bên phải.
+   - Việc không hoàn tác được: nút `.danger-fill`, phím Enter là *Quay lại*.
+   - Dùng cho việc ngắn một bước (sửa liên hệ, xác nhận). Việc nhiều bước hoặc nhiều ô nhập thì làm thành trang. Nhập sai thì báo ngay trong hộp thoại và giữ nguyên chữ đã gõ.
 
 ---
 

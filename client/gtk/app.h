@@ -31,11 +31,22 @@ typedef struct {
 extern app_t app;
 
 // ---------- widgets.c: hộp thoại, widget nhỏ, bố cục ----------
-void show_message(GtkMessageType type, const char *text);
 // Báo ngắn trượt xuống từ mép trên rồi tự ẩn, không chặn thao tác
 void show_toast(const char *text, bool is_error);
 GtkWidget *build_toast(void);
-bool confirm(const char *text, const char *accept_label);
+// Khung hộp thoại dùng chung: nền trắng, tiêu đề và nút đóng (trả GTK_RESPONSE_CANCEL) ở trên, nút hành động ở dưới bên phải
+GtkWidget *dialog_new(const char *title);
+GtkWidget *dialog_button(GtkWidget *dialog, const char *text, int answer, const char *css_class);
+// Hỏi lại trước khi làm. title là câu hỏi nêu đúng việc sắp làm; facts là các dòng tên và số tiền, dòng cuối được làm nổi bật.
+typedef struct {
+    const char *title;
+    const char *hint;              // giải thích thêm, NULL nếu không cần
+    struct { const char *name, *value; } facts[3];
+    size_t fact_count;
+    const char *accept_label;      // ghi đúng việc sẽ làm, không ghi "Đồng ý"
+    bool is_danger;                // không hoàn tác được: nút đỏ, phím Enter là quay lại
+} confirm_t;
+bool confirm(const confirm_t *question);
 const char *entry_text(GtkWidget *entry);
 // Gõ tiếng Việt kiểu Telex qua ibus-unikey, chỉ ở các ô tạo bằng vietnamese_entry_new; ô khác (email, tên đăng nhập, mật khẩu)
 // không qua bộ gõ. Máy chưa cài ibus-unikey thì ô vẫn gõ được chữ không dấu.

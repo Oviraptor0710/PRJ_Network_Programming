@@ -103,15 +103,15 @@ static void ticket_detail_done(const cc_response_t *response, gpointer data) {
         { "Hành khách", ticket.passenger }, { "Số giấy tờ", ticket.identity_number }, { "Khởi hành", depart },
         { "Đến nơi", arrive }, { "Ghế", seat }, { "Mã đặt chỗ", ticket.booking_code },
     };
-    GtkWidget *dialog = gtk_dialog_new_with_buttons("Vé điện tử", GTK_WINDOW(app.window), GTK_DIALOG_MODAL,
-                                                    "Lưu để in", GTK_RESPONSE_ACCEPT, "Đóng", GTK_RESPONSE_CLOSE, NULL);
+    GtkWidget *dialog = dialog_new("Chi tiết vé");
+    dialog_button(dialog, "Đóng", GTK_RESPONSE_CLOSE, "plain");
+    dialog_button(dialog, "Lưu để in", GTK_RESPONSE_ACCEPT, "primary");
     GtkWidget *foot;
     GtkWidget *view = ticket_view(ticket.number, flight, ticket.status, ticket.from, ticket.to, ticket.depart_at, facts,
                                   G_N_ELEMENTS(facts), 2, &foot);
     pack_fill(foot, text_label("Giá vé", "muted"));
     pack(foot, text_label(price, "price"));
     gtk_widget_set_size_request(view, 560, -1);
-    gtk_container_set_border_width(GTK_CONTAINER(gtk_dialog_get_content_area(GTK_DIALOG(dialog))), 18);
     pack(gtk_dialog_get_content_area(GTK_DIALOG(dialog)), view);
     gtk_widget_show_all(dialog);
     int answer = gtk_dialog_run(GTK_DIALOG(dialog));

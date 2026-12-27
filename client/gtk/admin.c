@@ -135,15 +135,23 @@ static void on_send_clicked(GtkButton *button, gpointer data) {
     char *name = g_strdup(chosen.id[0] != '\0' ? chosen.number : entry_text(flight_entry));
     char when[48], unix_text[32];
     format_clock(depart_at, "%H:%M ngày %d/%m/%Y", when, sizeof(when));
-    char *question = is_cancel ? g_strdup_printf("Hủy chuyến %s? Mọi hành khách có vé sẽ được báo, và không hoàn tác được.", name)
-                               : g_strdup_printf("Đổi giờ đi của chuyến %s thành %s và báo cho hành khách?", name, when);
-    if (confirm(question, is_cancel ? "Hủy chuyến" : "Đổi giờ bay")) {
+    char *title = g_strdup_printf(is_cancel ? "Hủy chuyến %s?" : "Đổi giờ bay chuyến %s?", name);
+    char *hint = is_cancel ? g_strdup("Mọi hành khách có vé sẽ được báo. Bạn không thể hoàn tác.")
+                           : g_strdup_printf("Giờ đi mới là %s. Mọi hành khách có vé sẽ được báo.", when);
+    confirm_t question = {
+        .title = title,
+        .hint = hint,
+        .accept_label = is_cancel ? "Hủy chuyến" : "Đổi giờ bay",
+        .is_danger = is_cancel,
+    };
+    if (confirm(&question)) {
         snprintf(unix_text, sizeof(unix_text), "%lld", (long long)depart_at);
         gtk_widget_set_sensitive(send_button, FALSE);
         request_async(admin_done, NULL, "ADMIN_FLIGHT", entry_text(flight_entry), kind, is_cancel ? "" : unix_text,
                       entry_text(reason_entry), NULL);
     }
-    g_free(question);
+    g_free(title);
+    g_free(hint);
     g_free(name);
 }
 

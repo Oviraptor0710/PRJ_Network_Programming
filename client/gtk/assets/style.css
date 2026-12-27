@@ -337,4 +337,20 @@ popover scrollbar slider:hover { background-color: #94a3b8; }
 dialog, dialog .dialog-vbox, dialog .dialog-action-area { background-color: @canvas; }
 dialog .dialog-action-area { padding: 12px; }
 dialog .dialog-action-area button { margin: 0 4px; }
-messagedialog label { font-size: 14px; }
+/* Hộp thoại của ứng dụng (dialog_new); các luật ở trên chỉ còn cho hộp chọn nơi lưu tệp của GTK */
+.app-dialog decoration { border-radius: 16px; }
+.app-dialog { background-color: @surface; border-radius: 0 0 16px 16px; }   /* hai góc trên là của .dialog-head */
+.app-dialog decoration { border: 1px solid @line; box-shadow: 0 18px 40px rgba(15,23,42,0.28); }
+.app-dialog .dialog-vbox, .app-dialog .dialog-action-area { background-color: transparent; }
+.app-dialog .dialog-head { background: none; background-color: @surface; border: none; box-shadow: none; border-radius: 16px 16px 0 0;
+    padding: 18px 16px 4px 24px; }
+.app-dialog .dialog-body { padding: 4px 24px 0 24px; }
+.app-dialog .dialog-action-area { padding: 20px 0 22px 0; }
+.app-dialog .dialog-action-area button { margin: 0 0 0 10px; }
+.app-dialog .dialog-action-area button.primary { color: white; border: none; padding: 10px 20px; background-image: linear-gradient(to right, @blue, @indigo); }
+.app-dialog .dialog-action-area button.primary:hover { background-image: linear-gradient(to right, @blue-dark, #4338ca); }
+.app-dialog .dialog-action-area button.primary:disabled { background-image: none; background-color: @line-strong; color: #475569; }
+.app-dialog .dialog-action-area button.danger-fill { color: white; border: none; padding: 10px 20px; background-color: @critical; }
+.app-dialog .dialog-action-area button.danger-fill:hover { background-color: @critical-dark; }
+button.dialog-close { background: none; border: none; box-shadow: none; border-radius: 10px; padding: 7px; min-width: 0; min-height: 0; }
+button.dialog-close:hover { background-color: @soft; }
