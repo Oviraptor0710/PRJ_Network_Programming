@@ -191,7 +191,7 @@ static GtkWidget *build_connection_settings(void) {
     GtkWidget *box = box_new(GTK_ORIENTATION_VERTICAL, 10, NULL);
     gtk_widget_set_margin_top(box, 10);
     GtkWidget *row = box_new(GTK_ORIENTATION_HORIZONTAL, 10, NULL);
-    app.host_entry = entry_with("127.0.0.1");
+    app.host_entry = entry_with("100.105.66.120");
     app.port_entry = entry_with("5500");
     gtk_entry_set_width_chars(GTK_ENTRY(app.port_entry), 7);
     pack_fill(row, field("Địa chỉ server", app.host_entry));
