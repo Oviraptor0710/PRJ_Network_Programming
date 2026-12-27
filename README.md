@@ -49,6 +49,8 @@ make load ARGS="--scenario race --clients 64"           # mọi client cùng đ�
 make load ARGS="--scenario recovery --clients 1000"      # thời gian phục hồi sau quá tải (khoảng 2,5 phút)
 ```
 
+Mỗi lần chạy lưu hai file cùng tên trong `build/load_test/`: `result-<ngày>-<giờ>.md` là báo cáo như trên terminal, `.json` là số liệu đầy đủ từng giây. `make clean` xóa cả thư mục `build/`, nên hãy chép file cần giữ ra chỗ khác.
+
 Báo cáo có dòng **Chờ khóa ghi SQLite**: thời gian mỗi giao dịch ghi phải đợi đến lượt, và số lần đợi quá 5 giây nên bị lỗi. Số liệu này chỉ được đo trong bản `build/server_load`, `build/server` không ghi.
 
 Các kịch bản đo chính thức và ngưỡng đạt: [docs/load-test-plan.md](docs/load-test-plan.md).
