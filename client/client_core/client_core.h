@@ -13,7 +13,6 @@
 // phản hồi; GTK gọi nó từ luồng phụ rồi đưa kết quả về luồng giao diện bằng g_idle_add().
 
 #define CC_DEFAULT_PORT 5500
-#define CC_DISCOVERY_PORT 5501
 #define CC_REQUEST_TIMEOUT_SECONDS 30
 #define CC_RECONNECT_ATTEMPTS 3
 #define CC_RECONNECT_DELAY_SECONDS 2
@@ -86,13 +85,6 @@ int64_t cc_clock_offset(const cc_client_t *client);
 void cc_close(cc_client_t *client);
 // cc_close rồi giải phóng client. Không dùng client sau đó.
 void cc_destroy(cc_client_t *client);
-
-// ---------- Tìm server trong LAN bằng UDP broadcast (docs/protocol.md mục 7.7) ----------
-
-// Gửi "DISCOVER|<id>" tới 255.255.255.255:udp_port (hoặc broadcast_address nếu không NULL, ví dụ "127.0.0.1" khi kiểm thử)
-// và chờ timeout_ms mili giây. Trả 0 và điền host (địa chỉ người trả lời) và *tcp_port nếu tìm được, -1 nếu không.
-int cc_discover(const char *broadcast_address, int udp_port, int timeout_ms, char *host, size_t host_size,
-                int *tcp_port);
 
 // ---------- Tiện ích hiển thị ----------
 

@@ -64,7 +64,7 @@ Thanh toán cần `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET` và `VNPAY_RETURN_URL` t
 Mở terminal khác để chạy client:
 
 ```bash
-./build/client                      # tự tìm server bằng UDP (cổng 5501); hoặc ./build/client <host> <cổng>
+./build/client                      # kết nối tới 100.105.66.120:5500; server ở máy khác: ./build/client <host> <cổng>
 ./build/client_gtk
 ```
 
@@ -86,7 +86,7 @@ Dấu `-` là trường rỗng; `search` cần đủ cả dấu `-` cuối (khô
 
 ## Đặt vé bằng client GTK
 
-1. Đăng nhập hoặc đăng ký. Quên mật khẩu thì bấm **Quên mật khẩu?** để nhận mã qua email (server phải được cấu hình SMTP). Server ở máy khác thì mở **Cài đặt kết nối** để nhập địa chỉ hoặc tìm trong mạng LAN.
+1. Đăng nhập hoặc đăng ký. Quên mật khẩu thì bấm **Quên mật khẩu?** để nhận mã qua email (server phải được cấu hình SMTP). Server ở máy khác thì mở **Cài đặt kết nối** để nhập địa chỉ.
 2. **Tìm chuyến bay**: chọn một chiều hoặc khứ hồi, sân bay, ngày bay. Bấm vào ô của một hãng để chỉ xem hãng đó.
 3. Kiểm tra email và số điện thoại đã điền sẵn, nhập hành khách (ngày sinh gõ tay hoặc bấm biểu tượng lịch) và bấm chọn ghế; khứ hồi thì chọn ghế riêng cho chiều đi và chiều về.
 4. Bấm thanh toán để mở trang VNPAY trong trình duyệt, hoặc để sau rồi bấm **Thanh toán** trong **Đơn của tôi** trước khi hết hạn giữ ghế.

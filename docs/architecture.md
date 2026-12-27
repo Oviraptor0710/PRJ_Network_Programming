@@ -47,7 +47,6 @@ server/
     tls_conn.c   kết nối TLS ra ngoài (SMTP, VNPAY)
     http.c       cổng HTTP nhận IPN và Return URL, mỗi request một luồng ngắn; không biết gì về VNPAY
     https.c      gửi POST JSON qua HTTPS (querydr, hoàn tiền)
-    discovery.c  trả lời tin tìm server bằng UDP
   modules/       mỗi module: <tên>_handler.c (giao thức), <tên>.c (nghiệp vụ), <tên>_repo.c (SQL)
     auth/        users, phiên đăng nhập
     flight/      airlines, airports, flights, flight_fares, flight_events, seats

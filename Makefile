@@ -2,8 +2,8 @@ CC = gcc
 CFLAGS = -std=gnu11 -Wall -Wextra -Wpedantic -Wshadow -g -O0 -pthread -Icommon -Iserver -Iserver/core -Iserver/modules/auth -Iserver/modules/flight -Iserver/modules/booking -Iserver/modules/payment -Iserver/modules/notify -Iserver/modules/push -Iserver/modules/admin -Iserver/modules/mailer
 LDLIBS = -lsqlite3 -lssl -lcrypto
 
-SRC = server/main.c server/client.c server/dispatch.c server/response.c server/core/config.c server/core/log.c server/core/net.c server/core/db.c server/core/scheduler.c server/core/tls_conn.c server/core/https.c server/core/http.c server/core/discovery.c server/modules/auth/auth.c server/modules/auth/auth_handler.c server/modules/auth/auth_repo.c server/modules/flight/flight.c server/modules/flight/flight_handler.c server/modules/flight/flight_repo.c server/modules/booking/booking_create.c server/modules/booking/booking_expire.c server/modules/booking/booking_manage.c server/modules/booking/booking_order.c server/modules/booking/booking_paid.c server/modules/booking/booking_handler.c server/modules/booking/booking_repo.c server/modules/payment/payment.c server/modules/payment/payment_ipn.c server/modules/payment/payment_query.c server/modules/payment/payment_reconcile.c server/modules/payment/payment_refund.c server/modules/payment/payment_handler.c server/modules/payment/payment_repo.c server/modules/mailer/mailer.c server/modules/mailer/mailer_outbox.c server/modules/mailer/mailer_repo.c server/modules/notify/notify.c server/modules/notify/notify_handler.c server/modules/notify/notify_repo.c server/modules/push/push.c server/modules/admin/admin.c server/modules/admin/admin_handler.c common/framer.c common/codec.c
-HDR = common/codec.h common/framer.h common/protocol.h common/size_limits.h common/status.h server/dispatch.h server/response.h server/core/config.h server/core/log.h server/core/net.h server/core/db.h server/core/scheduler.h server/core/tls_conn.h server/core/https.h server/core/http.h server/core/discovery.h server/modules/auth/auth.h server/modules/auth/auth_handler.h server/modules/auth/auth_repo.h server/modules/flight/flight.h server/modules/flight/flight_handler.h server/modules/flight/flight_repo.h server/modules/booking/booking.h server/modules/booking/booking_handler.h server/modules/booking/booking_repo.h server/modules/booking/booking_internal.h server/modules/payment/payment.h server/modules/payment/payment_internal.h server/modules/payment/payment_handler.h server/modules/payment/payment_repo.h server/modules/notify/notify.h server/modules/notify/notify_handler.h server/modules/notify/notify_repo.h server/modules/push/push.h server/modules/admin/admin.h server/modules/admin/admin_handler.h server/modules/mailer/mailer.h server/modules/mailer/mailer_repo.h
+SRC = server/main.c server/client.c server/dispatch.c server/response.c server/core/config.c server/core/log.c server/core/net.c server/core/db.c server/core/scheduler.c server/core/tls_conn.c server/core/https.c server/core/http.c server/modules/auth/auth.c server/modules/auth/auth_handler.c server/modules/auth/auth_repo.c server/modules/flight/flight.c server/modules/flight/flight_handler.c server/modules/flight/flight_repo.c server/modules/booking/booking_create.c server/modules/booking/booking_expire.c server/modules/booking/booking_manage.c server/modules/booking/booking_order.c server/modules/booking/booking_paid.c server/modules/booking/booking_handler.c server/modules/booking/booking_repo.c server/modules/payment/payment.c server/modules/payment/payment_ipn.c server/modules/payment/payment_query.c server/modules/payment/payment_reconcile.c server/modules/payment/payment_refund.c server/modules/payment/payment_handler.c server/modules/payment/payment_repo.c server/modules/mailer/mailer.c server/modules/mailer/mailer_outbox.c server/modules/mailer/mailer_repo.c server/modules/notify/notify.c server/modules/notify/notify_handler.c server/modules/notify/notify_repo.c server/modules/push/push.c server/modules/admin/admin.c server/modules/admin/admin_handler.c common/framer.c common/codec.c
+HDR = common/codec.h common/framer.h common/protocol.h common/size_limits.h common/status.h server/dispatch.h server/response.h server/core/config.h server/core/log.h server/core/net.h server/core/db.h server/core/scheduler.h server/core/tls_conn.h server/core/https.h server/core/http.h server/modules/auth/auth.h server/modules/auth/auth_handler.h server/modules/auth/auth_repo.h server/modules/flight/flight.h server/modules/flight/flight_handler.h server/modules/flight/flight_repo.h server/modules/booking/booking.h server/modules/booking/booking_handler.h server/modules/booking/booking_repo.h server/modules/booking/booking_internal.h server/modules/payment/payment.h server/modules/payment/payment_internal.h server/modules/payment/payment_handler.h server/modules/payment/payment_repo.h server/modules/notify/notify.h server/modules/notify/notify_handler.h server/modules/notify/notify_repo.h server/modules/push/push.h server/modules/admin/admin.h server/modules/admin/admin_handler.h server/modules/mailer/mailer.h server/modules/mailer/mailer_repo.h
 
 # Nghiệp vụ và repo, không có tầng giao thức: các file kiểm thử gọi thẳng hàm nghiệp vụ
 TEST_SRC = $(filter-out server/main.c server/client.c server/dispatch.c server/response.c %_handler.c server/core/net.c common/framer.c,$(SRC))
@@ -29,10 +29,10 @@ tsan: $(SRC) $(HDR)
 	mkdir -p build
 	$(CC) $(CFLAGS) -fsanitize=thread $(SRC) -o build/server_tsan $(LDLIBS)
 
-CLIENT_CORE = client/client_core/client_core.c client/client_core/client_discovery.c client/client_core/client_format.c common/codec.c common/framer.c
+CLIENT_CORE = client/client_core/client_core.c client/client_core/client_format.c common/codec.c common/framer.c
 CLIENT_CFLAGS = -std=gnu11 -Wall -Wextra -Wpedantic -Wshadow -g -O0 -pthread -Icommon -Iclient/client_core
 
-CLIENT_CORE = client/client_core/client_core.c client/client_core/client_discovery.c client/client_core/client_format.c common/codec.c common/framer.c
+CLIENT_CORE = client/client_core/client_core.c client/client_core/client_format.c common/codec.c common/framer.c
 CLIENT_CFLAGS = -std=gnu11 -Wall -Wextra -Wpedantic -Wshadow -g -O0 -pthread -Icommon -Iclient/client_core
 
 # Client dòng lệnh (dùng client_core, cùng lõi với client GTK)
@@ -72,7 +72,7 @@ db:
 	sqlite3 build/flight.db < db/schema.sql
 	sqlite3 build/flight.db < db/seed.sql
 
-test: build/test_log build/test_auth build/test_tickets build/test_payment build/test_notify build/test_push build/test_admin build/test_expire build/test_tls build/test_https build/test_settle build/test_query build/test_ipn build/test_refund build/test_mailer build/test_discovery build/test_client_core
+test: build/test_log build/test_auth build/test_tickets build/test_payment build/test_notify build/test_push build/test_admin build/test_expire build/test_tls build/test_https build/test_settle build/test_query build/test_ipn build/test_refund build/test_mailer build/test_client_core
 	./build/test_log
 	./build/test_auth
 	./build/test_tickets
@@ -88,7 +88,6 @@ test: build/test_log build/test_auth build/test_tickets build/test_payment build
 	./build/test_ipn
 	./build/test_refund
 	./build/test_mailer
-	./build/test_discovery
 	./build/test_client_core
 
 build/test_log: tests/test_log.c server/core/log.c server/core/log.h common/size_limits.h
@@ -168,12 +167,7 @@ build/test_mailer: tests/test_mailer.c tests/fixture.h $(SRC) $(HDR) db/schema.s
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_mailer.c $(TEST_SRC) -o build/test_mailer $(LDLIBS)
 
-# Kiểm thử trả lời tin tìm server bằng UDP; chạy từ thư mục gốc dự án
-build/test_discovery: tests/test_discovery.c server/core/discovery.c server/core/log.c server/core/discovery.h
+# Kiểm thử client_core (định dạng, vé HTML, tự kết nối lại); chạy từ thư mục gốc dự án
+build/test_client_core: tests/test_client_core.c $(CLIENT_CORE) client/client_core/client_core.h
 	mkdir -p build
-	$(CC) $(CFLAGS) tests/test_discovery.c server/core/discovery.c server/core/log.c -o build/test_discovery
-
-# Kiểm thử client_core (định dạng, vé HTML, tìm server qua UDP loopback); chạy từ thư mục gốc dự án
-build/test_client_core: tests/test_client_core.c $(CLIENT_CORE) server/core/discovery.c server/core/log.c client/client_core/client_core.h server/core/discovery.h
-	mkdir -p build
-	$(CC) $(CLIENT_CFLAGS) -Iserver/core tests/test_client_core.c $(CLIENT_CORE) server/core/discovery.c server/core/log.c -o build/test_client_core
+	$(CC) $(CLIENT_CFLAGS) tests/test_client_core.c $(CLIENT_CORE) -o build/test_client_core

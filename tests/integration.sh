@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Kiểm thử tích hợp nhiều client (docs/project-plan.md commit #18 và #31): chạy server thật và nhiều client dòng lệnh
-# qua socket, cùng một database mẫu. Phủ: tìm server bằng UDP, đăng ký/đăng nhập, nhiều client tranh một ghế,
+# qua socket, cùng một database mẫu. Phủ: đăng ký/đăng nhập, nhiều client tranh một ghế,
 # thanh toán qua IPN (đúng, lặp, sai chữ ký, đơn của người khác), tin PUSH, vé và email, hủy vé và yêu cầu hoàn tiền, báo đổi giờ bay.
 #
 #   bash tests/integration.sh          chạy với build/server
@@ -19,7 +19,6 @@ SECRET=test-secret
 TMN=TESTCODE
 PORT=$((20000 + RANDOM % 10000))
 HTTP_PORT=$((PORT + 1))
-UDP_PORT=$((PORT + 2))
 PASS=0
 FAIL=0
 SERVER_PID=
@@ -54,7 +53,7 @@ rm -rf "${WORK:?}"
 mkdir -p "$WORK"
 cat db/schema.sql db/seed.sql | sqlite3 "$WORK/flight.db" >/dev/null || { echo "tạo database lỗi"; exit 1; }
 
-export DB_PATH="$WORK/flight.db" LOG_FILE="$WORK/server.log" HTTP_PORT DISCOVERY_PORT=$UDP_PORT
+export DB_PATH="$WORK/flight.db" LOG_FILE="$WORK/server.log" HTTP_PORT
 export VNPAY_TMN_CODE=$TMN VNPAY_HASH_SECRET=$SECRET VNPAY_RETURN_URL="http://localhost:$HTTP_PORT/vnpay/return"
 export VNPAY_REFUND_URL="http://127.0.0.1:1/refund" VNPAY_QUERY_URL="http://127.0.0.1:1/query"   # cổng đóng: lỗi mạng ngay
 export TSAN_OPTIONS="log_path=$WORK/tsan halt_on_error=0"
@@ -72,7 +71,7 @@ start() {
     local name=$1
     rm -f "${WORK:?}/${name:?}.fifo"
     mkfifo "$WORK/$name.fifo"
-    DISCOVERY_PORT=$UDP_PORT DISCOVERY_BROADCAST=127.0.0.1 build/client <"$WORK/$name.fifo" >"$WORK/$name.out" 2>&1 &
+    build/client 127.0.0.1 $PORT <"$WORK/$name.fifo" >"$WORK/$name.out" 2>&1 &
     exec {fd}>"$WORK/$name.fifo"
     FDS[$name]=$fd
 }
@@ -101,14 +100,9 @@ signed_query() {
 ipn() { curl -s "http://127.0.0.1:$HTTP_PORT/vnpay/ipn?$(signed_query "$@")"; }
 browser_return() { curl -s "http://127.0.0.1:$HTTP_PORT/vnpay/return?$(signed_query "$@")"; }
 
-echo "== Chế độ: $MODE (TCP $PORT, HTTP $HTTP_PORT, UDP $UDP_PORT)"
+echo "== Chế độ: $MODE (TCP $PORT, HTTP $HTTP_PORT)"
 
-# ---------- 1. Tìm server bằng UDP ----------
-echo "-- UDP discovery"
-OUT=$(printf 'quit\n' | DISCOVERY_PORT=$UDP_PORT DISCOVERY_BROADCAST=127.0.0.1 build/client 2>&1)
-check "client tự tìm thấy server qua UDP" 'echo "$OUT" | grep -q "Tìm thấy server ở 127.0.0.1:$PORT"'
-
-# ---------- 2. Tài khoản ----------
+# ---------- 1. Tài khoản ----------
 echo "-- Tài khoản"
 OUT=$(printf 'REGISTER nguoi1 u1@x.vn matkhau123 -\nREGISTER nguoi1 khac@x.vn matkhau123 -\nREGISTER nguoi2 u2@x.vn matkhau123 -\nREGISTER quantri ad@x.vn matkhau123 -\nLOGIN nguoi1 saimatkhau\nquit\n' | oneshot)
 check "đăng ký thành công" 'echo "$OUT" | grep -q "^OK  100 OK : 1$"'
@@ -126,7 +120,7 @@ check "PROFILE, UPDATE_PROFILE, CHANGE_PASSWORD qua socket" '
 check "log server không chứa mật khẩu đổi và số giấy tờ hồ sơ" '! grep -qE "matkhaumoi9|001204000111" "$WORK/server.log"'
 db "UPDATE users SET is_admin = 1 WHERE username = 'quantri'"
 
-# ---------- 3. Tìm kiếm và so sánh ----------
+# ---------- 2. Tìm kiếm và so sánh ----------
 echo "-- Tìm kiếm"
 # Chuyến bay sau ít nhất 3 ngày để vé phổ thông còn được hủy (cần còn >= 24 giờ trước giờ bay)
 FLIGHT=$(db "SELECT id FROM flights WHERE origin='HAN' AND destination='SGN' AND airline_code='VJ' AND depart_at > strftime('%s','now') + 259200 ORDER BY depart_at LIMIT 1")
@@ -135,7 +129,7 @@ OUT=$(printf "SEARCH HAN SGN $DAY - 1 ECONOMY PRICE -\nCOMPARE HAN SGN $DAY 1 EC
 check "tìm kiếm trả nhiều chuyến" 'echo "$OUT" | grep -qE "^OK  101 OK : [1-9]"'
 check "so sánh có đủ ba hãng" '[ "$(echo "$OUT" | grep -cE "^  (VN|VJ|VU) \|")" -ge 3 ]'
 
-# ---------- 4. Nhiều client tranh một ghế ----------
+# ---------- 3. Nhiều client tranh một ghế ----------
 echo "-- Tranh ghế"
 start r1
 start r2
@@ -163,7 +157,7 @@ check "database chỉ có một ghế 10A bị giữ" '[ "$(db "SELECT COUNT(*) 
 
 check "database lưu điện thoại, danh xưng và ngày sinh" '[ "$(db "SELECT b.contact_phone || p.title || p.birth_date FROM bookings b JOIN passengers p ON p.booking_id = b.id")" = 0912345678MR2000-01-01 ]'
 
-# ---------- 5. Thanh toán qua IPN ----------
+# ---------- 4. Thanh toán qua IPN ----------
 echo "-- Thanh toán"
 if grep -q "^OK  101 OK : 1 |" "$WORK/r1.out"; then BUYER=r1 LOSER=r2; else BUYER=r2 LOSER=r1; fi
 ORDER=$(db "SELECT id FROM orders ORDER BY id LIMIT 1")
@@ -198,7 +192,7 @@ check "chỉ một vé được cấp dù IPN lặp" '[ "$(db "SELECT COUNT(*) F
 check "ghế thành SOLD" '[ "$(db "SELECT COUNT(*) FROM seats WHERE status=\"SOLD\"")" -eq 1 ]'
 check "email vé nằm trong hàng đợi" '[ "$(db "SELECT COUNT(*) FROM email_outbox")" -eq 1 ]'
 
-# ---------- 6. Vé, hủy vé và hoàn tiền ----------
+# ---------- 5. Vé, hủy vé và hoàn tiền ----------
 echo "-- Quản lý vé"
 TICKET=$(db "SELECT ticket_no FROM tickets LIMIT 1")
 say $BUYER "TICKETS $BOOKING"
@@ -217,7 +211,7 @@ sleep 7   # việc nền hoàn tiền chạy mỗi 5 giây; VNPAY (cổng đóng
 check "yêu cầu hoàn tiền còn REQUESTED khi VNPAY không trả lời" '[ "$(db "SELECT status FROM refunds LIMIT 1")" = REQUESTED ]'
 check "vé quay lại CANCEL_REQUESTED, không kẹt ở REFUNDING" '[ "$(db "SELECT status FROM tickets LIMIT 1")" = CANCEL_REQUESTED ]'
 
-# ---------- 7. Hãng đổi lịch bay -> PUSH|FLIGHT ----------
+# ---------- 6. Hãng đổi lịch bay -> PUSH|FLIGHT ----------
 echo "-- Thông báo chuyến bay"
 FLIGHT2=$(db "SELECT id FROM flights WHERE origin='SGN' AND destination='DAD' ORDER BY depart_at LIMIT 1 OFFSET 3")
 start admin
@@ -242,7 +236,7 @@ say $BUYER "ADMIN_FLIGHT $FLIGHT2|CANCEL||x"
 check "người thường không dùng được lệnh quản trị (306)" 'until_match $BUYER "^ERR 306" 5'
 check "thông báo FLIGHT được lưu cho người offline" '[ "$(db "SELECT COUNT(*) FROM notifications WHERE kind=\"FLIGHT\"")" -ge 1 ]'
 
-# ---------- 8. Kết quả ----------
+# ---------- 7. Kết quả ----------
 for name in "${!FDS[@]}"; do say "$name" "QUIT"; done
 sleep 0.5
 echo

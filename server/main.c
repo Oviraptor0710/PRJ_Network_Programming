@@ -3,7 +3,6 @@
 #include "booking.h"
 #include "config.h"
 #include "db.h"
-#include "discovery.h"
 #include "http.h"
 #include "scheduler.h"
 #include "log.h"
@@ -58,10 +57,6 @@ int main(int argc, char *argv[]) {
     }
     if (config_vnpay_tmn_code() == NULL || config_vnpay_hash_secret() == NULL || config_vnpay_return_url() == NULL) {
         fprintf(stderr, "Chua cau hinh VNPAY trong .env, lenh PAY se bao loi 902\n");
-    }
-    // Trả lời tin tìm server bằng UDP (DISCOVERY_PORT, mặc định 5501; 0 để tắt). Lỗi không làm server dừng.
-    if (discovery_start(config_discovery_port(), port) == -1) {
-        fprintf(stderr, "Khong mo duoc cong UDP discovery %d, client phai nhap dia chi server\n", config_discovery_port());
     }
     log_info("Server chạy ở cổng %d", port);
     printf("Server dang chay o cong %d\n", port);
