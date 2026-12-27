@@ -82,7 +82,7 @@ Tất cả được khai báo tập trung ở đầu `client/gtk/assets/style.cs
    - Trang gốc có ảnh bìa (`.hero`, `.page-hero`): dùng **lớp phủ tối trung tính** (`rgba(2,6,23,...)`), không pha gradient tím lên ảnh chụp thật; nút quay lại góc trên trái dùng `.hero-btn`.
    - Trang quy trình (Đặt vé, Thanh toán, Quản trị, Kết quả tìm kiếm): dùng `page_head()` với `back_button(..., "back-btn", ...)`.
 4. **Thanh lọc (Filter Tabs):** dùng **tab gạch chân mảnh** `.filter-bar` trải ngang theo đường kẻ `@line`, mục đang chọn đổi chữ sang `@ink` và gạch chân `2px solid @blue` (không bọc thêm khung trắng lồng ngoài).
-5. **Phân cấp nút:** mỗi thẻ chỉ có tối đa **1 nút `.primary`** (hành động chính như *Thanh toán*, *Tìm chuyến bay*); hành động phụ dùng `.plain` hoặc `.link`; hành động phá hủy (*Hủy vé*) dùng `.danger`.
+5. **Phân cấp nút:** mỗi thẻ chỉ có tối đa **1 nút `.primary`** (hành động chính như *Thanh toán*, *Tìm chuyến bay*); hành động phụ dùng `.plain` hoặc `.link`; hành động phá hủy (*Hủy vé*) dùng `.danger`. Nút xóa nhỏ trên đầu thẻ (*Xóa* hành khách) dùng `.remove`: chữ xám, di chuột mới hiện nền đỏ nhạt.
 6. **Trạng thái trống (Empty State):** luôn có biểu tượng Phosphor Duotone (`48px`), tiêu đề rõ ràng, gợi ý ngắn và **1 nút hành động tiếp theo** (ví dụ *Tìm chuyến bay mới* hoặc *Xem tất cả thông báo*).
 
 ---

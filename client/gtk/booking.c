@@ -284,7 +284,11 @@ static void add_passenger_form(int index) {
     seat_labels[index] = text_label("", "pill");
     gtk_widget_set_valign(seat_labels[index], GTK_ALIGN_CENTER);
     pack(head, seat_labels[index]);
-    if (passenger_count > 1) pack(head, action_button("Xóa", "link", G_CALLBACK(on_remove_passenger_clicked), GINT_TO_POINTER(index)));
+    if (passenger_count > 1) {
+        GtkWidget *remove = action_button("Xóa", "remove", G_CALLBACK(on_remove_passenger_clicked), GINT_TO_POINTER(index));
+        gtk_widget_set_tooltip_text(remove, "Xóa hành khách này");
+        pack(head, remove);
+    }
     pack(card, head);
     name_entries[index] = vietnamese_entry_new();
     gtk_entry_set_placeholder_text(GTK_ENTRY(name_entries[index]), "Như trên giấy tờ, ví dụ Nguyễn Văn An");

@@ -246,6 +246,10 @@ button.danger { background-color: @surface; color: @critical; border: 1px solid 
 button.danger:hover { background-color: #fef2f2; }
 button.link { background-color: transparent; border-color: transparent; color: @blue; }
 button.link:hover { background-color: @blue-tint; }
+/* Nút nhỏ nằm cạnh pill, vẫn cao trên 24px cho dễ bấm; di chuột mới hiện màu cảnh báo */
+button.remove { background-image: none; background-color: transparent; border: none; box-shadow: none; text-shadow: none; border-radius: 12px;
+    padding: 5px 11px; min-height: 0; min-width: 0; font-size: 12px; font-weight: 600; color: @muted; }
+button.remove:hover { background-color: @critical-soft; color: @critical-dark; }
 button.round { background-color: @blue-soft; border: 2px solid @blue-tint; color: @blue; border-radius: 22px; padding: 0;
     min-width: 40px; min-height: 40px; }
 button.round:hover { background-color: @blue-tint; }
