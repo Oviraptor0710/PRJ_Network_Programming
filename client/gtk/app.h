@@ -6,8 +6,8 @@
 #include <stdbool.h>
 #include "client_core.h"
 
-// Trạng thái dùng chung và hàm tiện ích của client GTK. Mỗi màn hình nằm trong một file riêng (login.c, search.c, booking.c,
-// payment.c, tickets.c, notify.c, admin.c) và chỉ nói chuyện với nhau qua các hàm khai báo ở đây.
+// Trạng thái dùng chung và hàm tiện ích của client GTK. Mỗi màn hình nằm trong một file riêng (login.c, profile.c,
+// search.c, booking.c, payment.c, tickets.c, notify.c, admin.c) và chỉ nói chuyện với nhau qua các hàm khai báo ở đây.
 
 #define CLIENT_NAME "gtk-0.2"
 
@@ -43,7 +43,7 @@ typedef struct {
     char status[16];
 } flight_t;
 
-// ---------- util.c: hộp thoại, widget nhỏ ----------
+// ---------- widgets.c: hộp thoại, widget nhỏ, bố cục ----------
 void show_message(GtkMessageType type, const char *text);
 // Báo ngắn trượt xuống từ mép trên rồi tự ẩn, không chặn thao tác
 void show_toast(const char *text, bool is_error);
@@ -86,10 +86,9 @@ void stack_when_narrow(GtkWidget *box, bool share_evenly);        // hộp ngang
 void hide_when_narrow(GtkWidget *widget);
 void set_narrow(bool is_narrow);
 GtkWidget *stepper_new(int current);                              // các bước đặt vé; current tính từ 1
-GtkWidget *class_combo_new(void);                                 // hạng ghế; id là giá trị giao thức
-GtkWidget *airport_combo_new(const char *active_code);            // sân bay; id là mã IATA
+GtkWidget *empty_state(const char *icon_name, const char *title, const char *hint);
 
-// ---------- util.c: giờ, tiền, tên gọi ----------
+// ---------- format.c: giờ, tiền, tên gọi ----------
 #define VIETNAM_UTC_OFFSET_SECONDS (7 * 3600)
 void format_money(gint64 amount, char *out, size_t out_size);
 // Giờ Việt Nam theo mẫu strftime của GLib ("%H:%M")
@@ -99,6 +98,10 @@ void format_duration(int minutes, char *out, size_t out_size);    // "2 giờ 10
 gint64 server_now(void);                                          // giờ Unix của server (đã bù lệch đồng hồ)
 const char *city_name(const char *airport_code);                  // không biết thì trả lại mã
 const char *seat_class_name(const char *seat_class);
+GtkWidget *class_combo_new(void);                                 // hạng ghế; id là giá trị giao thức
+GtkWidget *airport_combo_new(const char *active_code);            // sân bay; id là mã IATA
+
+// ---------- flight_card.c: thẻ chuyến bay ----------
 bool flight_from_row(const cc_response_t *response, size_t row, flight_t *flight);
 // Thẻ chuyến bay: hãng, giờ đi, giờ đến, giá và nút chọn. callback(button, data); lấy chuyến bằng button_flight(button).
 GtkWidget *flight_card(const flight_t *flight, const char *button_text, GCallback callback, gpointer data);
@@ -108,7 +111,6 @@ GtkWidget *airline_badge(const char *airline_code);
 void set_city_cover_class(GtkWidget *widget, const char *airport_code);
 // Đường bay có máy bay ở giữa; chữ trên và dưới có thể NULL
 GtkWidget *flight_path(const char *above, const char *below, const char *below_class);
-GtkWidget *empty_state(const char *icon_name, const char *title, const char *hint);
 
 // ---------- datepicker.c: nút mở lịch để chọn ngày ----------
 typedef void (*date_changed_fn)(GtkWidget *picker, gpointer data);
@@ -123,7 +125,7 @@ GDate vietnam_date(gint64 unix_time);
 gint64 vietnam_midnight(const GDate *date);                              // giờ Unix của 00:00 ngày đó
 void format_iso_date(const GDate *date, char *out, size_t out_size);     // "2026-12-26", dạng của giao thức
 
-// ---------- util.c: yêu cầu bất đồng bộ ----------
+// ---------- request.c: gửi yêu cầu và kết nối trên luồng phụ ----------
 // Phản hồi đã nhận, chạy trên luồng giao diện; response chỉ dùng được trong lúc hàm chạy. Luôn được gọi đúng một lần:
 // mất kết nối hoặc quá hạn thì response->code là 0 (người dùng đã được báo), nên data luôn giải phóng được ở đây.
 typedef void (*done_fn)(const cc_response_t *response, gpointer data);

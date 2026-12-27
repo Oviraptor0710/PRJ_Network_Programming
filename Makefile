@@ -41,7 +41,7 @@ build/client: client/cli/main.c $(CLIENT_CORE) client/client_core/client_core.h
 	$(CC) $(CLIENT_CFLAGS) client/cli/main.c $(CLIENT_CORE) -o build/client
 
 # Client GTK 3 (cần libgtk-3-dev; xem README)
-GTK_SRC = client/gtk/main.c client/gtk/style.c client/gtk/util.c client/gtk/datepicker.c client/gtk/login.c client/gtk/profile.c client/gtk/search.c client/gtk/booking.c client/gtk/payment.c client/gtk/tickets.c client/gtk/notify.c client/gtk/admin.c
+GTK_SRC = client/gtk/main.c client/gtk/style.c client/gtk/widgets.c client/gtk/format.c client/gtk/flight_card.c client/gtk/request.c client/gtk/datepicker.c client/gtk/login.c client/gtk/profile.c client/gtk/search.c client/gtk/booking.c client/gtk/payment.c client/gtk/tickets.c client/gtk/notify.c client/gtk/admin.c
 
 # Ảnh và bảng kiểu được nhúng vào file chạy (glib-compile-resources đi kèm libgtk-3-dev)
 GTK_ASSETS = client/gtk/assets
