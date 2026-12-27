@@ -232,6 +232,21 @@ Kiểm thử thanh toán: test đơn vị và `tests/integration.sh` tự ký IP
 - IPN cần địa chỉ công khai và phải đăng ký với VNPAY. Không có IPN thì phụ thuộc hoàn toàn vào `querydr`.
 - Giới hạn: đơn đã `EXPIRED` sau thời gian xác minh thì server không hỏi `querydr` nữa, chỉ IPN đến muộn mới kích hoạt hoàn tiền. Khoản hoàn kẹt ở `SENT` (server tắt giữa lúc gửi) phải xử lý tay.
 
+## ADR-018. Khóa gửi cho từng kết nối
+
+**Bối cảnh.** Luồng của client gửi `RES`/`ROW`, còn luồng HTTP, luồng nền và luồng của quản trị viên gửi `PUSH` vào cùng một socket mà không có khóa chung. Khi client đọc chậm và bộ đệm gửi đầy, tin `PUSH` có thể chen vào giữa một dòng hoặc chỉ gửi được một phần. Hậu quả: client đọc sai dữ liệu, hoặc thiếu dòng `ROW` nên chờ hết 30 giây rồi kết nối lại. Database không bị ảnh hưởng.
+
+**Quyết định.**
+- Mỗi kết nối có một `conn_t` gồm socket và `send_mutex` (`server/core/conn.c`). Bảng phiên giữ `conn_t *` thay cho số hiệu socket.
+- `conn_send()` cho phản hồi: giữ khóa đến khi gửi hết, chờ được client chậm.
+- `conn_try_send()` cho `PUSH`: chờ khóa nhiều nhất 50 ms, gửi với `MSG_DONTWAIT`. Không gửi được thì bỏ tin. Chỉ gửi được một phần thì ngắt kết nối thay vì gửi nốt, vì gửi nốt có thể phải chờ client chậm trong lúc giữ `sessions_lock`.
+- Thứ tự khóa: `sessions_lock` → `send_mutex`.
+
+**Hệ quả.**
+- Mỗi phản hồi và mỗi tin `PUSH` đến client trọn vẹn, không chen nhau. `tests/test_conn.c` kiểm tra điều này; bỏ khóa thì test lỗi.
+- Một client chậm làm mỗi tin `PUSH` gửi tới nó giữ `sessions_lock` thêm nhiều nhất khoảng 50 ms; trong lúc đó đăng nhập, đăng xuất và `PUSH` của người khác phải chờ.
+- Tin `PUSH` vẫn có thể bị bỏ; client đọc lại bằng `NOTIFICATIONS`.
+
 ---
 
 ## Việc phụ thuộc bên ngoài

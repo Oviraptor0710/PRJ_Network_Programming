@@ -39,7 +39,8 @@ Module không có lệnh hoặc không có bảng thì không có tầng tương
 ```
 server/
   core/
-    net.c        socket, luồng accept, mỗi client một luồng, net_send_all()
+    net.c        socket, luồng accept, mỗi client một luồng
+    conn.c       khóa gửi của từng kết nối: conn_send() cho phản hồi, conn_try_send() cho tin PUSH
     scheduler.c  luồng nền 1 giây/lần, chạy các công việc do module đăng ký
     log.c        ghi bản tin gửi/nhận, che mật khẩu và token (bảng che ở protocol.md mục 11)
     db.c         connection mỗi luồng, busy_timeout, transaction ghi, hàm dùng chung để repo chạy câu SQL
@@ -126,7 +127,7 @@ Một chỗ tự nhiên sẽ tạo vòng, và cách phá vòng:
 | Lệnh từ client | `server/dispatch.c` có một hàm `dispatch_command()` so tên lệnh bằng chuỗi `if / else if` (`strcmp(name, "BOOK") == 0` → `booking_handle_book(...)`). File này `#include` handler của các module nên đặt ngoài `core/`, để `core` không gọi ngược module. Thêm lệnh mới = thêm một nhánh `else if`. Khi số lệnh nhiều, có thể đổi sang bảng tên lệnh → con trỏ hàm mà không đổi nơi gọi |
 | Cổng HTTP | `main.c` gọi `http_start(cổng, payment_http_handler)`; `core/http` chỉ gọi con trỏ hàm, còn `payment` tự phân biệt `/vnpay/ipn` và `/vnpay/return` |
 | Việc chạy nền | Module đăng ký, ví dụ `scheduler_register("booking_expire_orders", booking_expire_orders, 1)`; `payment` đăng ký `payment_reconcile_orders` và `payment_send_refunds` (5 giây). Các việc chạy lần lượt trên một luồng, nên gọi VNPAY chậm sẽ làm trễ việc khác |
-| Đẩy tin cho client | Nghiệp vụ gọi `push_...()` sau khi commit; `push` ghép dòng rồi gọi `auth_send_line()`, hàm này tìm kết nối của người dùng trong bảng phiên |
+| Đẩy tin cho client | Nghiệp vụ gọi `push_...()` sau khi commit; `push` ghép dòng rồi gọi `auth_send_line()`, hàm này tìm kết nối của người dùng trong bảng phiên rồi gửi bằng `conn_try_send()` |
 | Giao dịch xuyên module | `booking` mở transaction bằng `db_begin_write()`, truyền `db` xuống `flight_hold_seat(db, ...)`. Cùng một transaction nên giữ ghế và ghi đơn là nguyên tử |
 
 ## 6. Hai ví dụ chạy xuyên các module
@@ -136,7 +137,7 @@ Một chỗ tự nhiên sẽ tạo vòng, và cách phá vòng:
 2. `dispatch_command()` (`server/dispatch.c`) so tên lệnh bằng `if / else if`, gọi `booking_handle_book()`.
 3. `booking_handler.c` tách tham số, gọi `booking_create()`.
 4. `booking_create.c` mở transaction (`core/db`), gọi `flight_hold_seat()` và các hàm `booking_repo_...()`.
-5. Handler gửi phản hồi bằng `list_reply_...()` hoặc `send_response(client, request, ...)`, truyền lại `request_t` đã nhận để phản hồi mang đúng request id và log che đúng trường; các hàm này gọi `net_send_all()`.
+5. Handler gửi phản hồi bằng `list_reply_...()` hoặc `send_response(client, request, ...)`, truyền lại `request_t` đã nhận để phản hồi mang đúng request id và log che đúng trường; các hàm này gọi `conn_send()`.
 
 **Thanh toán xong:**
 1. Client gửi `PAY|...`; `payment_handle_pay()` nhận link đã ký, client mở link bằng trình duyệt. Đơn sang `PENDING_PAYMENT`.
