@@ -589,12 +589,12 @@ status_t booking_repo_list_affected_users(sqlite3 *db, int64_t flight_id, bookin
     *ticket_count = 0;
     sqlite3_stmt *stmt = NULL;
     status_t status = db_prepare(db,
-        "SELECT u.id, u.email, COUNT(t.id) FROM tickets t "
+        "SELECT b.user_id, b.contact_email, COUNT(t.id) FROM tickets t "
         "JOIN order_items oi ON oi.id = t.order_item_id "
         "JOIN orders o ON o.id = oi.order_id "
         "JOIN bookings b ON b.id = o.booking_id "
-        "JOIN users u ON u.id = b.user_id "
-        "WHERE oi.flight_id = ?1 AND t.status = 'ISSUED' GROUP BY u.id ORDER BY u.id", &stmt,
+        "WHERE oi.flight_id = ?1 AND t.status = 'ISSUED' "
+        "GROUP BY b.user_id, b.contact_email COLLATE NOCASE ORDER BY b.user_id, MIN(b.id)", &stmt,
         "booking: list_affected_users");
     if (status != STATUS_OK) return status;
     sqlite3_bind_int64(stmt, 1, flight_id);

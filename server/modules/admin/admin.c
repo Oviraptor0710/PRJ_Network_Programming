@@ -1,3 +1,4 @@
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -59,6 +60,11 @@ static void build_message(const flight_schedule_t *flight, admin_flight_change_t
     }
 }
 
+// Một người có nhiều email liên hệ thì chiếm nhiều dòng liền nhau: chỉ dòng đầu tạo thông báo và tin PUSH
+static bool is_same_user_as_previous(const booking_affected_user_t *users, size_t i) {
+    return i > 0 && users[i].user_id == users[i - 1].user_id;
+}
+
 // Phần việc trong transaction. Lỗi ở đâu cũng trả về, người gọi ROLLBACK.
 static status_t change_in_transaction(sqlite3 *db, int64_t flight_id, admin_flight_change_t change,
                                       int64_t new_depart_at, const char *reason, int64_t now,
@@ -89,8 +95,10 @@ static status_t change_in_transaction(sqlite3 *db, int64_t flight_id, admin_flig
     snprintf(subject, sizeof(subject), "Thay đổi chuyến bay %s", flight->flight_number);
     for (size_t i = 0; i < *user_count; i++) {
         booking_affected_user_t *user = &(*users)[i];
-        status = notify_create(db, user->user_id, "FLIGHT", message, flight_id, now, &user->notification_id);
-        if (status != STATUS_OK) return status;
+        if (!is_same_user_as_previous(*users, i)) {
+            status = notify_create(db, user->user_id, "FLIGHT", message, flight_id, now, &user->notification_id);
+            if (status != STATUS_OK) return status;
+        }
         status = mailer_queue_email(db, user->email, subject, message, now);
         if (status != STATUS_OK) return status;
     }
@@ -121,6 +129,7 @@ status_t admin_change_flight(int64_t flight_id, admin_flight_change_t change, in
 
     // Chỉ gửi tin đẩy sau khi đã commit: người nhận không bao giờ thấy tin về thay đổi chưa được lưu
     for (size_t i = 0; i < user_count; i++) {
+        if (is_same_user_as_previous(users, i)) continue;
         if (push_flight(users[i].user_id, flight.flight_id, flight.flight_number, change_name(change),
                         flight.depart_at, change == ADMIN_FLIGHT_CANCEL ? 0 : new_depart_at,
                         users[i].notification_id, reason)) {
