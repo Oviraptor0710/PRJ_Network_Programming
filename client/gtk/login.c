@@ -7,6 +7,7 @@ static GtkWidget *new_user_entry, *new_email_entry, *new_phone_entry, *new_passw
 static GtkWidget *reset_email_entry, *reset_code_entry, *reset_password_entry, *reset_confirm_entry;
 static GtkWidget *login_button, *register_button, *send_code_button, *reset_button;
 static GtkWidget *forms;                        // "login", "register" hoặc "forgot"
+static GtkWidget *connection_settings;          // ô địa chỉ và cổng server
 
 // Như report_error, nhưng báo cả khi mất kết nối: chưa đăng nhập thì connection_lost không hiện gì
 static bool report_login_error(const cc_response_t *response) {
@@ -40,19 +41,49 @@ static void after_register(const cc_response_t *response, gpointer data) {
     login_with(entry_text(new_user_entry), entry_text(new_password_entry));
 }
 
-// Kết nối nếu chưa kết nối (chặn giao diện tối đa vài giây khi connect). Trả false nếu không kết nối được.
-static bool ensure_connected(void) {
-    if (cc_is_connected(app.client)) return true;
+// ---------- Kết nối trước khi gửi yêu cầu ----------
+
+typedef void (*send_fn)(void);                  // gửi yêu cầu của biểu mẫu đang mở
+
+static GtkWidget *focus_before_connect;
+
+// Khóa biểu mẫu và ô địa chỉ trong lúc kết nối: nội dung vừa kiểm tra không bị sửa, và không bấm kết nối hai lần được
+static void lock_forms(bool is_locked) {
+    if (is_locked) focus_before_connect = gtk_window_get_focus(GTK_WINDOW(app.window));
+    gtk_widget_set_sensitive(forms, !is_locked);
+    gtk_widget_set_sensitive(connection_settings, !is_locked);
+    if (!is_locked && focus_before_connect != NULL) gtk_widget_grab_focus(focus_before_connect);
+}
+
+static void connect_done(bool is_connected, gpointer data) {
+    send_fn send_request = *(send_fn *)data;
+    g_free(data);
+    lock_forms(false);
+    if (is_connected) send_request();
+    else show_toast("Không kết nối được tới server. Kiểm tra địa chỉ trong Cài đặt kết nối.", true);
+}
+
+// Gọi send_request ngay nếu đã kết nối, không thì kết nối trên luồng phụ rồi mới gọi
+static void send_when_connected(send_fn send_request) {
+    if (cc_is_connected(app.client)) {
+        send_request();
+        return;
+    }
     gint64 port = g_ascii_strtoll(entry_text(app.port_entry), NULL, 10);
     if (port < 1 || port > 65535) {
         show_toast("Cổng server không hợp lệ, hãy sửa trong Cài đặt kết nối", true);
-        return false;
+        return;
     }
-    if (cc_connect(app.client, entry_text(app.host_entry), (int)port, CLIENT_NAME) != 0) {
-        show_toast("Không kết nối được tới server. Kiểm tra địa chỉ trong Cài đặt kết nối.", true);
-        return false;
-    }
-    return true;
+    send_fn *next = g_new(send_fn, 1);          // con trỏ hàm không ép thẳng sang gpointer được
+    *next = send_request;
+    lock_forms(true);
+    connect_async(entry_text(app.host_entry), (int)port, connect_done, next);
+}
+
+// ---------- Đăng nhập và đăng ký ----------
+
+static void send_login(void) {
+    login_with(entry_text(app.user_entry), entry_text(app.password_entry));
 }
 
 static void on_login_clicked(GtkWidget *widget, gpointer data) {
@@ -61,7 +92,7 @@ static void on_login_clicked(GtkWidget *widget, gpointer data) {
         show_toast("Hãy nhập tên đăng nhập và mật khẩu", true);
         return;
     }
-    if (ensure_connected()) login_with(entry_text(app.user_entry), entry_text(app.password_entry));
+    send_when_connected(send_login);
 }
 
 // Server chỉ nhận một mật khẩu; ô nhập lại chỉ để bắt lỗi gõ nhầm ở client
@@ -72,16 +103,19 @@ static bool passwords_match(GtkWidget *password_entry, GtkWidget *confirm_entry)
     return false;
 }
 
+static void send_register(void) {
+    gtk_widget_set_sensitive(register_button, FALSE);
+    request_async(after_register, NULL, "REGISTER", entry_text(new_user_entry), entry_text(new_email_entry),
+                  entry_text(new_password_entry), entry_text(new_phone_entry), NULL);
+}
+
 static void on_register_clicked(GtkWidget *widget, gpointer data) {
     (void)widget; (void)data;
     if (entry_text(new_user_entry)[0] == '\0' || entry_text(new_email_entry)[0] == '\0') {
         show_toast("Hãy nhập tên đăng nhập và email", true);
         return;
     }
-    if (!passwords_match(new_password_entry, new_confirm_entry) || !ensure_connected()) return;
-    gtk_widget_set_sensitive(register_button, FALSE);
-    request_async(after_register, NULL, "REGISTER", entry_text(new_user_entry), entry_text(new_email_entry),
-                  entry_text(new_password_entry), entry_text(new_phone_entry), NULL);
+    if (passwords_match(new_password_entry, new_confirm_entry)) send_when_connected(send_register);
 }
 
 // ---------- Quên mật khẩu ----------
@@ -105,15 +139,18 @@ static void after_send_code(const cc_response_t *response, gpointer data) {
     gtk_widget_grab_focus(reset_code_entry);
 }
 
+static void send_code(void) {
+    gtk_widget_set_sensitive(send_code_button, FALSE);
+    request_async(after_send_code, NULL, "FORGOT_PASSWORD", entry_text(reset_email_entry), NULL);
+}
+
 static void on_send_code_clicked(GtkWidget *widget, gpointer data) {
     (void)widget; (void)data;
     if (entry_text(reset_email_entry)[0] == '\0') {
         show_toast("Hãy nhập email đã đăng ký", true);
         return;
     }
-    if (!ensure_connected()) return;
-    gtk_widget_set_sensitive(send_code_button, FALSE);
-    request_async(after_send_code, NULL, "FORGOT_PASSWORD", entry_text(reset_email_entry), NULL);
+    send_when_connected(send_code);
 }
 
 static void after_reset(const cc_response_t *response, gpointer data) {
@@ -127,16 +164,19 @@ static void after_reset(const cc_response_t *response, gpointer data) {
     show_toast("Đã đổi mật khẩu, hãy đăng nhập lại", false);
 }
 
+static void send_reset(void) {
+    gtk_widget_set_sensitive(reset_button, FALSE);
+    request_async(after_reset, NULL, "RESET_PASSWORD", entry_text(reset_email_entry), entry_text(reset_code_entry),
+                  entry_text(reset_password_entry), NULL);
+}
+
 static void on_reset_clicked(GtkWidget *widget, gpointer data) {
     (void)widget; (void)data;
     if (entry_text(reset_email_entry)[0] == '\0' || entry_text(reset_code_entry)[0] == '\0') {
         show_toast("Hãy nhập email và mã đã nhận", true);
         return;
     }
-    if (!passwords_match(reset_password_entry, reset_confirm_entry) || !ensure_connected()) return;
-    gtk_widget_set_sensitive(reset_button, FALSE);
-    request_async(after_reset, NULL, "RESET_PASSWORD", entry_text(reset_email_entry), entry_text(reset_code_entry),
-                  entry_text(reset_password_entry), NULL);
+    if (passwords_match(reset_password_entry, reset_confirm_entry)) send_when_connected(send_reset);
 }
 
 static GtkWidget *entry_with(const char *text) {
@@ -261,7 +301,8 @@ GtkWidget *build_login_page(void) {
     gtk_stack_add_named(GTK_STACK(forms), build_forgot_form(), "forgot");   // không có tiêu đề nên không hiện trên thanh chuyển
 
     pack(card, forms);
-    pack(card, build_connection_settings());
+    connection_settings = build_connection_settings();
+    pack(card, connection_settings);
     GtkWidget *side = box_new(GTK_ORIENTATION_VERTICAL, 0, NULL);
     pack_fill(side, card);
     GtkWidget *side_scroll = scrolled(side);          // cửa sổ thấp thì cuộn được tới nút đăng ký

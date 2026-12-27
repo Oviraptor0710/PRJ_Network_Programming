@@ -18,7 +18,7 @@ typedef struct {
     GtkWidget *pages;              // các trang trong "main": search, booking, payment, orders, notify, admin
     bool is_admin;
     bool is_reconnecting;          // đang chạy cc_reconnect trên luồng phụ
-    int running_requests;          // số yêu cầu đang chạy trên luồng phụ
+    int running_requests;          // số yêu cầu và lần kết nối đang chạy trên luồng phụ
     char username[64];             // rỗng khi chưa đăng nhập
     char email[256], phone[32];    // của tài khoản, để điền sẵn khi đặt vé; phone có thể rỗng
     char title[TITLE_SIZE], full_name[FULL_NAME_SIZE], birth_date[DATE_SIZE], identity_number[IDENTITY_NUMBER_SIZE];
@@ -131,6 +131,9 @@ typedef void (*done_fn)(const cc_response_t *response, gpointer data);
 void request_start(done_fn done, gpointer data, const char *command, const char *const args[], size_t count);
 // Như request_start, đối số liệt kê và kết thúc bằng NULL
 void request_async(done_fn done, gpointer data, const char *command, ...) G_GNUC_NULL_TERMINATED;
+// Kết nối tới server trên luồng phụ rồi gọi done trên luồng giao diện. Mỗi lúc chỉ một lần kết nối: nơi gọi khóa nút trong khi chờ.
+typedef void (*connected_fn)(bool is_connected, gpointer data);
+void connect_async(const char *host, int port, connected_fn done, gpointer data);
 // Phản hồi lỗi: báo người dùng bằng text của server; trả true nếu là lỗi
 bool report_error(const cc_response_t *response);
 

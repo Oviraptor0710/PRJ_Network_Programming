@@ -696,6 +696,44 @@ void request_async(done_fn done, gpointer data, const char *command, ...) {
     g_ptr_array_free(args, TRUE);
 }
 
+// ---------- Kết nối tới server ----------
+
+typedef struct {
+    char *host;
+    int port;
+    connected_fn done;
+    gpointer data;
+    bool is_connected;
+} connect_job_t;
+
+static gboolean connect_finished(gpointer pointer) {
+    connect_job_t *job = pointer;
+    app.running_requests--;
+    job->done(job->is_connected, job->data);
+    g_free(job->host);
+    g_free(job);
+    return G_SOURCE_REMOVE;
+}
+
+static gpointer connect_thread(gpointer pointer) {
+    connect_job_t *job = pointer;
+    job->is_connected = cc_connect(app.client, job->host, job->port, CLIENT_NAME) == 0;
+    g_idle_add(connect_finished, job);
+    return NULL;
+}
+
+void connect_async(const char *host, int port, connected_fn done, gpointer data) {
+    connect_job_t *job = g_new0(connect_job_t, 1);
+    job->host = g_strdup(host);
+    job->port = port;
+    job->done = done;
+    job->data = data;
+    app.running_requests++;
+    g_thread_unref(g_thread_new("connect", connect_thread, job));
+}
+
+// ---------- Phản hồi lỗi ----------
+
 bool report_error(const cc_response_t *response) {
     if (response->code == 0) return true;   // mất kết nối: connection_lost đã báo
     if (response->code < 200) return false;
