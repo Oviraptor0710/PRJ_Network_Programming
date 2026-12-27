@@ -7,9 +7,8 @@
 #include <arpa/inet.h>
 #include <sys/socket.h>
 #include "client_core.h"
-#include "discovery.h"
 
-// Kiểm thử client_core: định dạng giờ, tiền, vé HTML, tự kết nối lại (cc_reconnect) và cc_discover với server UDP thật (discovery_start) qua loopback.
+// Kiểm thử client_core: định dạng giờ, tiền, vé HTML và tự kết nối lại (cc_reconnect).
 // Chạy từ thư mục gốc của dự án: make test
 
 static int failures = 0;
@@ -75,21 +74,6 @@ static void test_ticket_html(void) {
     response.code = 223;
     check_true("phản hồi lỗi không dựng được vé", cc_ticket_to_html(&response, html, sizeof(html)) == -1);
     free(response.head.buffer);
-}
-
-// Server UDP thật (thread của discovery_start) và cc_discover qua loopback
-static void test_discovery_roundtrip(void) {
-    if (discovery_start(45678, 5599) != 0) {
-        printf("FAIL không mở được cổng UDP thử\n");
-        failures++;
-        return;
-    }
-    char host[64] = "";
-    int port = 0;
-    check_true("cc_discover tìm thấy server", cc_discover("127.0.0.1", 45678, 1000, host, sizeof(host), &port) == 0);
-    check_text("địa chỉ server", host, "127.0.0.1");
-    check_true("cổng TCP server báo", port == 5599);
-    check_true("không có ai trả lời thì thất bại", cc_discover("127.0.0.1", 45679, 300, host, sizeof(host), &port) == -1);
 }
 
 // ---------- Tự kết nối lại: server giả trả lời theo kịch bản rồi ngắt kết nối ----------
@@ -185,7 +169,6 @@ static void test_reconnect(void) {
 int main(void) {
     test_format();
     test_ticket_html();
-    test_discovery_roundtrip();
     test_reconnect();
     if (failures == 0) printf("test_client_core: tất cả đạt\n");
     return failures == 0 ? 0 : 1;

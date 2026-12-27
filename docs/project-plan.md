@@ -71,7 +71,7 @@ Server là modular monolith: một module nền tảng `core/` (mạng, ghép b�
 | Giao thức ứng dụng | Lệnh dạng text, mã phản hồi số, tin server chủ động gửi, làm việc theo phiên | Chương 4.3 (giao thức chat) |
 | IPN/Return URL | Phân tích HTTP request, trả HTTP response | Chương 4.2.1; `4-Chap4/http_server.c`, `spikes/ipn_ping` |
 | SMTP gửi vé, HTTPS tới VNPAY | `getaddrinfo`, `SSL_CTX_new`, `SSL_new`, `SSL_set_fd`, `SSL_connect`, `SSL_write`, `SSL_read`, `SSL_shutdown` | Chương 2.2, 5.1, 4.2 (giao thức text kiểu POP3/SMTP) |
-| Tìm server trong LAN (nâng cao) | UDP `sendto`/`recvfrom`; thêm `SO_BROADCAST` | Chương 2.4; `2-Chap2/udp_sender.c`, `udp_receiver.c`. `SO_BROADCAST` thuộc buổi 12 trong đề cương, chưa có trong lecture note hiện tại — nếu nhóm muốn bám sát tài liệu đã phát thì bỏ #30. |
+| Tìm server trong LAN (nâng cao; đã bỏ, xem ADR-012) | UDP `sendto`/`recvfrom`; thêm `SO_BROADCAST` | Chương 2.4; `2-Chap2/udp_sender.c`, `udp_receiver.c`. `SO_BROADCAST` thuộc buổi 12 trong đề cương, chưa có trong lecture note hiện tại — nếu nhóm muốn bám sát tài liệu đã phát thì bỏ #30. |
 
 Ngoài phần mạng: SQLite cho dữ liệu, OpenSSL `HMAC`/`RAND_bytes`/`PKCS5_PBKDF2_HMAC` cho chữ ký VNPAY và băm mật khẩu, GTK 3 cho giao diện.
 
@@ -100,7 +100,7 @@ Ngoài phần mạng: SQLite cho dữ liệu, OpenSSL `HMAC`/`RAND_bytes`/`PKCS5
 | | Thành viên A — server | Thành viên B — client và dữ liệu | Cùng làm |
 |---|---|---|---|
 | Tuần 1 | Server đa luồng, framing, log, xác thực, HTTP IPN, giữ ghế, đơn | Client dòng lệnh, dữ liệu mẫu, tìm kiếm, so sánh, khung GTK | Chốt giao thức (10/12); kiểm thử cuối tuần |
-| Tuần 2 | Luồng nền, VNPAY (URL, IPN, querydr), thông báo, hủy/hoàn tiền, đổi vé | Vé điện tử + email, xem/in vé, màn hình GTK, UDP discovery | Kiểm thử tổng thể, tài liệu demo |
+| Tuần 2 | Luồng nền, VNPAY (URL, IPN, querydr), thông báo, hủy/hoàn tiền, đổi vé | Vé điện tử + email, xem/in vé, màn hình GTK, UDP discovery (đã bỏ, ADR-012) | Kiểm thử tổng thể, tài liệu demo |
 
 Đây là cách chia ban đầu, không khóa quyền sửa file. Mọi thay đổi giao thức hoặc lược đồ CSDL phải được người còn lại xem qua trước khi merge.
 
@@ -153,7 +153,7 @@ Mỗi commit có một mục đích rõ ràng, build được và có cách ki�
 | 27 | 20–21/12 | A | feat(ticket): cancel by rules and track refunds | Hủy đúng quy tắc; gửi refund sandbox; trạng thái đang xử lý/đã hoàn/bị từ chối. |
 | 28 | 21/12 | A | feat(ticket): exchange tickets with fare difference | Báo giá đổi; giá cao hơn thì thanh toán chênh lệch qua VNPAY; cập nhật ghế/vé. |
 | 29 | 21/12 | B | feat(ui): show order states, tickets and notifications | PENDING/VERIFYING/PAID rõ ràng; xem/hủy/đổi/in vé; hộp thông báo. |
-| 30 | 21/12 | B | feat(discovery): locate server by UDP broadcast | Client tự tìm địa chỉ server trong LAN, không cần nhập IP. |
+| 30 | 21/12 | B | feat(discovery): locate server by UDP broadcast | Client tự tìm địa chỉ server trong LAN, không cần nhập IP. **Đã bỏ**, xem ADR-012. |
 | 31 | 22/12 | A+B | test(integration): verify full business and payment edge cases | Đặt, trả tiền, IPN lặp/muộn, querydr, hủy, đổi, hoàn tiền, thông báo, nhiều client. |
 | 32 | 23/12 | A+B | docs(demo): prepare run guide and demonstration script | Hướng dẫn build/chạy, dữ liệu demo, sơ đồ kiến trúc, kịch bản trình bày. |
 
@@ -161,7 +161,7 @@ Mỗi commit có một mục đích rõ ràng, build được và có cách ki�
 
 ### Thứ tự cắt giảm nếu trễ
 
-1. Bỏ UDP discovery (#30); client nhập IP server.
+1. Bỏ UDP discovery (#30); client nhập IP server. (Đã bỏ, xem ADR-012.)
 2. Đổi vé chỉ cho phép chuyến cùng giá hoặc rẻ hơn (bỏ thanh toán chênh lệch ở #28).
 3. Nếu merchant chưa được cấp quyền refund trên sandbox: dừng ở trạng thái “đã gửi yêu cầu hoàn tiền” và ghi rõ trong demo, không giả kết quả.
 
@@ -181,7 +181,7 @@ Không cắt: framing, log, IPN idempotent, querydr, tin PUSH, giao diện cho c
 | Quản lý vé (3) | 24, 27, 28 | Xem chi tiết, hủy, đổi, in; trạng thái hoàn tiền rõ ràng. |
 | Thông báo chuyến bay (3) | 25 | Admin đổi lịch/trễ/hủy; người có vé nhận ngay hoặc sau khi đăng nhập. |
 | Giao diện (3) | 17, 26, 29 | Mọi luồng chính làm được trên GTK, không phải gõ lệnh. |
-| Tính năng nâng cao (5) | 15, 19, 30, 21/23 | Chọn ghế theo sơ đồ; tìm server bằng UDP broadcast; server đa luồng có quy tắc khóa rõ ràng, kiểm chứng bằng ThreadSanitizer; SMTP và HTTPS tự cài trên socket + OpenSSL; IPN idempotent và đối soát. |
+| Tính năng nâng cao (5) | 15, 19, 21/23 | Chọn ghế theo sơ đồ; server đa luồng có quy tắc khóa rõ ràng, kiểm chứng bằng ThreadSanitizer; SMTP và HTTPS tự cài trên socket + OpenSSL; IPN idempotent và đối soát. |
 
 ## 8. Cách làm việc và kiểm thử
 
