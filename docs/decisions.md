@@ -158,13 +158,15 @@ Kiểm thử thanh toán: test đơn vị và `tests/integration.sh` tự ký IP
 
 **Hệ quả.** Một đường TLS (`core/tls_conn.c`) dùng chung cho cả SMTP và VNPAY. Phụ thuộc Gmail; nếu bị chặn khi demo thì hàng đợi `email_outbox` vẫn giữ email để gửi lại.
 
-## ADR-012. Tìm server trong LAN bằng UDP
+## ADR-012. Tìm server trong LAN bằng UDP (đã bỏ)
 
 **Bối cảnh.** Plan có commit #30 (tìm server bằng UDP broadcast) là tính năng nâng cao; `SO_BROADCAST` chưa có trong lecture note hiện tại.
 
 **Quyết định.** Để **cuối cùng**, chỉ làm khi mọi yêu cầu chấm điểm chính đã xong và đã kiểm thử. Client luôn cho nhập địa chỉ server bằng tay.
 
 **Hệ quả.** Không rủi ro cho phần chính. Nếu bỏ, không mất điểm của các mục bắt buộc.
+
+**Cập nhật 27/12/2026: đã làm, rồi bỏ khỏi mã nguồn.** Client kết nối TCP thẳng tới địa chỉ server đặt sẵn, hoặc địa chỉ người dùng nhập. Các máy nối với nhau qua Tailscale, nơi tin broadcast không đi qua, nên tìm server bằng UDP không còn tác dụng. Đổi lại, khi server chuyển sang máy khác thì phải nhập địa chỉ mới hoặc sửa địa chỉ mặc định trong hai client.
 
 ## ADR-013. Dữ liệu mẫu
 

@@ -341,22 +341,13 @@ static bool run_line(char *line) {
 
 // ---------- Khởi động ----------
 
-// Cổng UDP tìm server: DISCOVERY_PORT nếu có (kiểm thử), mặc định CC_DISCOVERY_PORT. DISCOVERY_BROADCAST đổi địa chỉ
-// broadcast (ví dụ 127.0.0.1 khi chạy thử trên một máy).
-static int discovery_port(void) {
-    const char *text = getenv("DISCOVERY_PORT");
-    int value = text == NULL ? 0 : atoi(text);
-    return value > 0 && value <= 65535 ? value : CC_DISCOVERY_PORT;
-}
-
 int main(int argc, char *argv[]) {
     interactive = isatty(STDIN_FILENO);
     char host[64] = "100.105.66.120";
     int port = CC_DEFAULT_PORT;
 
     if (argc >= 2 && strcmp(argv[1], "--help") == 0) {
-        printf("Cách dùng: %s [host [cổng]]\n  Không có host: tìm server trong LAN bằng UDP (cổng %d, đổi bằng DISCOVERY_PORT), không thấy thì dùng 127.0.0.1:%d\n",
-               argv[0], discovery_port(), CC_DEFAULT_PORT);
+        printf("Cách dùng: %s [host [cổng]]\n  Không có host: dùng %s:%d\n", argv[0], host, port);
         return 0;
     }
     if (argc >= 2) {
@@ -366,12 +357,6 @@ int main(int argc, char *argv[]) {
             fprintf(stderr, "Cổng không hợp lệ: %s\n", argv[2]);
             return 1;
         }
-    }
-    else if (cc_discover(getenv("DISCOVERY_BROADCAST"), discovery_port(), 1500, host, sizeof(host), &port) == 0) {
-        printf("Tìm thấy server ở %s:%d\n", host, port);
-    }
-    else {
-        printf("Không tìm thấy server bằng UDP, dùng %s:%d\n", host, port);
     }
 
     client = cc_create(on_push, on_closed, NULL);

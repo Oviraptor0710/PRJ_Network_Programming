@@ -361,7 +361,7 @@ def free_port():
 def start_server(db_path, log_path):
     port, http_port = free_port(), free_port()
     env = {key: value for key, value in os.environ.items() if not key.startswith("SMTP_")}
-    env.update(DB_PATH=db_path, LOG_FILE=log_path, DISCOVERY_PORT="0", HOLD_SECONDS="900", HTTP_PORT=str(http_port),
+    env.update(DB_PATH=db_path, LOG_FILE=log_path, HOLD_SECONDS="900", HTTP_PORT=str(http_port),
                VNPAY_TMN_CODE=VNPAY_TMN_CODE, VNPAY_HASH_SECRET=VNPAY_HASH_SECRET,
                VNPAY_RETURN_URL="http://localhost:%d/vnpay/return" % http_port,
                VNPAY_QUERY_URL="http://127.0.0.1:1/query", VNPAY_REFUND_URL="http://127.0.0.1:1/refund")

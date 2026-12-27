@@ -139,22 +139,6 @@ static void on_reset_clicked(GtkWidget *widget, gpointer data) {
                   entry_text(reset_password_entry), NULL);
 }
 
-static void on_discover_clicked(GtkButton *button, gpointer data) {
-    (void)button; (void)data;
-    char host[64];
-    int port = 0;
-    if (cc_discover(g_getenv("DISCOVERY_BROADCAST"), CC_DISCOVERY_PORT, 1500, host, sizeof(host), &port) == 0) {
-        gtk_entry_set_text(GTK_ENTRY(app.host_entry), host);
-        char port_text[8];
-        snprintf(port_text, sizeof(port_text), "%d", port);
-        gtk_entry_set_text(GTK_ENTRY(app.port_entry), port_text);
-        show_toast("Đã tìm thấy server", false);
-    }
-    else {
-        show_toast("Không tìm thấy server trong mạng, hãy nhập địa chỉ", true);
-    }
-}
-
 static GtkWidget *entry_with(const char *text) {
     GtkWidget *entry = gtk_entry_new();
     gtk_entry_set_text(GTK_ENTRY(entry), text);
@@ -188,17 +172,14 @@ static GtkWidget *password_entry_new(GCallback on_activate) {
 
 static GtkWidget *build_connection_settings(void) {
     GtkWidget *expander = gtk_expander_new("Cài đặt kết nối");
-    GtkWidget *box = box_new(GTK_ORIENTATION_VERTICAL, 10, NULL);
-    gtk_widget_set_margin_top(box, 10);
     GtkWidget *row = box_new(GTK_ORIENTATION_HORIZONTAL, 10, NULL);
+    gtk_widget_set_margin_top(row, 10);
     app.host_entry = entry_with("100.105.66.120");
     app.port_entry = entry_with("5500");
     gtk_entry_set_width_chars(GTK_ENTRY(app.port_entry), 7);
     pack_fill(row, field("Địa chỉ server", app.host_entry));
     pack(row, field("Cổng", app.port_entry));
-    pack(box, row);
-    pack(box, action_button("Tìm server trong mạng LAN", "plain", G_CALLBACK(on_discover_clicked), NULL));
-    gtk_container_add(GTK_CONTAINER(expander), box);
+    gtk_container_add(GTK_CONTAINER(expander), row);
     return expander;
 }
 
