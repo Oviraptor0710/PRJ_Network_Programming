@@ -343,7 +343,7 @@ static bool run_line(char *line) {
 
 int main(int argc, char *argv[]) {
     interactive = isatty(STDIN_FILENO);
-    char host[64] = "100.105.66.120";
+    char host[64] = CC_DEFAULT_HOST;
     int port = CC_DEFAULT_PORT;
 
     if (argc >= 2 && strcmp(argv[1], "--help") == 0) {

@@ -174,8 +174,10 @@ static GtkWidget *build_connection_settings(void) {
     GtkWidget *expander = gtk_expander_new("Cài đặt kết nối");
     GtkWidget *row = box_new(GTK_ORIENTATION_HORIZONTAL, 10, NULL);
     gtk_widget_set_margin_top(row, 10);
-    app.host_entry = entry_with("100.105.66.120");
-    app.port_entry = entry_with("5500");
+    char port_text[8];
+    snprintf(port_text, sizeof(port_text), "%d", CC_DEFAULT_PORT);
+    app.host_entry = entry_with(CC_DEFAULT_HOST);
+    app.port_entry = entry_with(port_text);
     gtk_entry_set_width_chars(GTK_ENTRY(app.port_entry), 7);
     pack_fill(row, field("Địa chỉ server", app.host_entry));
     pack(row, field("Cổng", app.port_entry));
