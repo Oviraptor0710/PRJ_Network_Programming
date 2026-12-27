@@ -72,12 +72,13 @@ db:
 	sqlite3 build/flight.db < db/schema.sql
 	sqlite3 build/flight.db < db/seed.sql
 
-test: build/test_log build/test_auth build/test_tickets build/test_payment build/test_notify build/test_push build/test_admin build/test_expire build/test_tls build/test_https build/test_settle build/test_query build/test_ipn build/test_refund build/test_mailer build/test_client_core
+test: build/test_log build/test_auth build/test_tickets build/test_payment build/test_notify build/test_conn build/test_push build/test_admin build/test_expire build/test_tls build/test_https build/test_settle build/test_query build/test_ipn build/test_refund build/test_mailer build/test_client_core
 	./build/test_log
 	./build/test_auth
 	./build/test_tickets
 	./build/test_payment
 	./build/test_notify
+	./build/test_conn
 	./build/test_push
 	./build/test_admin
 	./build/test_expire
@@ -116,6 +117,11 @@ build/test_payment: tests/test_payment.c tests/fixture.h $(SRC) $(HDR) db/schema
 build/test_notify: tests/test_notify.c $(SRC) $(HDR) db/schema.sql
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_notify.c $(TEST_SRC) -o build/test_notify $(LDLIBS)
+
+# Kiểm thử khóa gửi: phản hồi nhiều dòng và tin PUSH từ hai luồng không chen nhau
+build/test_conn: tests/test_conn.c server/core/conn.c server/core/conn.h server/core/log.c server/core/log.h
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_conn.c server/core/conn.c server/core/log.c -o build/test_conn
 
 # Kiểm thử các tin PUSH trên socket thật và database tạo từ db/schema.sql; chạy từ thư mục gốc dự án
 build/test_push: tests/test_push.c $(SRC) $(HDR) db/schema.sql
