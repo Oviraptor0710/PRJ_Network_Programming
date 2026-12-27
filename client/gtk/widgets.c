@@ -139,6 +139,12 @@ GtkWidget *wrap_label(const char *text, const char *css_class) {
     return label;
 }
 
+GtkWidget *pill(const char *text, const char *kind) {
+    GtkWidget *label = add_class(gtk_label_new(text), "pill");
+    gtk_widget_set_valign(label, GTK_ALIGN_CENTER);
+    return add_class(label, kind);
+}
+
 GdkPixbuf *icon_pixbuf(const char *name, int size, const char *hex_color) {
     char *path = g_strdup_printf("/vn/edu/flightbooking/icons/%s.svg", name);
     GBytes *bytes = g_resources_lookup_data(path, G_RESOURCE_LOOKUP_FLAGS_NONE, NULL);

@@ -47,6 +47,7 @@ GtkWidget *add_class(GtkWidget *widget, const char *css_class);   // trả lại
 void set_class(GtkWidget *widget, const char *css_class, bool is_on);
 GtkWidget *text_label(const char *text, const char *css_class);   // nhãn canh trái
 GtkWidget *wrap_label(const char *text, const char *css_class);   // nhãn canh trái, tự xuống dòng
+GtkWidget *pill(const char *text, const char *kind);               // nhãn trạng thái bo tròn; kind: "ok", "wait", "bad" hoặc NULL
 // Biểu tượng SVG Phosphor nhúng trong GResource (client/gtk/assets/icons/<name>.svg), tô đúng mã màu hex_color
 GdkPixbuf *icon_pixbuf(const char *name, int size, const char *hex_color);
 GtkWidget *svg_icon(const char *name, int size, const char *hex_color);
@@ -148,7 +149,7 @@ GtkWidget *build_payment_page(void);            // payment.c
 void reset_payment(void);
 void open_payment(const char *order_id);
 void refresh_payment(void);                     // hỏi lại trạng thái đơn đang mở (sau khi kết nối lại)
-GtkWidget *build_tickets_page(void);            // tickets.c
+GtkWidget *build_tickets_page(void);            // tickets.c, ticket_card.c, ticket_change.c
 void refresh_bookings(void);
 void select_booking(const char *code);          // mở trang "Đơn của tôi" ở đặt chỗ này
 GtkWidget *build_notify_page(void);             // notify.c
