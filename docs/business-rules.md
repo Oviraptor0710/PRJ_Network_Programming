@@ -148,7 +148,7 @@ ISSUED ──yêu cầu hủy──► CANCEL_REQUESTED ──gửi lệnh hoàn
 | Hủy chuyến | `CANCELLED` | Như trên |
 
 - Sự kiện được tạo bằng lệnh quản trị (admin) để demo.
-- Mọi hành khách có vé `ISSUED` trên chuyến đó nhận: tin đẩy `PUSH|FLIGHT|…` nếu đang online, thông báo lưu trong ứng dụng (xem khi đăng nhập lại), và email.
+- Mọi hành khách có vé `ISSUED` trên chuyến đó nhận: tin đẩy `PUSH|FLIGHT|…` nếu đang online, thông báo lưu trong ứng dụng (xem khi đăng nhập lại), và email gửi tới email liên hệ của đặt chỗ.
 - Hủy/đổi do hãng không áp dụng hạn chót ở mục 4.1, miễn là trước giờ khởi hành mới.
 
 ## 6. Thay đổi so với bản plan đầu tiên
