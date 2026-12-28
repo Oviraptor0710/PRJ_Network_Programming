@@ -114,7 +114,7 @@ void booking_from_row(const cc_response_t *response, size_t row, booking_row_t *
     booking->cancelled_ticket_count = to_number(cc_row_field(response, row, 13));
 }
 
-// <số vé>|<họ tên>|<số hiệu>|<from>|<to>|<giờ đi>|<ghế>|<hạng>|<trạng thái>|<giá>
+// <số vé>|<họ tên>|<số hiệu>|<from>|<to>|<giờ đi>|<ghế>|<hạng>|<trạng thái>|<giá>|<hủy được>
 void ticket_from_row(const cc_response_t *response, size_t row, ticket_row_t *ticket) {
     COPY(ticket->number, cc_row_field(response, row, 0));
     COPY(ticket->passenger, cc_row_field(response, row, 1));
@@ -126,6 +126,7 @@ void ticket_from_row(const cc_response_t *response, size_t row, ticket_row_t *ti
     COPY(ticket->seat_class, cc_row_field(response, row, 7));
     COPY(ticket->status, cc_row_field(response, row, 8));
     COPY(ticket->price, cc_row_field(response, row, 9));
+    ticket->can_cancel = strcmp(cc_row_field(response, row, 10), "1") == 0;
 }
 
 // OK|<số vé>|<mã đặt chỗ>|<họ tên>|<số giấy tờ>|<tên hãng>|<số hiệu>|<from>|<to>|<giờ đi>|<giờ đến>|<ghế>|<hạng>|<giá>|
@@ -173,11 +174,12 @@ const char *change_order_id(const cc_response_t *response) {
 
 // ---------- Thông báo ----------
 
-// <notification id>|<loại>|<giờ tạo>|<đã đọc 0/1>|<nội dung>
+// <notification id>|<loại>|<giờ tạo>|<đã đọc 0/1>|<nội dung>|[mã đặt chỗ]
 void notification_from_row(const cc_response_t *response, size_t row, notification_row_t *notification) {
     COPY(notification->id, cc_row_field(response, row, 0));
     COPY(notification->kind, cc_row_field(response, row, 1));
     notification->created_at = to_number(cc_row_field(response, row, 2));
     notification->is_unread = strcmp(cc_row_field(response, row, 3), "1") != 0;
     COPY(notification->message, cc_row_field(response, row, 4));
+    COPY(notification->booking_code, cc_row_field(response, row, 5));
 }

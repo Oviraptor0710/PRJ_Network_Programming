@@ -7,7 +7,8 @@
 
 // ---------- Báo cho người dùng ----------
 
-static GtkWidget *toast_revealer, *toast_box, *toast_label;
+static GtkWidget *toast_revealer, *toast_box, *toast_label, *toast_view;
+static void (*toast_view_action)(void);
 static guint toast_timer;
 
 static gboolean hide_toast(gpointer unused) {
@@ -23,7 +24,18 @@ static void on_toast_closed(GtkButton *button, gpointer data) {
     hide_toast(NULL);
 }
 
+static void on_toast_view(GtkButton *button, gpointer data) {
+    on_toast_closed(button, data);
+    if (toast_view_action != NULL) toast_view_action();
+}
+
 void show_toast(const char *text, bool is_error) {
+    show_toast_with_view(text, is_error, NULL);
+}
+
+void show_toast_with_view(const char *text, bool is_error, void (*view)(void)) {
+    toast_view_action = view;
+    gtk_widget_set_visible(toast_view, view != NULL);
     gtk_label_set_text(GTK_LABEL(toast_label), text);
     set_class(toast_box, "error", is_error);
     gtk_revealer_set_reveal_child(GTK_REVEALER(toast_revealer), TRUE);
@@ -39,6 +51,9 @@ GtkWidget *build_toast(void) {
     toast_label = wrap_label("", NULL);
     gtk_label_set_max_width_chars(GTK_LABEL(toast_label), 80);
     pack(toast_box, toast_label);
+    toast_view = action_button("Xem", "toast-view", G_CALLBACK(on_toast_view), NULL);
+    gtk_widget_set_no_show_all(toast_view, TRUE);
+    pack(toast_box, toast_view);
     GtkWidget *close = gtk_button_new();
     gtk_container_add(GTK_CONTAINER(close), svg_icon("x", 16, "#ffffff"));
     gtk_widget_set_tooltip_text(close, "Đóng");
@@ -55,8 +70,31 @@ static void on_dialog_closed(GtkButton *button, gpointer dialog) {
     gtk_dialog_response(GTK_DIALOG(dialog), GTK_RESPONSE_CANCEL);
 }
 
+static void on_window_pressed(GtkGestureMultiPress *gesture, int press_count, double x, double y, gpointer window) {
+    (void)gesture; (void)press_count; (void)x; (void)y;
+    gtk_window_set_focus_visible(GTK_WINDOW(window), FALSE);
+}
+
+static gboolean on_window_key(GtkWidget *window, GdkEventKey *event, gpointer data) {
+    (void)event; (void)data;
+    gtk_window_set_focus_visible(GTK_WINDOW(window), TRUE);
+    return GDK_EVENT_PROPAGATE;
+}
+
+void show_focus_for_keyboard_only(GtkWidget *window) {
+    // CAPTURE: cửa sổ biết cú bấm trước nút bên trong, kể cả khi nút nhận luôn cú bấm đó
+    GtkGesture *press = gtk_gesture_multi_press_new(window);
+    gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(press), GTK_PHASE_CAPTURE);
+    gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(press), 0);     // mọi nút chuột
+    g_signal_connect(press, "pressed", G_CALLBACK(on_window_pressed), window);
+    g_object_set_data_full(G_OBJECT(window), "focus-press", press, g_object_unref);
+    g_signal_connect(window, "key-press-event", G_CALLBACK(on_window_key), NULL);
+    gtk_window_set_focus_visible(GTK_WINDOW(window), FALSE);
+}
+
 GtkWidget *dialog_new(const char *title) {
     GtkWidget *dialog = add_class(gtk_dialog_new(), "app-dialog");
+    show_focus_for_keyboard_only(dialog);
     gtk_window_set_title(GTK_WINDOW(dialog), title);
     gtk_window_set_transient_for(GTK_WINDOW(dialog), GTK_WINDOW(app.window));
     gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
@@ -163,6 +201,29 @@ GtkWidget *combo_new(void) {
 
 const char *combo_text(GtkWidget *combo) {
     return gtk_combo_box_get_active_id(GTK_COMBO_BOX(combo));
+}
+
+void show_password(GtkWidget *entry, bool is_shown) {
+    gtk_entry_set_visibility(GTK_ENTRY(entry), is_shown);
+    GdkPixbuf *eye = icon_pixbuf(is_shown ? "eye-slash" : "eye", 18, "#64748b");
+    if (eye != NULL) {
+        gtk_entry_set_icon_from_pixbuf(GTK_ENTRY(entry), GTK_ENTRY_ICON_SECONDARY, eye);
+        g_object_unref(eye);
+    }
+    gtk_entry_set_icon_tooltip_text(GTK_ENTRY(entry), GTK_ENTRY_ICON_SECONDARY, is_shown ? "Giấu mật khẩu" : "Hiện mật khẩu");
+}
+
+static void on_eye_clicked(GtkEntry *entry, GtkEntryIconPosition position, GdkEvent *event, gpointer data) {
+    (void)position; (void)event; (void)data;
+    show_password(GTK_WIDGET(entry), !gtk_entry_get_visibility(entry));
+}
+
+GtkWidget *password_entry_new(void) {
+    GtkWidget *entry = gtk_entry_new();
+    show_password(entry, false);   // mặc định không hiện mật khẩu (protocol.md mục 11.1)
+    g_signal_connect(entry, "icon-press", G_CALLBACK(on_eye_clicked), NULL);
+    gtk_entry_set_input_purpose(GTK_ENTRY(entry), GTK_INPUT_PURPOSE_PASSWORD);
+    return entry;
 }
 
 GtkWidget *code_entry_new(void) {

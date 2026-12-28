@@ -62,6 +62,8 @@ Kịch bản `recovery` chạy 200 client (đổi bằng `--base-clients`), tăn
 
 `make db` xóa `build/flight.db` rồi tạo lại, nên tài khoản và vé đã có sẽ mất. Chạy lại `make db` khi `db/schema.sql` thay đổi hoặc khi chuyến bay mẫu đã hết hạn (60 ngày).
 
+Muốn có sẵn người dùng và lịch sử đặt vé để demo, tắt server rồi chạy `make demo-data` (cần python3). Lệnh này chỉ thêm, không xóa dữ liệu cũ; xem [docs/sample-data.md](docs/sample-data.md) mục 7.
+
 Sao lưu database có sẵn tài khoản và vé demo (dùng `.backup` thay cho `cp`, vì dữ liệu mới có thể còn nằm trong file `-wal`):
 
 ```bash

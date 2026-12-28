@@ -107,6 +107,7 @@ static void create_fixture(void) {
     add_order(db, ORDER_PENDING, ME, "BOOKING", "PENDING_PAYMENT", 1000000, now + 900);
     add_order(db, ORDER_PAID, ME, "BOOKING", "PAID", 1000000, now + 900);
     add_order(db, ORDER_EXPIRED, ME, "BOOKING", "EXPIRED", 1000000, now - 10);
+    run_sql(db, "UPDATE orders SET updated_at = hold_expires_at WHERE id = 4");   // hết hạn chứ không phải khách tự hủy
     add_order(db, ORDER_PAST_HOLD, ME, "BOOKING", "HOLD", 1000000, now - 10);
     add_order(db, ORDER_VERIFYING, ME, "BOOKING", "VERIFYING", 1000000, now - 10);
     add_order(db, ORDER_OTHER, OTHER_USER, "BOOKING", "HOLD", 1000000, now + 900);
@@ -238,6 +239,50 @@ static void test_pay(void) {
     check_status("pay: không tồn tại", payment_create_link(ME, 9999, "1.2.3.4", &link), STATUS_ORDER_NOT_FOUND);
 }
 
+// Khách tự hủy đơn chưa trả tiền. Chạy sau test_pay: ORDER_HOLD, ORDER_PENDING, ORDER_CHANGE đều đã có link.
+static void test_cancel_order(void) {
+    char state[ORDER_STATUS_SIZE];
+    check_status("cancel_order: đơn người khác", booking_cancel_order(ME, ORDER_OTHER), STATUS_ORDER_NOT_FOUND);
+    check_status("cancel_order: không tồn tại", booking_cancel_order(ME, 9999), STATUS_ORDER_NOT_FOUND);
+    check_status("cancel_order: đơn PAID", booking_cancel_order(ME, ORDER_PAID), STATUS_ORDER_STATE_INVALID);
+    check_status("cancel_order: đơn VERIFYING", booking_cancel_order(ME, ORDER_VERIFYING), STATUS_ORDER_STATE_INVALID);
+    check_status("cancel_order: đơn EXPIRED", booking_cancel_order(ME, ORDER_EXPIRED), STATUS_ORDER_EXPIRED);
+    check_status("cancel_order: quá hạn giữ ghế", booking_cancel_order(ME, ORDER_PAST_HOLD), STATUS_ORDER_EXPIRED);
+
+    // Ghế 1 của đơn này được nhả, ghế 2 của đơn khác vẫn giữ
+    run_sql(db_get(), "INSERT INTO airlines VALUES ('VN', 'Vietnam Airlines');"
+                      "INSERT INTO airports VALUES ('HAN', 'Noi Bai', 'Ha Noi'), ('SGN', 'Tan Son Nhat', 'TP HCM');"
+                      "INSERT INTO flights (id, airline_code, flight_no, origin, destination, depart_at, arrive_at, status) "
+                      "VALUES (1, 'VN', 'VN100', 'HAN', 'SGN', 9999990000, 9999999999, 'SCHEDULED');"
+                      "INSERT INTO seats (id, flight_id, seat_no, seat_class, status, hold_order_id) VALUES "
+                      "(1, 1, '1A', 'ECONOMY', 'HELD', 2), (2, 1, '1B', 'ECONOMY', 'HELD', 8);"
+                      "INSERT INTO passengers (id, booking_id, full_name) VALUES (901, 2, 'Khach A'), (902, 8, 'Khach B');"
+                      "INSERT INTO order_items (order_id, passenger_id, flight_id, seat_id, seat_class, fare_price) VALUES "
+                      "(2, 901, 1, 1, 'ECONOMY', 1000000), (8, 902, 1, 2, 'ECONOMY', 1000000)");
+    check_status("cancel_order: đơn đã có link", booking_cancel_order(ME, ORDER_PENDING), STATUS_OK);
+    order_status(ORDER_PENDING, state, sizeof(state));
+    check_text("cancel_order: đơn thành EXPIRED", state, "EXPIRED");
+    check_int("cancel_order: nhả ghế của đơn", count_rows("SELECT COUNT(*) FROM seats WHERE id = 1 AND status = 'AVAILABLE'"), 1);
+    check_int("cancel_order: không đụng ghế đơn khác", count_rows("SELECT COUNT(*) FROM seats WHERE id = 2 AND status = 'HELD'"), 1);
+    check_int("cancel_order: còn hỏi VNPAY sau hạn của link",
+              count_rows("SELECT COUNT(*) FROM orders WHERE id = 2 AND verify_deadline > hold_expires_at"), 1);
+    check_status("cancel_order: lần hai", booking_cancel_order(ME, ORDER_PENDING), STATUS_ORDER_EXPIRED);
+    payment_link_t link;
+    check_status("cancel_order: đơn đã hủy không trả tiền được", payment_create_link(ME, ORDER_PENDING, "", &link), STATUS_ORDER_EXPIRED);
+
+    run_sql(db_get(), "UPDATE orders SET status = 'HOLD' WHERE id = 1");
+    check_status("cancel_order: đơn chưa có link", booking_cancel_order(ME, ORDER_HOLD), STATUS_OK);
+    check_int("cancel_order: chưa có link thì không hỏi VNPAY",
+              count_rows("SELECT COUNT(*) FROM orders WHERE id = 1 AND status = 'EXPIRED' AND verify_deadline IS NULL"), 1);
+
+    booking_summary_t bookings[16];
+    size_t count = 0;
+    check_status("BOOKINGS sau khi hủy đơn", booking_list(ME, bookings, 16, &count), STATUS_OK);
+    int cancelled = 0;
+    for (size_t i = 0; i < count; i++) cancelled += strcmp(bookings[i].latest_order_status, "CANCELLED") == 0;
+    check_int("BOOKINGS: hai đơn khách tự hủy là CANCELLED, đơn hết hạn thì không", cancelled, 2);
+}
+
 int main(void) {
     create_fixture();
     if (db_init(TEST_DB_PATH) != 0) {
@@ -247,6 +292,7 @@ int main(void) {
     test_get_order();
     test_build_url();
     test_pay();
+    test_cancel_order();
 
     if (failures == 0) {
         printf("test_payment: tất cả đạt\n");

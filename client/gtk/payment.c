@@ -5,7 +5,7 @@
 
 #define POLL_SECONDS 5             // khách trả tiền trong trình duyệt nên app phải tự hỏi server xem đơn đã đổi trạng thái chưa
 
-static GtkWidget *title_label, *code_label, *amount_label, *countdown_label, *hint_label, *pay_button, *view_button, *search_button;
+static GtkWidget *title_label, *code_label, *amount_label, *countdown_label, *hint_label, *pay_button, *cancel_button, *view_button, *search_button;
 static GtkWidget *state_badge, *state_icon, *waiting_spinner, *method_box, *order_pill;
 static GtkWidget *stepper, *done_stepper;                    // đang ở bước 3; đã xong cả ba bước
 static GtkWidget *cover, *route_label, *trip_label, *path_box, *ticket_box;
@@ -15,6 +15,7 @@ static char booking_code[16];
 static gint64 hold_expires_at;     // giờ server
 static bool is_open;               // đơn chưa có kết quả cuối: còn trả tiền được hoặc đang chờ VNPAY xác nhận
 static bool is_change;             // đơn trả phí đổi vé, không đi qua các bước đặt vé
+static bool is_paid;
 static bool has_link;              // đã lấy link VNPAY: khách có thể đã trả tiền
 static bool has_trip;              // đã hiện hành trình của đơn đang mở
 static guint countdown_timer;
@@ -33,6 +34,40 @@ static GtkWidget *place_column(const char *code) {
     return box;
 }
 
+static void show_trip(const char *from, const char *to, bool is_round_trip, const char *path_text, const char *trip_text) {
+    char *route = g_strdup_printf("%s %s %s", city_name(from), is_round_trip ? "⇄" : "→", city_name(to));
+    gtk_label_set_text(GTK_LABEL(route_label), route);
+    g_free(route);
+    gtk_label_set_text(GTK_LABEL(trip_label), trip_text);
+    // Ảnh thành phố đến; sân bay chưa có ảnh riêng thì dùng ảnh bìa chung
+    set_city_cover_class(cover, to);
+    clear_children(path_box);
+    pack(path_box, place_column(from));
+    pack_fill(path_box, flight_path(NULL, path_text, "small muted"));
+    pack(path_box, place_column(to));
+    gtk_widget_show_all(path_box);
+    has_trip = true;
+}
+
+// Phản hồi ORDER và BOOKINGS không cho biết chuyến mới của đơn đổi vé, nên nhớ lại lúc người dùng chọn. Khóa là order id.
+static GHashTable *change_flights;
+
+void remember_change_flight(const char *id, const flight_t *flight) {
+    if (change_flights == NULL) change_flights = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+    flight_t *copy = g_new(flight_t, 1);
+    *copy = *flight;
+    g_hash_table_replace(change_flights, g_strdup(id), copy);
+}
+
+static bool show_change_flight(void) {
+    const flight_t *flight = change_flights == NULL ? NULL : g_hash_table_lookup(change_flights, order_id);
+    if (flight == NULL) return false;
+    char depart[80];
+    format_clock(flight->depart_at, "Chuyến mới khởi hành %H:%M, %d/%m/%Y", depart, sizeof(depart));
+    show_trip(flight->from, flight->to, false, flight->number, depart);
+    return true;
+}
+
 static void trip_done(const cc_response_t *response, gpointer data) {
     char *asked_code = data;
     bool is_current = strcmp(asked_code, booking_code) == 0;
@@ -42,21 +77,11 @@ static void trip_done(const cc_response_t *response, gpointer data) {
         booking_row_t booking;
         booking_from_row(response, i, &booking);
         if (strcmp(booking.code, booking_code) != 0) continue;
-        char *route = g_strdup_printf("%s %s %s", city_name(booking.origin), booking.is_round_trip ? "⇄" : "→",
-                                      city_name(booking.destination));
-        gtk_label_set_text(GTK_LABEL(route_label), route);
-        g_free(route);
         char depart[64];
         format_clock(booking.depart_at, "Khởi hành %H:%M, %d/%m/%Y", depart, sizeof(depart));
-        gtk_label_set_text(GTK_LABEL(trip_label), depart);
-        // Ảnh thành phố đến; sân bay chưa có ảnh riêng thì dùng ảnh bìa chung
-        set_city_cover_class(cover, booking.destination);
-        clear_children(path_box);
-        pack(path_box, place_column(booking.origin));
-        pack_fill(path_box, flight_path(NULL, booking.is_round_trip ? "Khứ hồi" : "Một chiều", "small muted"));
-        pack(path_box, place_column(booking.destination));
-        gtk_widget_show_all(path_box);
-        has_trip = true;
+        // Đơn đổi vé mở lại sau khi khởi động ứng dụng: chỉ có giờ của chuyến cũ, hiện ra thì gây nhầm
+        show_trip(booking.origin, booking.destination, booking.is_round_trip, booking.is_round_trip ? "Khứ hồi" : "Một chiều",
+                  is_change ? "Phí đổi vé" : depart);
     }
 }
 
@@ -118,8 +143,18 @@ static void show_closed(state_t state, const char *icon, const char *title, cons
     gtk_widget_hide(countdown_label);
     gtk_widget_hide(method_box);
     gtk_widget_hide(pay_button);
-    gtk_widget_set_visible(view_button, state == STATE_OK);
-    gtk_widget_set_visible(search_button, state != STATE_WAITING);
+    gtk_widget_hide(cancel_button);
+    // Đổi vé không thành thì vé cũ vẫn dùng được: dẫn về vé đó, không mời mua vé khác
+    gtk_button_set_label(GTK_BUTTON(view_button), state == STATE_OK ? "Xem và in vé" : "Xem vé hiện tại");
+    gtk_widget_set_visible(view_button, state == STATE_OK || (state == STATE_BAD && is_change));
+    gtk_widget_set_visible(search_button, state == STATE_BAD && !is_change);
+}
+
+// Đơn không thành: thanh toán thất bại hoặc hết hạn giữ ghế
+static void show_unpaid(const char *title, const char *pill_text) {
+    show_closed(STATE_BAD, "warning-circle-duotone", title,
+                is_change ? "Vé cũ vẫn giữ nguyên và còn hiệu lực. Bạn có thể đổi chuyến lại trong Đơn của tôi."
+                          : "Ghế đã được nhả. Hãy tìm chuyến và đặt lại.", pill_text);
 }
 
 static gboolean poll_tick(gpointer unused) {
@@ -146,8 +181,7 @@ static gboolean countdown_tick(gpointer unused) {
             show_verifying();
             return G_SOURCE_REMOVE;
         }
-        show_closed(STATE_BAD, "warning-circle-duotone", "Đơn đã hết hạn giữ ghế", "Ghế đã được nhả. Hãy tìm chuyến và đặt lại.",
-                    "Hết hạn");
+        show_unpaid(is_change ? "Đã hết hạn trả phí đổi vé" : "Đơn đã hết hạn giữ ghế", "Hết hạn");
         refresh_bookings();
         return G_SOURCE_REMOVE;
     }
@@ -159,6 +193,7 @@ static gboolean countdown_tick(gpointer unused) {
 }
 
 static void show_paid(void) {
+    is_paid = true;
     show_closed(STATE_OK, "check-circle-duotone", "Thanh toán thành công",
                 "Vé đã được cấp và đang được gửi tới email liên hệ.", "Đã thanh toán");
     request_async(tickets_done, g_strdup(booking_code), "LIST_TICKETS", booking_code, NULL);
@@ -184,7 +219,7 @@ static void order_done(const cc_response_t *response, gpointer data) {
     gtk_label_set_text(GTK_LABEL(code_label), booking_code);
     hold_expires_at = order.hold_expires_at;
     is_change = order.is_change;
-    if (!has_trip) request_async(trip_done, g_strdup(booking_code), "BOOKINGS", NULL);
+    if (!has_trip && !(is_change && show_change_flight())) request_async(trip_done, g_strdup(booking_code), "BOOKINGS", NULL);
 
     if (strcmp(status, "PAID") == 0) {
         call_back_from_browser();
@@ -192,8 +227,7 @@ static void order_done(const cc_response_t *response, gpointer data) {
         return;
     }
     if (strcmp(status, "FAILED") == 0) {
-        show_closed(STATE_BAD, "warning-circle-duotone", "Thanh toán không thành công", "Ghế đã được nhả. Hãy tìm chuyến và đặt lại.",
-                    "Không thành công");
+        show_unpaid("Thanh toán không thành công", "Không thành công");
         return;
     }
     if (strcmp(status, "VERIFYING") == 0) {
@@ -216,6 +250,8 @@ static void order_done(const cc_response_t *response, gpointer data) {
     gtk_widget_show(countdown_label);
     gtk_widget_show(pay_button);
     gtk_widget_set_sensitive(pay_button, TRUE);
+    gtk_button_set_label(GTK_BUTTON(cancel_button), is_change ? "Hủy yêu cầu đổi vé" : "Hủy giữ ghế");
+    gtk_widget_show(cancel_button);
     gtk_widget_hide(view_button);
     gtk_widget_hide(search_button);
     countdown_timer = g_timeout_add_seconds(1, countdown_tick, NULL);
@@ -229,21 +265,87 @@ static void order_done(const cc_response_t *response, gpointer data) {
     }
 }
 
+// ---------- Hủy đơn chưa trả tiền ----------
+
+typedef struct {
+    char order[24], booking[16];
+    bool is_change;
+} cancel_request_t;
+
+static void cancel_order_done(const cc_response_t *response, gpointer data) {
+    cancel_request_t request = *(cancel_request_t *)data;
+    g_free(data);
+    bool is_current = strcmp(request.order, order_id) == 0;
+    if (is_current) gtk_widget_set_sensitive(cancel_button, TRUE);
+    bool is_error = report_error(response);
+    refresh_bookings();
+    if (is_error) {
+        if (is_current) refresh_payment();        // đã trả, đang xác nhận hoặc vừa hết hạn: hiện đúng trạng thái
+        return;
+    }
+    show_toast(request.is_change ? "Đã hủy yêu cầu đổi, vé cũ vẫn giữ nguyên" : "Đã hủy giữ ghế", false);
+    const char *page = gtk_stack_get_visible_child_name(GTK_STACK(app.pages));
+    bool is_on_payment = is_current && strcmp(page, "payment") == 0;
+    if (is_current) reset_payment();
+    if (strcmp(page, "orders") == 0 || (is_on_payment && request.is_change)) {
+        select_booking(request.booking);          // bỏ lọc "Chờ thanh toán", nếu không đơn vừa hủy sẽ biến khỏi danh sách
+        return;
+    }
+    if (!is_on_payment) return;
+    reload_search();                              // ghế vừa nhả phải hiện lại trong danh sách chuyến
+    show_page("search");
+}
+
+void cancel_order(const char *id, const char *booking, bool is_change_order) {
+    cancel_request_t *request = g_new0(cancel_request_t, 1);
+    g_strlcpy(request->order, id, sizeof(request->order));
+    g_strlcpy(request->booking, booking, sizeof(request->booking));
+    request->is_change = is_change_order;
+    confirm_t question = {
+        .title = is_change_order ? "Hủy yêu cầu đổi vé?" : "Hủy giữ ghế?",
+        .hint = is_change_order
+              ? "Ghế của chuyến mới được nhả ngay, vé cũ vẫn giữ nguyên. Nếu đã trả tiền trên trang VNPAY thì đừng hủy: vé sẽ không được đổi, tiền được hoàn lại."
+              : "Ghế được nhả ngay cho người khác. Nếu đã trả tiền trên trang VNPAY thì đừng hủy: vé sẽ không được cấp, tiền được hoàn lại.",
+        .accept_label = is_change_order ? "Hủy yêu cầu đổi" : "Hủy giữ ghế",
+        .is_danger = true,
+    };
+    if (!confirm(&question)) {
+        g_free(request);
+        return;
+    }
+    if (strcmp(request->order, order_id) == 0) gtk_widget_set_sensitive(cancel_button, FALSE);
+    request_async(cancel_order_done, request, "CANCEL_ORDER", request->order, NULL);
+}
+
+static void on_cancel_clicked(GtkButton *button, gpointer data) {
+    (void)button; (void)data;
+    cancel_order(order_id, booking_code, is_change);
+}
+
 void refresh_payment(void) {
     if (order_id[0] != '\0' && is_open) request_async(order_done, g_strdup(order_id), "ORDER", order_id, NULL);
+}
+
+bool is_payment_open(void) {
+    return order_id[0] != '\0' && is_open;
+}
+
+bool has_finished_purchase(void) {
+    return order_id[0] != '\0' && is_paid && !is_change;
 }
 
 void reset_payment(void) {
     stop_countdown();
     order_id[0] = '\0';
-    is_open = false;
+    is_open = is_paid = false;
 }
 
 void open_payment(const char *id) {
     stop_countdown();
     g_strlcpy(order_id, id, sizeof(order_id));
+    gtk_widget_set_sensitive(cancel_button, TRUE);
     is_open = true;             // cho refresh_payment hỏi trạng thái; order_done đặt lại theo đơn thật
-    is_change = has_link = has_trip = false;
+    is_change = is_paid = has_link = has_trip = false;
     show_state(STATE_WAITING, NULL, "Đang tải đơn...", "", "");
     gtk_label_set_text(GTK_LABEL(code_label), "");
     gtk_label_set_text(GTK_LABEL(amount_label), "");
@@ -254,6 +356,7 @@ void open_payment(const char *id) {
     gtk_widget_hide(countdown_label);
     gtk_widget_hide(method_box);
     gtk_widget_hide(pay_button);
+    gtk_widget_hide(cancel_button);
     gtk_widget_hide(view_button);
     gtk_widget_hide(search_button);
     gtk_widget_hide(done_stepper);
@@ -307,6 +410,7 @@ static void on_orders_clicked(GtkButton *button, gpointer data) {
 
 static void on_search_clicked(GtkButton *button, gpointer data) {
     (void)button; (void)data;
+    reload_search();
     show_page("search");
 }
 
@@ -358,8 +462,11 @@ static GtkWidget *build_state_card(void) {
     pack(card, method_box);
     pay_button = large_button("Thanh toán", "primary large", G_CALLBACK(on_pay_clicked));
     view_button = large_button("Xem và in vé", "primary large", G_CALLBACK(on_orders_clicked));
-    search_button = large_button("Tìm chuyến khác", "link", G_CALLBACK(on_search_clicked));
+    search_button = large_button("Tìm chuyến khác", "primary large", G_CALLBACK(on_search_clicked));
+    cancel_button = large_button("Hủy giữ ghế", "link", G_CALLBACK(on_cancel_clicked));
+    gtk_widget_set_halign(cancel_button, GTK_ALIGN_CENTER);
     pack(card, pay_button);
+    pack(card, cancel_button);
     pack(card, view_button);
     pack(card, search_button);
     return card;

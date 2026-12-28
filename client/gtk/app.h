@@ -32,7 +32,9 @@ extern app_t app;
 // ---------- widgets.c: hộp thoại, widget nhỏ, bố cục ----------
 // Báo ngắn trượt xuống từ mép trên rồi tự ẩn, không chặn thao tác
 void show_toast(const char *text, bool is_error);
+void show_toast_with_view(const char *text, bool is_error, void (*view)(void));   // thêm nút "Xem", bấm thì ẩn báo ngắn rồi gọi view
 GtkWidget *build_toast(void);
+void show_focus_for_keyboard_only(GtkWidget *window);   // viền xanh quanh nút chỉ hiện khi dùng bàn phím, bấm chuột thì ẩn
 // Khung hộp thoại dùng chung: nền trắng, tiêu đề và nút đóng (trả GTK_RESPONSE_CANCEL) ở trên, nút hành động ở dưới bên phải
 GtkWidget *dialog_new(const char *title);
 GtkWidget *dialog_button(GtkWidget *dialog, const char *text, int answer, const char *css_class);
@@ -64,6 +66,8 @@ GtkWidget *svg_icon(const char *name, int size, const char *hex_color);
 void svg_icon_set(GtkImage *image, const char *name, int size, const char *hex_color);
 GtkWidget *icon_label(const char *icon_name, const char *text);   // biểu tượng rồi chữ
 GtkWidget *action_button(const char *text, const char *css_class, GCallback callback, gpointer data);
+GtkWidget *password_entry_new(void);                              // ô mật khẩu có nút mắt để hiện hoặc giấu
+void show_password(GtkWidget *entry, bool is_shown);
 GtkWidget *code_entry_new(void);                                  // ô nhập mã 6 chữ số gửi qua email
 // Nút quay lại có mũi tên trái; dùng trên nền sáng ("back-btn") hoặc trên ảnh bìa ("hero-btn")
 GtkWidget *back_button(const char *text, const char *css_class, GCallback back);
@@ -153,21 +157,34 @@ void connection_lost(void);                     // tự kết nối lại nếu 
 GtkWidget *build_login_page(void);              // login.c
 GtkWidget *build_profile_page(void);            // profile.c
 void refresh_profile(void);
+bool has_unsaved_profile(void);                 // ô hồ sơ khác với lần tải hoặc lưu gần nhất
+void reset_profile(void);                       // đăng xuất: xóa thông tin và mật khẩu gõ dở trên trang hồ sơ
 GtkWidget *build_search_page(void);             // search.c
 void reset_search(void);
+void reload_search(void);                       // tải lại lần tìm gần nhất từ chiều đi; chưa tìm lần nào thì giữ nguyên trang chủ
 void set_search_passengers(int count);          // số khách đổi ở trang đặt vé: danh sách chuyến lọc lại theo số mới
 GtkWidget *build_booking_page(void);            // booking.c
 void reset_booking(void);
+void show_pending_limit(void);                  // danh sách đơn vừa đổi: cập nhật việc còn đặt thêm được không
 void open_booking(const flight_t *outbound, const flight_t *inbound, int passengers, const char *seat_class);   // inbound NULL: một chiều
 GtkWidget *build_payment_page(void);            // payment.c
 void reset_payment(void);
 void open_payment(const char *order_id);
+void remember_change_flight(const char *order_id, const flight_t *flight);   // chuyến mới của đơn đổi vé, gọi trước open_payment
+// Hỏi xác nhận rồi hủy đơn chưa trả tiền, nhả ghế; is_change: đơn trả phí đổi vé
+void cancel_order(const char *order_id, const char *booking_code, bool is_change);
+bool is_payment_open(void);                     // đơn đang mở còn chờ trả tiền hoặc chờ VNPAY xác nhận
+bool has_finished_purchase(void);               // đơn đặt mới đang mở đã trả tiền xong
 void refresh_payment(void);                     // hỏi lại trạng thái đơn đang mở (sau khi kết nối lại)
 GtkWidget *build_tickets_page(void);            // tickets.c, ticket_card.c, ticket_change.c
 void refresh_bookings(void);
+int pending_booking_count(void);                // số đặt chỗ đang chờ thanh toán, theo lần tải gần nhất
+void open_pending_bookings(void);               // mở "Đơn của tôi" ở mục chờ thanh toán
 void select_booking(const char *code);          // mở trang "Đơn của tôi" ở đặt chỗ này
 GtkWidget *build_notify_page(void);             // notify.c
 void refresh_notifications(void);
-GtkWidget *build_flight_operations_page(void);              // flight_operations.c
+void open_notifications(void);                  // mở trang Thông báo ở mục "Tất cả"
+GtkWidget *build_flight_operations_page(void);  // flight_operations.c
+void refresh_flight_operations(void);           // tải danh sách chuyến theo tuyến và ngày đang chọn
 
 #endif

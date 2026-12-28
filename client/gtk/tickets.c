@@ -18,7 +18,7 @@ typedef enum {
 
 static GtkWidget *hero_subtitle, *booking_list, *ticket_list, *tickets_section_title;
 static GtkWidget *detail_banner, *detail_cover, *detail_route_label, *detail_date_label, *detail_code_label, *detail_pill_box;
-static GtkWidget *detail_meta_row;
+static GtkWidget *detail_meta_row, *hold_strip;
 static GtkWidget *filter_buttons[BOOKING_FILTER_COUNT], *filter_counts[BOOKING_FILTER_COUNT];
 
 static booking_row_t bookings[MAX_BOOKING_ROWS];
@@ -43,7 +43,9 @@ static bool is_pending_booking(const booking_row_t *booking) {
 
 // Mọi vé đều đã hủy. Hủy một phần thì đặt chỗ vẫn còn vé để bay nên vẫn tính là đã thanh toán.
 static bool is_cancelled_booking(const booking_row_t *booking) {
-    return !is_pending_booking(booking) && booking->ticket_count > 0 && booking->cancelled_ticket_count == booking->ticket_count;
+    if (is_pending_booking(booking)) return false;
+    if (booking->ticket_count == 0) return strcmp(booking->status, "CANCELLED") == 0;     // khách tự hủy lúc còn giữ ghế
+    return booking->cancelled_ticket_count == booking->ticket_count;
 }
 
 static bool is_paid_booking(const booking_row_t *booking) {
@@ -67,6 +69,14 @@ static const booking_row_t *find_booking(const char *code) {
     return NULL;
 }
 
+int pending_booking_count(void) {
+    int count = 0;
+    for (size_t i = 0; i < booking_count; i++) {
+        if (is_pending_booking(&bookings[i])) count++;
+    }
+    return count;
+}
+
 // ---------- Danh sách đặt chỗ và bộ lọc ----------
 
 static void on_booking_clicked(GtkWidget *button, gpointer data) {
@@ -81,6 +91,11 @@ static void on_booking_clicked(GtkWidget *button, gpointer data) {
 static void on_pay_clicked(GtkWidget *button, gpointer data) {
     (void)data;
     open_payment(g_object_get_data(G_OBJECT(button), "order"));
+}
+
+static void on_cancel_order_clicked(GtkWidget *button, gpointer data) {
+    // Đơn đổi vé thì đặt chỗ đã có vé từ trước
+    cancel_order(g_object_get_data(G_OBJECT(button), "order"), selected_code, GPOINTER_TO_INT(data));
 }
 
 static void on_filter_clicked(GtkWidget *button, gpointer data) {
@@ -107,7 +122,7 @@ static void on_filter_clicked(GtkWidget *button, gpointer data) {
 static GtkWidget *order_pill(const booking_row_t *booking) {
     const char *status = booking->status;
     if (booking->payable_order[0] != '\0') return pill("Chờ thanh toán", "wait");
-    if (is_cancelled_booking(booking)) return pill("Đã hủy", NULL);
+    if (is_cancelled_booking(booking)) return pill(booking->ticket_count > 0 ? "Đã hủy" : "Đã hủy giữ ghế", NULL);
     if (is_paid_booking(booking)) {
         if (booking->cancelled_ticket_count == 0) return pill("Đã thanh toán", "ok");
         char text[48];
@@ -158,21 +173,13 @@ static void add_booking_card(const booking_row_t *booking) {
     gtk_container_add(GTK_CONTAINER(button), content);
     pack(wrapper, button);
 
-    // Nếu đơn còn thanh toán được: thanh nhắc hạn giữ ghế + nút trả tiền ngay bên dưới thẻ
+    // Đơn còn thanh toán được: nhắc hạn giữ ghế ngay dưới thẻ. Nút trả tiền chỉ có một, ở phần chi tiết bên phải.
     if (booking->payable_order[0] != '\0') {
-        GtkWidget *pay_bar = box_new(GTK_ORIENTATION_HORIZONTAL, 10, "booking-pay-bar");
-        char until[48], amount[48];
-        cc_format_money(booking->payable_amount, amount, sizeof(amount));
+        GtkWidget *hold_bar = box_new(GTK_ORIENTATION_HORIZONTAL, 10, "booking-pay-bar");
+        char until[48];
         format_clock(booking->payable_expires_at, "Giữ ghế đến %H:%M", until, sizeof(until));
-        GtkWidget *until_label = text_label(until, "small error-text strong");
-        gtk_widget_set_valign(until_label, GTK_ALIGN_CENTER);
-        pack_fill(pay_bar, until_label);
-        char *text = g_strdup_printf("Thanh toán %s", amount);
-        GtkWidget *pay = action_button(text, "primary", G_CALLBACK(on_pay_clicked), NULL);
-        g_free(text);
-        g_object_set_data_full(G_OBJECT(pay), "order", g_strdup(booking->payable_order), g_free);
-        pack(pay_bar, pay);
-        pack(wrapper, pay_bar);
+        pack(hold_bar, text_label(until, "small error-text strong"));
+        pack(wrapper, hold_bar);
     }
 
     pack(booking_list, wrapper);
@@ -233,6 +240,7 @@ static void bookings_done(const cc_response_t *response, gpointer data) {
     }
 
     update_filter_counts();
+    show_pending_limit();
     const booking_row_t *selected = find_booking(selected_code);
     if (selected == NULL || !booking_matches_filter(selected, active_filter)) {
         selected_code[0] = '\0';
@@ -262,6 +270,12 @@ void select_booking(const char *code) {
         }
     }
     show_page("orders");
+    refresh_bookings();
+}
+
+void open_pending_bookings(void) {
+    show_page("orders");
+    on_filter_clicked(NULL, GINT_TO_POINTER(BOOKING_FILTER_PENDING));
     refresh_bookings();
 }
 
@@ -353,7 +367,37 @@ static void on_edit_contact_clicked(GtkButton *button, gpointer data) {
     gtk_editable_set_position(GTK_EDITABLE(contact_form.email), -1);      // không bôi đen sẵn địa chỉ đang có
 }
 
+// Dải vàng dưới ảnh bìa của đơn còn trả tiền được: hạn giữ ghế và nút thanh toán
+static void update_hold_strip(const booking_row_t *booking) {
+    clear_children(hold_strip);
+    bool is_payable = booking != NULL && booking->payable_order[0] != '\0';
+    gtk_widget_set_visible(hold_strip, is_payable);
+    if (!is_payable) return;
+    char until[128], amount[48];
+    format_clock(booking->payable_expires_at, booking->ticket_count > 0
+                 ? "Giữ ghế của chuyến mới đến %H:%M. Trả phí đổi vé trước giờ này."
+                 : "Giữ ghế đến %H:%M. Thanh toán trước giờ này để nhận vé.", until, sizeof(until));
+    pack_fill(hold_strip, wrap_label(until, "strong"));
+    bool is_change = booking->ticket_count > 0;
+    GtkWidget *cancel = action_button(is_change ? "Hủy yêu cầu đổi" : "Hủy giữ ghế", "link", G_CALLBACK(on_cancel_order_clicked),
+                                      GINT_TO_POINTER(is_change));
+    g_object_set_data_full(G_OBJECT(cancel), "order", g_strdup(booking->payable_order), g_free);
+    gtk_widget_set_valign(cancel, GTK_ALIGN_CENTER);
+    pack(hold_strip, cancel);
+    cc_format_money(booking->payable_amount, amount, sizeof(amount));
+    char *text = g_strdup_printf("Thanh toán %s", amount);
+    GtkWidget *pay = action_button(text, "primary", G_CALLBACK(on_pay_clicked), NULL);
+    g_free(text);
+    g_object_set_data_full(G_OBJECT(pay), "order", g_strdup(booking->payable_order), g_free);
+    gtk_widget_set_valign(pay, GTK_ALIGN_CENTER);
+    pack(hold_strip, pay);
+    GList *children = gtk_container_get_children(GTK_CONTAINER(hold_strip));
+    for (GList *item = children; item != NULL; item = item->next) gtk_widget_show_all(item->data);
+    g_list_free(children);
+}
+
 static void update_detail_banner(const booking_row_t *booking) {
+    update_hold_strip(booking);
     if (booking == NULL) {
         gtk_widget_hide(detail_banner);
         return;
@@ -383,20 +427,11 @@ static void update_detail_banner(const booking_row_t *booking) {
         ? g_strdup_printf("%s · Liên hệ: %s%s%s", created, booking->contact_email,
                           booking->contact_phone[0] != '\0' ? " · " : "", booking->contact_phone)
         : g_strdup(created);
-    GtkWidget *created_label = text_label(meta_text, "small muted");
+    GtkWidget *created_label = wrap_label(meta_text, "small muted");
     g_free(meta_text);
     gtk_widget_set_valign(created_label, GTK_ALIGN_CENTER);
     pack_fill(detail_meta_row, created_label);
     pack(detail_meta_row, action_button("Sửa liên hệ", "plain", G_CALLBACK(on_edit_contact_clicked), NULL));
-    if (booking->payable_order[0] != '\0') {
-        char amount[48];
-        cc_format_money(booking->payable_amount, amount, sizeof(amount));
-        char *text = g_strdup_printf("Thanh toán %s", amount);
-        GtkWidget *pay = action_button(text, "primary", G_CALLBACK(on_pay_clicked), NULL);
-        g_free(text);
-        g_object_set_data_full(G_OBJECT(pay), "order", g_strdup(booking->payable_order), g_free);
-        pack(detail_meta_row, pay);
-    }
     gtk_widget_show_all(detail_meta_row);
     gtk_widget_show(detail_banner);
 }
@@ -408,18 +443,8 @@ static void tickets_done(const cc_response_t *response, gpointer data) {
     if (response->row_count == 0) {
         gtk_label_set_text(GTK_LABEL(tickets_section_title), "Vé điện tử");
         if (booking != NULL && booking->payable_order[0] != '\0') {
-            GtkWidget *empty = empty_state("clock-duotone", "Đơn đang chờ thanh toán",
-                                           "Hoàn tất thanh toán qua VNPAY trước khi hết hạn giữ ghế để nhận vé điện tử.");
-            char amount[48];
-            cc_format_money(booking->payable_amount, amount, sizeof(amount));
-            char *text = g_strdup_printf("Thanh toán %s", amount);
-            GtkWidget *pay = action_button(text, "primary", G_CALLBACK(on_pay_clicked), NULL);
-            g_free(text);
-            g_object_set_data_full(G_OBJECT(pay), "order", g_strdup(booking->payable_order), g_free);
-            gtk_widget_set_halign(pay, GTK_ALIGN_CENTER);
-            gtk_widget_set_margin_bottom(pay, 20);
-            pack(empty, pay);
-            pack(ticket_list, empty);
+            // Nút trả tiền đã nằm ở dải giữ ghế ngay phía trên
+            pack(ticket_list, wrap_label("Vé sẽ hiện ở đây ngay khi thanh toán xong.", "muted"));
         }
         else if (booking != NULL && is_pending_booking(booking)) {
             pack(ticket_list, empty_state("clock-duotone", "Đang chờ VNPAY xác nhận",
@@ -427,7 +452,9 @@ static void tickets_done(const cc_response_t *response, gpointer data) {
         }
         else {
             GtkWidget *empty = empty_state("airplane-tilt-duotone", "Đơn này chưa được cấp vé",
-                                           "Đơn đã hết hạn giữ ghế hoặc thanh toán không thành công. Bạn có thể đặt lại chuyến mới.");
+                                           booking != NULL && is_cancelled_booking(booking)
+                                           ? "Bạn đã hủy giữ ghế trước khi thanh toán. Bạn có thể đặt lại chuyến mới."
+                                           : "Đơn đã hết hạn giữ ghế hoặc thanh toán không thành công. Bạn có thể đặt lại chuyến mới.");
             GtkWidget *cta = action_button("Tìm chuyến bay mới", "primary", G_CALLBACK(on_new_flight_clicked), NULL);
             gtk_widget_set_halign(cta, GTK_ALIGN_CENTER);
             gtk_widget_set_margin_bottom(cta, 20);
@@ -471,6 +498,7 @@ static GtkWidget *build_filter_bar(void) {
         GtkWidget *inside = box_new(GTK_ORIENTATION_HORIZONTAL, 8, NULL);
         pack(inside, text_label(LABELS[i], NULL));
         filter_counts[i] = add_class(gtk_label_new("0"), "tab-count");
+        gtk_widget_set_valign(filter_counts[i], GTK_ALIGN_CENTER);
         pack(inside, filter_counts[i]);
         gtk_container_add(GTK_CONTAINER(button), inside);
         g_signal_connect(button, "clicked", G_CALLBACK(on_filter_clicked), GINT_TO_POINTER(i));
@@ -532,6 +560,9 @@ GtkWidget *build_tickets_page(void) {
 
     GtkWidget *right = box_new(GTK_ORIENTATION_VERTICAL, 14, NULL);
     pack(right, build_detail_banner());
+    hold_strip = box_new(GTK_ORIENTATION_HORIZONTAL, 12, "strip warn hold");
+    gtk_widget_set_no_show_all(hold_strip, TRUE);
+    pack(right, hold_strip);
     tickets_section_title = text_label("", "h2");
     pack(right, tickets_section_title);
     ticket_list = box_new(GTK_ORIENTATION_VERTICAL, 12, NULL);

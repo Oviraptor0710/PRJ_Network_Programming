@@ -35,10 +35,14 @@ status_t booking_repo_insert_order_item(sqlite3 *db, int64_t order_id, int64_t p
 
 // ---------- Đơn ----------
 
+#define TRIP_TEXT_SIZE 256
+
 typedef struct {
     int64_t user_id;
     char booking_code[BOOKING_CODE_SIZE];
     char contact_email[EMAIL_SIZE];
+    bool is_change;              // đơn trả phí đổi vé; trip khi đó là chuyến mới
+    char trip[TRIP_TEXT_SIZE];   // " Hà Nội → Đà Nẵng, bay 05/01/2027, khứ hồi" (có dấu cách đầu); rỗng nếu đơn không có chặng nào
 } order_owner_t;
 
 typedef struct {

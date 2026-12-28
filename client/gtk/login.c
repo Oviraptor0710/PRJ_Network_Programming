@@ -213,27 +213,8 @@ static GtkWidget *entry_with(const char *text) {
     return entry;
 }
 
-// Nút mắt trong ô mật khẩu: bấm để hiện, bấm lần nữa để giấu
-static void show_password(GtkEntry *entry, bool is_shown) {
-    gtk_entry_set_visibility(entry, is_shown);
-    GdkPixbuf *eye = icon_pixbuf(is_shown ? "eye-slash" : "eye", 18, "#64748b");
-    if (eye != NULL) {
-        gtk_entry_set_icon_from_pixbuf(entry, GTK_ENTRY_ICON_SECONDARY, eye);
-        g_object_unref(eye);
-    }
-    gtk_entry_set_icon_tooltip_text(entry, GTK_ENTRY_ICON_SECONDARY, is_shown ? "Giấu mật khẩu" : "Hiện mật khẩu");
-}
-
-static void on_eye_clicked(GtkEntry *entry, GtkEntryIconPosition position, GdkEvent *event, gpointer data) {
-    (void)position; (void)event; (void)data;
-    show_password(entry, !gtk_entry_get_visibility(entry));
-}
-
-static GtkWidget *password_entry_new(GCallback on_activate) {
-    GtkWidget *entry = gtk_entry_new();
-    show_password(GTK_ENTRY(entry), false);   // mặc định không hiện mật khẩu (protocol.md mục 11.1)
-    g_signal_connect(entry, "icon-press", G_CALLBACK(on_eye_clicked), NULL);
-    gtk_entry_set_input_purpose(GTK_ENTRY(entry), GTK_INPUT_PURPOSE_PASSWORD);
+static GtkWidget *password_entry_with(GCallback on_activate) {
+    GtkWidget *entry = password_entry_new();
     g_signal_connect(entry, "activate", on_activate, NULL);
     return entry;
 }
@@ -263,8 +244,8 @@ static GtkWidget *build_forgot_form(void) {
     send_code_button = action_button("Gửi mã tới email", "plain", G_CALLBACK(on_send_code_clicked), NULL);
     pack(form, send_code_button);
     reset_code_entry = code_entry_new();
-    reset_password_entry = password_entry_new(G_CALLBACK(on_reset_clicked));
-    reset_confirm_entry = password_entry_new(G_CALLBACK(on_reset_clicked));
+    reset_password_entry = password_entry_with(G_CALLBACK(on_reset_clicked));
+    reset_confirm_entry = password_entry_with(G_CALLBACK(on_reset_clicked));
     pack(form, field("Mã 6 chữ số trong email", reset_code_entry));
     pack(form, field("Mật khẩu mới (ít nhất 8 ký tự)", reset_password_entry));
     pack(form, field("Nhập lại mật khẩu mới", reset_confirm_entry));
@@ -303,7 +284,7 @@ GtkWidget *build_login_page(void) {
 
     GtkWidget *login = box_new(GTK_ORIENTATION_VERTICAL, 12, NULL);
     app.user_entry = gtk_entry_new();
-    app.password_entry = password_entry_new(G_CALLBACK(on_login_clicked));
+    app.password_entry = password_entry_with(G_CALLBACK(on_login_clicked));
     pack(login, field("Tên đăng nhập", app.user_entry));
     pack(login, field("Mật khẩu", app.password_entry));
     login_button = action_button("Đăng nhập", "primary", G_CALLBACK(on_login_clicked), NULL);
@@ -315,8 +296,8 @@ GtkWidget *build_login_page(void) {
     new_user_entry = gtk_entry_new();
     new_email_entry = gtk_entry_new();
     new_phone_entry = gtk_entry_new();
-    new_password_entry = password_entry_new(G_CALLBACK(on_register_clicked));
-    new_confirm_entry = password_entry_new(G_CALLBACK(on_register_clicked));
+    new_password_entry = password_entry_with(G_CALLBACK(on_register_clicked));
+    new_confirm_entry = password_entry_with(G_CALLBACK(on_register_clicked));
     pack(signup, field("Tên đăng nhập (4 đến 32 ký tự)", new_user_entry));
     pack(signup, field("Email", new_email_entry));
     pack(signup, field("Số điện thoại (không bắt buộc)", new_phone_entry));

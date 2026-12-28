@@ -17,13 +17,18 @@ static size_t history_count;
 
 static void remember_page(const char *next) {
     const char *current = gtk_stack_get_visible_child_name(GTK_STACK(app.pages));
+    // Đã mua xong: kết quả tìm kiếm cũ (số ghế, chuyến vừa mua) hết giá trị, lần sau về trang tìm là về trang chủ
+    if (strcmp(current, "payment") == 0 && has_finished_purchase()) reset_search();
     if (strcmp(next, "search") == 0) {
         history_count = 0;
         return;
     }
-    // Trang đặt chỗ và thanh toán có nút về riêng; đơn đã đặt xong thì cũng không quay lại form hay trang thanh toán
+    // Trang đặt chỗ và thanh toán có nút về riêng nên không cần nhớ trang trước chúng
     if (strcmp(next, "booking") == 0 || strcmp(next, "payment") == 0) return;
-    if (strcmp(current, "payment") == 0 || strcmp(current, next) == 0) return;
+    if (strcmp(current, next) == 0) return;
+    // Đơn chưa trả xong thì ghé Thông báo hay hồ sơ rồi vẫn quay lại trả tiếp được. Đơn đã xong thì không về lại trang
+    // thanh toán; từ Đơn của tôi cũng không, vì nút về của trang thanh toán dẫn chính tới đó.
+    if (strcmp(current, "payment") == 0 && (!is_payment_open() || strcmp(next, "orders") == 0)) return;
     for (size_t i = 0; i < history_count; i++) {
         if (strcmp(history[i], next) == 0) {     // đã đi qua: cắt vòng lặp Đơn của tôi - Thông báo - Đơn của tôi
             history_count = i;
@@ -34,6 +39,10 @@ static void remember_page(const char *next) {
 }
 
 static void open_page(const char *name) {
+    const char *current = gtk_stack_get_visible_child_name(GTK_STACK(app.pages));
+    if (strcmp(current, "profile") == 0 && strcmp(name, "profile") != 0 && has_unsaved_profile()) {
+        show_toast("Hồ sơ có thay đổi chưa lưu. Nội dung đã gõ vẫn được giữ, mở lại hồ sơ để lưu.", false);
+    }
     gtk_stack_set_visible_child_name(GTK_STACK(app.pages), name);
     // Trang đặt chỗ và thanh toán là các bước tiếp theo của "Tìm chuyến bay"
     const char *section = strcmp(name, "booking") == 0 || strcmp(name, "payment") == 0 ? "search" : name;
@@ -51,7 +60,13 @@ void show_page(const char *name) {
 
 void on_page_back(GtkButton *button, gpointer data) {
     (void)button; (void)data;
-    open_page(history_count > 0 ? history[--history_count] : "search");
+    const char *previous = "search";
+    while (history_count > 0) {
+        previous = history[--history_count];
+        if (strcmp(previous, "payment") != 0 || is_payment_open()) break;
+        previous = "search";                     // đơn đã trả xong, hết hạn hoặc bị hủy trong lúc xem trang khác
+    }
+    open_page(previous);
 }
 
 void show_home(void) {
@@ -74,6 +89,7 @@ static void on_nav_clicked(GtkButton *button, gpointer data) {
     show_page(name);
     if (strcmp(name, "orders") == 0) refresh_bookings();
     else if (strcmp(name, "notify") == 0) refresh_notifications();
+    else if (strcmp(name, "flight_operations") == 0) refresh_flight_operations();
 }
 
 void set_unread_count(int count) {
@@ -112,6 +128,7 @@ void enter_session(const cc_response_t *login) {
 static void leave_session(void) {
     app.username[0] = '\0';
     memset(&app.profile, 0, sizeof(app.profile));
+    reset_profile();
     app.is_admin = false;
     gtk_revealer_set_reveal_child(GTK_REVEALER(banner), FALSE);
     gtk_widget_set_sensitive(content, TRUE);
@@ -126,6 +143,13 @@ static void on_profile_clicked(GtkButton *button, gpointer data) {
 
 static void on_logout_clicked(GtkButton *button, gpointer data) {
     (void)button; (void)data;
+    confirm_t question = {
+        .title = "Đăng xuất khi chưa lưu hồ sơ?",
+        .hint = "Các thay đổi trong hồ sơ sẽ mất.",
+        .accept_label = "Đăng xuất",
+        .is_danger = true,
+    };
+    if (has_unsaved_profile() && !confirm(&question)) return;
     request_async(NULL, NULL, "LOGOUT", NULL);
     leave_session();
 }
@@ -257,7 +281,8 @@ static gboolean push_arrived(gpointer pointer) {
         is_error = true;
     }
     // Loại tin không biết: bỏ qua (protocol.md mục 8)
-    if (text != NULL) show_toast(text, is_error);
+    // Tin SESSION không có trong trang Thông báo nên không có gì để xem
+    if (text != NULL) show_toast_with_view(text, is_error, strcmp(kind, "SESSION") != 0 ? open_notifications : NULL);
     if (strcmp(kind, "SESSION") != 0 && app.username[0] != '\0') {
         refresh_notifications();
         refresh_bookings();
@@ -336,6 +361,7 @@ static GtkWidget *build_nav_bar(void) {
         gtk_widget_set_tooltip_text(button, LABELS[i]);
         if (strcmp(NAV_PAGES[i], "notify") == 0) {
             badge_label = add_class(gtk_label_new("0"), "badge");
+            gtk_widget_set_valign(badge_label, GTK_ALIGN_CENTER);      // không giãn theo chiều cao thanh điều hướng
             gtk_widget_set_no_show_all(badge_label, TRUE);
             pack(inside, badge_label);
         }
@@ -404,6 +430,7 @@ static void on_activate(GtkApplication *gtk_app, gpointer data) {
     app.client = cc_create(on_push, on_closed, NULL);
     app.window = gtk_application_window_new(gtk_app);
     gtk_window_set_title(GTK_WINDOW(app.window), "Đặt vé máy bay");
+    show_focus_for_keyboard_only(app.window);
     GdkPixbuf *win_icon = icon_pixbuf("airplane-tilt-fill", 48, "#2563eb");
     if (win_icon != NULL) {
         gtk_window_set_icon(GTK_WINDOW(app.window), win_icon);
