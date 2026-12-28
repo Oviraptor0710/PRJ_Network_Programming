@@ -7,7 +7,8 @@
 
 // ---------- Báo cho người dùng ----------
 
-static GtkWidget *toast_revealer, *toast_box, *toast_label;
+static GtkWidget *toast_revealer, *toast_box, *toast_label, *toast_view;
+static void (*toast_view_action)(void);
 static guint toast_timer;
 
 static gboolean hide_toast(gpointer unused) {
@@ -23,7 +24,18 @@ static void on_toast_closed(GtkButton *button, gpointer data) {
     hide_toast(NULL);
 }
 
+static void on_toast_view(GtkButton *button, gpointer data) {
+    on_toast_closed(button, data);
+    if (toast_view_action != NULL) toast_view_action();
+}
+
 void show_toast(const char *text, bool is_error) {
+    show_toast_with_view(text, is_error, NULL);
+}
+
+void show_toast_with_view(const char *text, bool is_error, void (*view)(void)) {
+    toast_view_action = view;
+    gtk_widget_set_visible(toast_view, view != NULL);
     gtk_label_set_text(GTK_LABEL(toast_label), text);
     set_class(toast_box, "error", is_error);
     gtk_revealer_set_reveal_child(GTK_REVEALER(toast_revealer), TRUE);
@@ -39,6 +51,9 @@ GtkWidget *build_toast(void) {
     toast_label = wrap_label("", NULL);
     gtk_label_set_max_width_chars(GTK_LABEL(toast_label), 80);
     pack(toast_box, toast_label);
+    toast_view = action_button("Xem", "toast-view", G_CALLBACK(on_toast_view), NULL);
+    gtk_widget_set_no_show_all(toast_view, TRUE);
+    pack(toast_box, toast_view);
     GtkWidget *close = gtk_button_new();
     gtk_container_add(GTK_CONTAINER(close), svg_icon("x", 16, "#ffffff"));
     gtk_widget_set_tooltip_text(close, "Đóng");

@@ -66,7 +66,7 @@ button.nav:hover { color: @ink; }
 button.nav.active { color: @blue; border-bottom-color: @blue; }
 button.nav:focus { outline: none; }
 .user { background-color: @soft; border-radius: 18px; padding: 7px 14px; font-weight: 600; color: @body; }
-.badge { background-color: #ef4444; color: white; border-radius: 10px; padding: 0 7px; font-size: 11px; font-weight: bold; }
+.badge { background-color: #ef4444; color: white; border-radius: 10px; padding: 1px 7px; font-size: 11px; font-weight: bold; }
 .banner { background-color: @warning-bg; color: #92400e; padding: 10px 24px; border-bottom: 1px solid @warning-border; }
 
 /* ---------- Ảnh bìa ---------- */
@@ -129,6 +129,10 @@ button.filter-tab:focus { outline: none; }
 button.filter-tab .tab-count { background-color: @soft; color: @muted; border-radius: 9px; padding: 1px 7px;
     font-size: 11px; font-weight: 700; }
 button.filter-tab.active .tab-count { background-color: @blue-tint; color: @blue-dark; }
+button.filter-toggle { background-image: none; background-color: @surface; color: @muted; border: 1px solid @line-strong; border-radius: 14px;
+    box-shadow: none; text-shadow: none; font-weight: 600; font-size: 13px; padding: 3px 14px; min-height: 24px; }
+button.filter-toggle:hover { color: @ink; border-color: #94a3b8; }
+button.filter-toggle:checked { background-color: @blue-tint; color: @blue-dark; border-color: @blue; }
 
 /* ---------- Đơn của tôi ---------- */
 button.booking-item { background-color: @surface; color: @ink; border: 1px solid @line;
@@ -157,11 +161,17 @@ button.booking-item.selected .pnr-chip { background-color: @blue-soft; border-co
 /* ---------- Thông báo ---------- */
 .notif-section-title { font-size: 13px; font-weight: 700; color: @muted; margin-top: 6px; margin-bottom: 2px; }
 .notif-card { background-color: @surface; color: @ink; border: 1px solid @line;
-    border-radius: 16px; padding: 16px 20px; box-shadow: 0 1px 2px rgba(15,23,42,0.03); }
+    border-radius: 16px; padding: 12px 16px; box-shadow: 0 1px 2px rgba(15,23,42,0.03); }
 .notif-card.unread { background-color: @surface; border-color: @line-strong; box-shadow: 0 3px 12px rgba(15,23,42,0.07); }
 .notif-icon { border-radius: 12px; min-width: 44px; min-height: 44px; padding: 6px;
     background-color: @canvas; border: 1px solid @line; }
 .notif-card.unread .notif-icon { background-color: @canvas; border-color: @line-strong; }
+.notif-card.hover, .notif-card.unread.hover { border-color: @blue; }
+.notif-title { font-weight: 700; color: @ink; }
+.notif-title.read { font-weight: 500; color: @muted; }
+.notif-message { color: @body; }
+button.link.notif-action { font-size: 13px; padding: 2px 8px; min-height: 24px; }
+button.link.notif-action.quiet { color: @muted; }
 .unread-dot { background-color: @blue; border-radius: 5px; min-width: 8px; min-height: 8px; }
 
 .strip { background-color: @blue-soft; color: #1e40af; border: 1px solid @blue-border; border-radius: 12px; padding: 4px 16px; }
@@ -347,6 +357,7 @@ button.seat.mine { background-color: @blue; color: white; border-color: @blue-da
 .toast { background-color: #065f46; color: white; border-radius: 14px; padding: 12px 18px; margin: 76px 20px 20px 20px;
     box-shadow: 0 8px 20px rgba(15,23,42,0.25); }
 .toast.error { background-color: #991b1b; }
+.toast button.toast-view { font-weight: 700; border: 1px solid rgba(255,255,255,0.6); border-radius: 8px; padding: 2px 12px; }
 .toast button { background: none; border: none; box-shadow: none; color: white; padding: 0 4px; }
 
 /* ---------- Lịch ---------- */

@@ -268,7 +268,8 @@ static gboolean push_arrived(gpointer pointer) {
         is_error = true;
     }
     // Loại tin không biết: bỏ qua (protocol.md mục 8)
-    if (text != NULL) show_toast(text, is_error);
+    // Tin SESSION không có trong trang Thông báo nên không có gì để xem
+    if (text != NULL) show_toast_with_view(text, is_error, strcmp(kind, "SESSION") != 0 ? open_notifications : NULL);
     if (strcmp(kind, "SESSION") != 0 && app.username[0] != '\0') {
         refresh_notifications();
         refresh_bookings();
@@ -347,6 +348,7 @@ static GtkWidget *build_nav_bar(void) {
         gtk_widget_set_tooltip_text(button, LABELS[i]);
         if (strcmp(NAV_PAGES[i], "notify") == 0) {
             badge_label = add_class(gtk_label_new("0"), "badge");
+            gtk_widget_set_valign(badge_label, GTK_ALIGN_CENTER);      // không giãn theo chiều cao thanh điều hướng
             gtk_widget_set_no_show_all(badge_label, TRUE);
             pack(inside, badge_label);
         }

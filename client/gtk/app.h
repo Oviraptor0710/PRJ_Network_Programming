@@ -32,6 +32,7 @@ extern app_t app;
 // ---------- widgets.c: hộp thoại, widget nhỏ, bố cục ----------
 // Báo ngắn trượt xuống từ mép trên rồi tự ẩn, không chặn thao tác
 void show_toast(const char *text, bool is_error);
+void show_toast_with_view(const char *text, bool is_error, void (*view)(void));   // thêm nút "Xem", bấm thì ẩn báo ngắn rồi gọi view
 GtkWidget *build_toast(void);
 // Khung hộp thoại dùng chung: nền trắng, tiêu đề và nút đóng (trả GTK_RESPONSE_CANCEL) ở trên, nút hành động ở dưới bên phải
 GtkWidget *dialog_new(const char *title);
@@ -177,6 +178,8 @@ void open_pending_bookings(void);               // mở "Đơn của tôi" ở m
 void select_booking(const char *code);          // mở trang "Đơn của tôi" ở đặt chỗ này
 GtkWidget *build_notify_page(void);             // notify.c
 void refresh_notifications(void);
-GtkWidget *build_flight_operations_page(void);              // flight_operations.c
+void open_notifications(void);                  // mở trang Thông báo ở mục "Tất cả"
+GtkWidget *build_flight_operations_page(void);  // flight_operations.c
+void refresh_flight_operations(void);           // tải danh sách chuyến theo tuyến và ngày đang chọn
 
 #endif
