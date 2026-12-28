@@ -107,8 +107,6 @@ void connect_async(const char *host, int port) {
 bool report_error(const cc_response_t *response) {
     if (response->code == 0) return true;   // mất kết nối: connection_lost đã báo
     if (response->code < 200) return false;
-    char *text = g_strdup_printf("%s (mã %d)", cc_text(response), response->code);
-    show_toast(text, true);
-    g_free(text);
+    show_toast(cc_text(response), true);
     return true;
 }
