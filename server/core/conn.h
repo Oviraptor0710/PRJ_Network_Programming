@@ -10,8 +10,8 @@
 // và luồng khác đẩy tin PUSH (luồng HTTP, luồng nền, luồng của quản trị viên). send_mutex giữ cho mỗi bản tin được gửi
 // trọn vẹn (docs/protocol.md mục 6.1).
 //
-// conn_t nằm trong stack của handle_client. Bảng phiên (auth.c) giữ con trỏ tới nó và chỉ dùng khi đang giữ sessions_lock;
-// vì vậy PHẢI gọi auth_detach hoặc auth_logout trước conn_destroy.
+// conn_t nằm trong stack của handle_client. Bảng phiên (session.c) giữ con trỏ tới nó và chỉ dùng khi đang giữ sessions_lock;
+// vì vậy PHẢI gọi session_detach hoặc session_close trước conn_destroy.
 // Thứ tự khóa: sessions_lock -> send_mutex, không bao giờ ngược lại.
 typedef struct {
     int socket;

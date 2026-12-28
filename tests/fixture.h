@@ -32,7 +32,7 @@ static void check_int(const char *name, long long actual, long long expected) {
     }
 }
 
-static void check_text(const char *name, const char *actual, const char *expected) {
+__attribute__((unused)) static void check_text(const char *name, const char *actual, const char *expected) {
     if (strcmp(actual, expected) != 0) {
         printf("FAIL %s: nhận \"%s\", cần \"%s\"\n", name, actual, expected);
         failures++;
@@ -56,7 +56,7 @@ static long long query_int(const char *sql) {
     return value;
 }
 
-static void query_text(const char *sql, char *out, size_t out_size) {
+__attribute__((unused)) static void query_text(const char *sql, char *out, size_t out_size) {
     sqlite3_stmt *stmt = NULL;
     snprintf(out, out_size, "?");
     sqlite3_prepare_v2(db_get(), sql, -1, &stmt, NULL);

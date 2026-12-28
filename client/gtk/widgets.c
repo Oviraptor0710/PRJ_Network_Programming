@@ -165,6 +165,13 @@ const char *combo_text(GtkWidget *combo) {
     return gtk_combo_box_get_active_id(GTK_COMBO_BOX(combo));
 }
 
+GtkWidget *code_entry_new(void) {
+    GtkWidget *entry = gtk_entry_new();
+    gtk_entry_set_max_length(GTK_ENTRY(entry), EMAIL_CODE_SIZE - 1);
+    gtk_entry_set_input_purpose(GTK_ENTRY(entry), GTK_INPUT_PURPOSE_DIGITS);
+    return entry;
+}
+
 GtkWidget *add_class(GtkWidget *widget, const char *css_class) {
     if (css_class == NULL) return widget;
     char **names = g_strsplit(css_class, " ", -1);

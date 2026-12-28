@@ -384,8 +384,8 @@ void reset_booking(void) {
     clear_children(passenger_box);
     passenger_count = 0;
     // Điền sẵn theo tài khoản; người đặt hộ thì sửa lại
-    gtk_entry_set_text(GTK_ENTRY(email_entry), app.email);
-    gtk_entry_set_text(GTK_ENTRY(phone_entry), app.phone);
+    gtk_entry_set_text(GTK_ENTRY(email_entry), app.profile.email);
+    gtk_entry_set_text(GTK_ENTRY(phone_entry), app.profile.phone);
 }
 
 void open_booking(const flight_t *outbound, const flight_t *inbound, int passengers, const char *class_code) {
@@ -412,13 +412,13 @@ void open_booking(const flight_t *outbound, const flight_t *inbound, int passeng
     build_passenger_forms(drafts, draft_count);
     if (draft_count == 0) {
         // Bắt đầu đặt mới: điền sẵn liên hệ và hành khách đầu tiên từ hồ sơ tài khoản
-        gtk_entry_set_text(GTK_ENTRY(email_entry), app.email);
-        gtk_entry_set_text(GTK_ENTRY(phone_entry), app.phone);
+        gtk_entry_set_text(GTK_ENTRY(email_entry), app.profile.email);
+        gtk_entry_set_text(GTK_ENTRY(phone_entry), app.profile.phone);
         if (passengers > 0) {
-            if (app.title[0] != '\0') gtk_combo_box_set_active_id(GTK_COMBO_BOX(title_combos[0]), app.title);
-            gtk_entry_set_text(GTK_ENTRY(name_entries[0]), app.full_name);
-            birth_picker_set_iso(birth_entries[0], app.birth_date);
-            gtk_entry_set_text(GTK_ENTRY(id_entries[0]), app.identity_number);
+            if (app.profile.title[0] != '\0') gtk_combo_box_set_active_id(GTK_COMBO_BOX(title_combos[0]), app.profile.title);
+            gtk_entry_set_text(GTK_ENTRY(name_entries[0]), app.profile.full_name);
+            birth_picker_set_iso(birth_entries[0], app.profile.birth_date);
+            gtk_entry_set_text(GTK_ENTRY(id_entries[0]), app.profile.identity_number);
         }
     }
     gtk_widget_show_all(trip_box);

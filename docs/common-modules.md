@@ -32,7 +32,7 @@ Thứ tự nên viết (mỗi file xong thì `make test` được ngay): `size_l
 
 | File | Đầu vào | Đầu ra | Ghi chú |
 |---|---|---|---|
-| `size_limits.h` | không | các hằng `MAX_LINE_SIZE` (4096), `MAX_FIELD_COUNT` (64), `RECV_BUFFER_SIZE` (8192), `COMMAND_NAME_SIZE` (16), `REQUEST_ID_SIZE` (11), `RESPONSE_CODE_SIZE` (4) và các hằng `_SIZE` khác | Chỉ `#define`, không có `.c` |
+| `size_limits.h` | không | các hằng `MAX_LINE_SIZE` (4096), `MAX_FIELD_COUNT` (64), `RECV_BUFFER_SIZE` (8192), `COMMAND_NAME_SIZE` (18), `REQUEST_ID_SIZE` (11), `RESPONSE_CODE_SIZE` (4) và các hằng `_SIZE` khác | Chỉ `#define`, không có `.c` |
 | `status.c` | `status_t` | `const char *` mô tả tiếng Việt (`status_text`) | `status.h` đã xong; còn thiếu `status.c` |
 | `str` | chuỗi nguồn, buffer đích kèm kích thước | `status_t` (`ST_OK` hoặc `ST_TRUNCATED`); số qua tham số ra | Chữ ký ở c-conventions mục 3.2 |
 | `codec` (đề xuất) | **một dòng** đã bỏ LF, hoặc các trường cần ghép | trường đã tách và đã giải mã `%XX`; hoặc dòng đã ghép, thoát ký tự, có LF | Xem 2.1 |

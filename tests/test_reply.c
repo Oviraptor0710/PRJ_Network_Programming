@@ -135,7 +135,7 @@ static void test_order(void) {
     check_text("PAY link", payment_link(&response), "https://sandbox.vnpayment.vn/pay");
     cc_response_free(&response);
     response = make_response("RES|5|100|OK|4", NULL);
-    check_text("ADMIN_FLIGHT ticket count", affected_ticket_count(&response), "4");
+    check_text("SET_FLIGHT_STATUS ticket count", affected_ticket_count(&response), "4");
     cc_response_free(&response);
 }
 

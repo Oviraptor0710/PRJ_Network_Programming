@@ -33,12 +33,12 @@ static size_t read_file(const char *path, char *buffer, size_t size) {
 int main(void) {
     // Yêu cầu có mật khẩu hoặc token
     check_redact("LOGIN", "LOGIN", false, "LOGIN|2|hien|matkhau123", "LOGIN|2|hien|***");
-    check_redact("REGISTER", "REGISTER", false, "REGISTER|1|hien|a@b.c|secret|0912", "REGISTER|1|hien|a@b.c|***|0912");
+    check_redact("REGISTER", "REGISTER", false, "REGISTER|1|hien|a@b.c|secret|0912|123456", "REGISTER|1|hien|a@b.c|***|0912|***");
     check_redact("CHANGE_PASSWORD", "CHANGE_PASSWORD", false, "CHANGE_PASSWORD|4|oldpw123|newpw456", "CHANGE_PASSWORD|4|***|***");
     check_redact("CHANGE_PASSWORD thiếu trường", "CHANGE_PASSWORD", false, "CHANGE_PASSWORD|4|oldpw123", "CHANGE_PASSWORD|***");
     check_redact("UPDATE_PROFILE", "UPDATE_PROFILE", false,
-                 "UPDATE_PROFILE|5|a@b.c|0912345678|MR|An|2000-01-01|001204000123",
-                 "UPDATE_PROFILE|5|a@b.c|0912345678|MR|An|2000-01-01|***");
+                 "UPDATE_PROFILE|5|a@b.c|0912345678|MR|An|2000-01-01|001204000123|123456",
+                 "UPDATE_PROFILE|5|a@b.c|0912345678|MR|An|2000-01-01|***|***");
     check_redact("UPDATE_PROFILE thiếu trường", "UPDATE_PROFILE", false, "UPDATE_PROFILE|5|a@b.c|0912", "UPDATE_PROFILE|***");
     check_redact("RESET_PASSWORD", "RESET_PASSWORD", false, "RESET_PASSWORD|3|a@b.c|123456|matkhau123", "RESET_PASSWORD|3|a@b.c|***|***");
     check_redact("RESET_PASSWORD thiếu trường", "RESET_PASSWORD", false, "RESET_PASSWORD|3|123456|matkhau123", "RESET_PASSWORD|***");
@@ -75,8 +75,8 @@ int main(void) {
     check_redact("LOGIN thừa trường", "LOGIN", false, "LOGIN|2|hien|pw|x", "LOGIN|***");
     check_redact("LOGIN request id chữ", "LOGIN", false, "LOGIN|ab|hien|pw", "LOGIN|***");
     check_redact("RESUME thiếu request id", "RESUME", false, "RESUME|abcd1234", "RESUME|***");
-    check_redact("REGISTER thiếu phone", "REGISTER", false, "REGISTER|1|hien|a@b.c|secret", "REGISTER|***");
-    check_redact("REGISTER thiếu request id", "REGISTER", false, "REGISTER|hien|a@b.c|secret|09", "REGISTER|***");
+    check_redact("REGISTER thiếu mã", "REGISTER", false, "REGISTER|1|hien|a@b.c|secret|0912", "REGISTER|***");
+    check_redact("REGISTER thiếu request id", "REGISTER", false, "REGISTER|hien|a@b.c|secret|09|123456", "REGISTER|***");
     check_redact("BOOK thiếu request id", "BOOK", false, "BOOK|ECONOMY|a@b.c|0912345678|10||1|MR|An|2000-01-01|111|12A|", "BOOK|***");
     check_redact("BOOK thiếu trường", "BOOK", false, "BOOK|4|ECONOMY|a@b.c|0912345678|10||1|MR|An|2000-01-01|111", "BOOK|***");
     check_redact("BOOK n sai", "BOOK", false, "BOOK|4|ECONOMY|a@b.c|0912345678|10||x|MR|An|2000-01-01|111|12A|", "BOOK|***");

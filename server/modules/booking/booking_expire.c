@@ -21,15 +21,6 @@
 
 #define MAX_ORDERS_PER_TICK 50
 #define MAX_SEATS_PER_ORDER (2 * MAX_PASSENGERS)
-#define MESSAGE_SIZE 160
-
-// Đơn đã chuyển sang EXPIRED trong transaction: dùng để đẩy PUSH sau khi COMMIT
-typedef struct {
-    int64_t user_id;
-    int64_t order_id;
-    int64_t notification_id;
-    char message[MESSAGE_SIZE];
-} expired_order_t;
 
 status_t booking_release_order_seats(sqlite3 *db, int64_t order_id) {
     int64_t seat_ids[MAX_SEATS_PER_ORDER];
@@ -42,7 +33,7 @@ status_t booking_release_order_seats(sqlite3 *db, int64_t order_id) {
 }
 
 // Xử lý một đơn đến hạn trong một transaction. *expired được điền khi đơn thành EXPIRED (để đẩy PUSH sau COMMIT).
-static status_t expire_one(sqlite3 *db, const due_order_t *due, int64_t now, bool *became_expired, expired_order_t *expired) {
+static status_t expire_one(sqlite3 *db, const due_order_t *due, int64_t now, bool *became_expired, settled_order_t *expired) {
     *became_expired = false;
     bool changed = false;
     int64_t order_id = due->order_id;
@@ -61,8 +52,10 @@ static status_t expire_one(sqlite3 *db, const due_order_t *due, int64_t now, boo
     if (status != STATUS_OK) return status;
     expired->user_id = owner.user_id;
     expired->order_id = order_id;
+    expired->ticket_count = 0;
+    snprintf(expired->booking_code, sizeof(expired->booking_code), "%s", owner.booking_code);
     snprintf(expired->message, sizeof(expired->message), "Đơn %lld (mã đặt chỗ %s) đã hết hạn thanh toán, ghế đã được nhả",
-             (long long)order_id, owner.booking_code);
+             (long long)order_id, expired->booking_code);
     status = notify_create(db, expired->user_id, "ORDER", expired->message, 0, now, &expired->notification_id);
     if (status != STATUS_OK) return status;
 
@@ -81,7 +74,7 @@ void booking_expire_orders(void) {
     if (booking_repo_find_due_orders(db, now, due, MAX_ORDERS_PER_TICK, &due_count) != STATUS_OK) return;
 
     for (size_t i = 0; i < due_count; i++) {
-        expired_order_t expired;
+        settled_order_t expired;
         bool became_expired = false;
 
         status_t status = db_begin_write(db);

@@ -1,8 +1,8 @@
 #include <stdio.h>
 #include "push.h"
-#include "auth.h"
 #include "codec.h"
 #include "log.h"
+#include "session.h"
 #include "size_limits.h"
 
 static void int64_to_text(int64_t value, char *out, size_t out_size) {
@@ -17,7 +17,7 @@ static bool send_push(int64_t user_id, const char *const parts[], size_t part_co
         log_info("push: không ghép được tin %s cho user_id=%lld", parts[1], (long long)user_id);
         return false;
     }
-    bool sent = auth_send_line(user_id, line, line_length);
+    bool sent = session_send_line(user_id, line, line_length);
     log_info("push: user_id=%lld %s %s", (long long)user_id, parts[1], sent ? "đã gửi" : "không gửi được (không online hoặc kết nối đang bận)");
     return sent;
 }

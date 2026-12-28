@@ -1,7 +1,7 @@
 #include <string.h>
 #include "app.h"
 
-// Thẻ chuyến bay và các mảnh ghép của nó, dùng ở trang tìm chuyến, đổi vé, thanh toán và quản trị.
+// Thẻ chuyến bay và các mảnh ghép của nó, dùng ở trang tìm chuyến, đổi vé, thanh toán và điều hành bay.
 
 // ---------- Chuyến bay ----------
 
