@@ -48,9 +48,13 @@ void cancel_ticket(const char *number) {
 
 // ---------- Đổi vé: tìm chuyến khác cùng tuyến rồi chọn ----------
 
+#define CHANGE_DIALOG_WIDTH 1140
+
 typedef struct {
     char ticket[24];
     char from[8], to[8];
+    char flight_number[16], current_class[12];     // chuyến và hạng của vé đang đổi
+    gint64 depart_at;
     GtkWidget *dialog, *picker, *seat_class, *list;
     int serial;
     flight_t chosen;
@@ -59,16 +63,20 @@ typedef struct {
 static change_t change;            // hộp thoại là modal nên chỉ có một lần đổi vé tại một thời điểm
 
 typedef struct {
-    char ticket[24], flight[24], number[16], seat_class[12];
-    gint64 depart_at;
+    char ticket[24], seat_class[12];
+    flight_t flight;
 } change_request_t;
 
 static void change_done(const cc_response_t *response, gpointer data) {
-    (void)data;
+    flight_t flight = *(flight_t *)data;
+    g_free(data);
     if (report_error(response)) return;
     refresh_bookings();
     const char *order_id = change_order_id(response);
-    if (order_id != NULL) open_payment(order_id);
+    if (order_id != NULL) {
+        remember_change_flight(order_id, &flight);
+        open_payment(order_id);
+    }
     else show_toast("Đã đổi vé, vé mới đã được cấp", false);
 }
 
@@ -81,8 +89,8 @@ static void change_quote_done(const cc_response_t *response, gpointer data) {
         cc_format_money(quote.fee, fee, sizeof(fee));
         cc_format_money(quote.fare_difference, difference, sizeof(difference));
         cc_format_money(quote.total, total, sizeof(total));
-        format_clock(request->depart_at, "%H:%M ngày %d/%m/%Y", depart, sizeof(depart));
-        char *title = g_strdup_printf("Đổi sang chuyến %s?", request->number);
+        format_clock(request->flight.depart_at, "%H:%M ngày %d/%m/%Y", depart, sizeof(depart));
+        char *title = g_strdup_printf("Đổi sang chuyến %s?", request->flight.number);
         char *hint = g_strdup_printf("Khởi hành %s.", depart);
         confirm_t question = {
             .title = title,
@@ -92,7 +100,9 @@ static void change_quote_done(const cc_response_t *response, gpointer data) {
             .accept_label = "Đổi vé",
         };
         if (confirm(&question)) {
-            request_async(change_done, NULL, "CHANGE_TICKET", request->ticket, request->flight, request->seat_class, "", NULL);
+            flight_t *flight = g_new(flight_t, 1);
+            *flight = request->flight;
+            request_async(change_done, flight, "CHANGE_TICKET", request->ticket, flight->id, request->seat_class, "", NULL);
         }
         g_free(title);
         g_free(hint);
@@ -106,18 +116,25 @@ static void on_change_flight_chosen(GtkWidget *button, gpointer data) {
     gtk_dialog_response(GTK_DIALOG(change.dialog), GTK_RESPONSE_ACCEPT);
 }
 
+// Đúng chuyến và hạng đang có thì server không cho đổi (mã 200), nên không đưa vào danh sách
+static bool is_current_flight(const flight_t *flight) {
+    return flight->depart_at == change.depart_at && strcmp(flight->number, change.flight_number) == 0
+        && strcmp(combo_text(change.seat_class), change.current_class) == 0;
+}
+
 static void change_flights_done(const cc_response_t *response, gpointer data) {
     if (change.dialog == NULL || GPOINTER_TO_INT(data) != change.serial) return;   // hộp thoại đã đóng hoặc đã đổi ngày
     clear_children(change.list);
     if (report_error(response)) return;
-    if (response->row_count == 0) {
-        pack(change.list, empty_state("airplane-tilt-duotone", "Không có chuyến trong ngày này", "Hãy chọn ngày khác."));
-    }
+    int shown = 0;
     for (size_t i = 0; i < response->row_count; i++) {
         flight_t flight;
-        if (flight_from_row(response, i, &flight)) {
-            pack(change.list, flight_card(&flight, "Chọn", G_CALLBACK(on_change_flight_chosen), NULL));
-        }
+        if (!flight_from_row(response, i, &flight) || is_current_flight(&flight)) continue;
+        pack(change.list, flight_card(&flight, "Chọn", G_CALLBACK(on_change_flight_chosen), NULL));
+        shown++;
+    }
+    if (shown == 0) {
+        pack(change.list, empty_state("airplane-tilt-duotone", "Không có chuyến khác trong ngày này", "Hãy chọn ngày khác."));
     }
     gtk_widget_show_all(change.list);
 }
@@ -145,12 +162,18 @@ void change_ticket(const ticket_row_t *ticket) {
     g_strlcpy(change.ticket, ticket->number, sizeof(change.ticket));
     g_strlcpy(change.from, ticket->from, sizeof(change.from));
     g_strlcpy(change.to, ticket->to, sizeof(change.to));
+    g_strlcpy(change.flight_number, ticket->flight_number, sizeof(change.flight_number));
+    g_strlcpy(change.current_class, ticket->seat_class, sizeof(change.current_class));
+    change.depart_at = ticket->depart_at;
     char *title = g_strdup_printf("Đổi vé %s", ticket->number);
     change.dialog = dialog_new(title);
     g_free(title);
     dialog_button(change.dialog, "Đóng", GTK_RESPONSE_CLOSE, "plain");
     gtk_window_set_resizable(GTK_WINDOW(change.dialog), TRUE);
-    gtk_window_set_default_size(GTK_WINDOW(change.dialog), 1020, 620);
+    int window_width;
+    gtk_window_get_size(GTK_WINDOW(app.window), &window_width, NULL);
+    // Đủ rộng cho cả nút "Chọn" của thẻ chuyến bay; cửa sổ hẹp thì thẻ tự xếp dọc
+    gtk_window_set_default_size(GTK_WINDOW(change.dialog), CLAMP(window_width - 40, 700, CHANGE_DIALOG_WIDTH), 620);
     GtkWidget *area = gtk_dialog_get_content_area(GTK_DIALOG(change.dialog));
     char *route = g_strdup_printf("%s → %s", city_name(ticket->from), city_name(ticket->to));
     pack(area, text_label(route, "strong"));
@@ -176,14 +199,12 @@ void change_ticket(const ticket_row_t *ticket) {
     if (answer == GTK_RESPONSE_ACCEPT) {
         request = g_new0(change_request_t, 1);
         g_strlcpy(request->ticket, change.ticket, sizeof(request->ticket));
-        g_strlcpy(request->flight, change.chosen.id, sizeof(request->flight));
-        g_strlcpy(request->number, change.chosen.number, sizeof(request->number));
+        request->flight = change.chosen;
         g_strlcpy(request->seat_class, combo_text(change.seat_class), sizeof(request->seat_class));
-        request->depart_at = change.chosen.depart_at;
     }
     gtk_widget_destroy(change.dialog);
     change.dialog = NULL;
     if (request != NULL) {
-        request_async(change_quote_done, request, "CHANGE_QUOTE", request->ticket, request->flight, request->seat_class, NULL);
+        request_async(change_quote_done, request, "CHANGE_QUOTE", request->ticket, request->flight.id, request->seat_class, NULL);
     }
 }

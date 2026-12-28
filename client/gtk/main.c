@@ -17,13 +17,18 @@ static size_t history_count;
 
 static void remember_page(const char *next) {
     const char *current = gtk_stack_get_visible_child_name(GTK_STACK(app.pages));
+    // Đã mua xong: kết quả tìm kiếm cũ (số ghế, chuyến vừa mua) hết giá trị, lần sau về trang tìm là về trang chủ
+    if (strcmp(current, "payment") == 0 && has_finished_purchase()) reset_search();
     if (strcmp(next, "search") == 0) {
         history_count = 0;
         return;
     }
-    // Trang đặt chỗ và thanh toán có nút về riêng; đơn đã đặt xong thì cũng không quay lại form hay trang thanh toán
+    // Trang đặt chỗ và thanh toán có nút về riêng nên không cần nhớ trang trước chúng
     if (strcmp(next, "booking") == 0 || strcmp(next, "payment") == 0) return;
-    if (strcmp(current, "payment") == 0 || strcmp(current, next) == 0) return;
+    if (strcmp(current, next) == 0) return;
+    // Đơn chưa trả xong thì ghé Thông báo hay hồ sơ rồi vẫn quay lại trả tiếp được. Đơn đã xong thì không về lại trang
+    // thanh toán; từ Đơn của tôi cũng không, vì nút về của trang thanh toán dẫn chính tới đó.
+    if (strcmp(current, "payment") == 0 && (!is_payment_open() || strcmp(next, "orders") == 0)) return;
     for (size_t i = 0; i < history_count; i++) {
         if (strcmp(history[i], next) == 0) {     // đã đi qua: cắt vòng lặp Đơn của tôi - Thông báo - Đơn của tôi
             history_count = i;
@@ -51,7 +56,13 @@ void show_page(const char *name) {
 
 void on_page_back(GtkButton *button, gpointer data) {
     (void)button; (void)data;
-    open_page(history_count > 0 ? history[--history_count] : "search");
+    const char *previous = "search";
+    while (history_count > 0) {
+        previous = history[--history_count];
+        if (strcmp(previous, "payment") != 0 || is_payment_open()) break;
+        previous = "search";                     // đơn đã trả xong, hết hạn hoặc bị hủy trong lúc xem trang khác
+    }
+    open_page(previous);
 }
 
 void show_home(void) {

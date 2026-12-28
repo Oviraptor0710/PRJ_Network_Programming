@@ -165,6 +165,8 @@ button.booking-item.selected .pnr-chip { background-color: @blue-soft; border-co
 .unread-dot { background-color: @blue; border-radius: 5px; min-width: 8px; min-height: 8px; }
 
 .strip { background-color: @blue-soft; color: #1e40af; border: 1px solid @blue-border; border-radius: 12px; padding: 4px 16px; }
+.strip.hold { padding: 10px 16px; }
+.strip.warn { background-color: @warning-bg; color: #92400e; border-color: @warning-border; }
 .facts { background-color: @canvas; border: 1px solid @soft; border-radius: 14px; padding: 14px 18px; }
 .airline-logo { background-color: @surface; border: 1px solid @line; border-radius: 10px; padding: 6px 10px;
     min-width: 96px; min-height: 36px; }
