@@ -1,7 +1,7 @@
 #include "app.h"
 #include <string.h>
 
-// ---------- Quản trị: tìm chuyến, chọn giờ đi mới bằng lịch và ô giờ phút, báo cho hành khách ----------
+// ---------- Điều hành bay: tìm chuyến, chọn giờ đi mới bằng lịch và ô giờ phút, báo cho hành khách ----------
 
 static GtkWidget *from_combo, *to_combo, *search_picker, *flight_list;
 static GtkWidget *flight_entry, *flight_label, *kind_combo, *time_box, *day_picker, *hour_spin, *minute_spin, *reason_entry, *send_button;
@@ -102,7 +102,7 @@ static void on_search_clicked(GtkButton *button, gpointer data) {
 
 // ---------- Gửi thay đổi ----------
 
-static void admin_done(const cc_response_t *response, gpointer data) {
+static void flight_operations_done(const cc_response_t *response, gpointer data) {
     (void)data;
     gtk_widget_set_sensitive(send_button, TRUE);
     if (report_error(response)) return;
@@ -147,7 +147,7 @@ static void on_send_clicked(GtkButton *button, gpointer data) {
     if (confirm(&question)) {
         snprintf(unix_text, sizeof(unix_text), "%lld", (long long)depart_at);
         gtk_widget_set_sensitive(send_button, FALSE);
-        request_async(admin_done, NULL, "ADMIN_FLIGHT", entry_text(flight_entry), kind, is_cancel ? "" : unix_text,
+        request_async(flight_operations_done, NULL, "SET_FLIGHT_STATUS", entry_text(flight_entry), kind, is_cancel ? "" : unix_text,
                       entry_text(reason_entry), NULL);
     }
     g_free(title);
@@ -205,12 +205,12 @@ static GtkWidget *build_time_box(void) {
     return time_box;
 }
 
-GtkWidget *build_admin_page(void) {
+GtkWidget *build_flight_operations_page(void) {
     GtkWidget *page = box_new(GTK_ORIENTATION_HORIZONTAL, 0, "page");
 
     GtkWidget *left = box_new(GTK_ORIENTATION_VERTICAL, 12, NULL);
     add_class(left, "page-body");
-    pack(left, text_label("Quản trị", "h2"));
+    pack(left, text_label("Điều hành bay", "h2"));
     pack(left, text_label("Chọn chuyến bay (hạng phổ thông còn ghế)", "strong"));
     GtkWidget *row = box_new(GTK_ORIENTATION_HORIZONTAL, 10, NULL);
     from_combo = airport_combo_new("HAN");

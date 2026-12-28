@@ -8,7 +8,7 @@
 #include "reply.h"
 
 // Trạng thái dùng chung và hàm tiện ích của client GTK. Mỗi màn hình nằm trong một file riêng (login.c, profile.c,
-// search.c, booking.c, payment.c, tickets.c, notify.c, admin.c) và chỉ nói chuyện với nhau qua các hàm khai báo ở đây.
+// search.c, booking.c, payment.c, tickets.c, notify.c, flight_operations.c) và chỉ nói chuyện với nhau qua các hàm khai báo ở đây.
 
 #define CLIENT_NAME "gtk-0.2"
 
@@ -16,7 +16,7 @@ typedef struct {
     cc_client_t *client;
     GtkWidget *window;
     GtkWidget *stack;              // "login" hoặc "main"
-    GtkWidget *pages;              // các trang trong "main": search, booking, payment, orders, notify, admin
+    GtkWidget *pages;              // các trang trong "main": search, booking, payment, orders, notify, flight_operations
     bool is_admin;
     bool is_reconnecting;          // đang chạy cc_reconnect trên luồng phụ
     int running_requests;          // số yêu cầu và lần kết nối đang chạy trên luồng phụ
@@ -144,7 +144,7 @@ void load_style(void);
 // ---------- main.c ----------
 void show_home(void);                           // về trang chủ: bỏ kết quả tìm kiếm, giữ các ô đã nhập
 void show_page(const char *name);               // chuyển trang và tô đậm mục tương ứng trên thanh điều hướng
-void on_page_back(GtkButton *button, gpointer data);   // nút quay lại của Đơn của tôi, Thông báo, Quản trị: về trang trước đó
+void on_page_back(GtkButton *button, gpointer data);   // nút quay lại của Đơn của tôi, Thông báo, Điều hành bay: về trang trước đó
 void enter_session(const cc_response_t *login); // sau LOGIN: mở phần chính của ứng dụng
 void set_unread_count(int count);               // số trên mục "Thông báo"
 void connection_lost(void);                     // tự kết nối lại nếu đang đăng nhập
@@ -168,6 +168,6 @@ void refresh_bookings(void);
 void select_booking(const char *code);          // mở trang "Đơn của tôi" ở đặt chỗ này
 GtkWidget *build_notify_page(void);             // notify.c
 void refresh_notifications(void);
-GtkWidget *build_admin_page(void);              // admin.c
+GtkWidget *build_flight_operations_page(void);              // flight_operations.c
 
 #endif
