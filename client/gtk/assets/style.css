@@ -106,6 +106,14 @@ button.sgn { background-image: linear-gradient(to top, rgba(0,0,0,0.80), rgba(0,
     url("resource:///vn/edu/flightbooking/city-sgn.jpg"); }
 button.pqc { background-image: linear-gradient(to top, rgba(0,0,0,0.80), rgba(0,0,0,0.22) 60%, rgba(0,0,0,0)),
     url("resource:///vn/edu/flightbooking/city-pqc.jpg"); }
+button.cxr { background-image: linear-gradient(to top, rgba(0,0,0,0.80), rgba(0,0,0,0.22) 60%, rgba(0,0,0,0)),
+    url("resource:///vn/edu/flightbooking/city-cxr.jpg"); }
+button.dli { background-image: linear-gradient(to top, rgba(0,0,0,0.80), rgba(0,0,0,0.22) 60%, rgba(0,0,0,0)),
+    url("resource:///vn/edu/flightbooking/city-dli.jpg"); }
+button.hui { background-image: linear-gradient(to top, rgba(0,0,0,0.80), rgba(0,0,0,0.22) 60%, rgba(0,0,0,0)),
+    url("resource:///vn/edu/flightbooking/city-hui.jpg"); }
+button.uih { background-image: linear-gradient(to top, rgba(0,0,0,0.80), rgba(0,0,0,0.22) 60%, rgba(0,0,0,0)),
+    url("resource:///vn/edu/flightbooking/city-uih.jpg"); }
 
 /* ---------- Khối nội dung ---------- */
 .card { background-color: @surface; color: @ink; border: 1px solid @line; border-radius: 16px; padding: 20px;
@@ -216,6 +224,30 @@ button.booking-item.selected .pnr-chip { background-color: @blue-soft; border-co
     url("resource:///vn/edu/flightbooking/city-vca.jpg"); }
 .city-cover.vii, .detail-cover.vii { background-image: linear-gradient(to top, rgba(2,6,23,0.78), rgba(2,6,23,0.18)),
     url("resource:///vn/edu/flightbooking/city-vii.jpg"); }
+.city-cover.uih, .detail-cover.uih { background-image: linear-gradient(to top, rgba(2,6,23,0.78), rgba(2,6,23,0.18)),
+    url("resource:///vn/edu/flightbooking/city-uih.jpg"); }
+.city-cover.bmv, .detail-cover.bmv { background-image: linear-gradient(to top, rgba(2,6,23,0.78), rgba(2,6,23,0.18)),
+    url("resource:///vn/edu/flightbooking/city-bmv.jpg"); }
+.city-cover.pxu, .detail-cover.pxu { background-image: linear-gradient(to top, rgba(2,6,23,0.78), rgba(2,6,23,0.18)),
+    url("resource:///vn/edu/flightbooking/city-pxu.jpg"); }
+.city-cover.thd, .detail-cover.thd { background-image: linear-gradient(to top, rgba(2,6,23,0.78), rgba(2,6,23,0.18)),
+    url("resource:///vn/edu/flightbooking/city-thd.jpg"); }
+.city-cover.vdo, .detail-cover.vdo { background-image: linear-gradient(to top, rgba(2,6,23,0.78), rgba(2,6,23,0.18)),
+    url("resource:///vn/edu/flightbooking/city-vdo.jpg"); }
+.city-cover.vdh, .detail-cover.vdh { background-image: linear-gradient(to top, rgba(2,6,23,0.78), rgba(2,6,23,0.18)),
+    url("resource:///vn/edu/flightbooking/city-vdh.jpg"); }
+.city-cover.din, .detail-cover.din { background-image: linear-gradient(to top, rgba(2,6,23,0.78), rgba(2,6,23,0.18)),
+    url("resource:///vn/edu/flightbooking/city-din.jpg"); }
+.city-cover.vcl, .detail-cover.vcl { background-image: linear-gradient(to top, rgba(2,6,23,0.78), rgba(2,6,23,0.18)),
+    url("resource:///vn/edu/flightbooking/city-vcl.jpg"); }
+.city-cover.tbb, .detail-cover.tbb { background-image: linear-gradient(to top, rgba(2,6,23,0.78), rgba(2,6,23,0.18)),
+    url("resource:///vn/edu/flightbooking/city-tbb.jpg"); }
+.city-cover.cah, .detail-cover.cah { background-image: linear-gradient(to top, rgba(2,6,23,0.78), rgba(2,6,23,0.18)),
+    url("resource:///vn/edu/flightbooking/city-cah.jpg"); }
+.city-cover.vcs, .detail-cover.vcs { background-image: linear-gradient(to top, rgba(2,6,23,0.78), rgba(2,6,23,0.18)),
+    url("resource:///vn/edu/flightbooking/city-vcs.jpg"); }
+.city-cover.vkg, .detail-cover.vkg { background-image: linear-gradient(to top, rgba(2,6,23,0.78), rgba(2,6,23,0.18)),
+    url("resource:///vn/edu/flightbooking/city-vkg.jpg"); }
 
 /* Các bước đặt vé */
 .step-number { background-color: @line; color: @muted; border-radius: 15px; min-width: 30px; min-height: 30px; font-weight: bold; }

@@ -35,10 +35,11 @@ GtkWidget *airline_badge(const char *airline_code) {
 }
 
 void set_city_cover_class(GtkWidget *widget, const char *airport_code) {
-    static const char *const CITIES[] = { "HAN", "DAD", "SGN", "PQC", "CXR", "DLI", "HUI", "HPH", "VCA", "VII" };
-    static const char *const CLASSES[] = { "han", "dad", "sgn", "pqc", "cxr", "dli", "hui", "hph", "vca", "vii" };
-    for (size_t i = 0; i < G_N_ELEMENTS(CITIES); i++) {
-        set_class(widget, CLASSES[i], strcmp(CITIES[i], airport_code) == 0);
+    // Mỗi tên là một lớp trong style.css và một ảnh city-<tên>.jpg
+    static const char *const CLASSES[] = { "han", "sgn", "dad", "cxr", "pqc", "hph", "vii", "hui", "dli", "vca", "uih",
+                                           "bmv", "pxu", "thd", "vdo", "vdh", "din", "vcl", "tbb", "cah", "vcs", "vkg" };
+    for (size_t i = 0; i < G_N_ELEMENTS(CLASSES); i++) {
+        set_class(widget, CLASSES[i], g_ascii_strcasecmp(CLASSES[i], airport_code) == 0);
     }
 }
 
