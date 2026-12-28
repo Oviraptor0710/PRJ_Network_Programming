@@ -5,7 +5,7 @@ app_t app;
 
 static GtkWidget *nav_bar, *nav_buttons[4], *nav_icons[4], *user_label, *badge_label;
 static GtkWidget *banner, *banner_label, *banner_actions, *banner_spinner, *content;
-static const char *const NAV_PAGES[] = { "search", "orders", "notify", "admin" };
+static const char *const NAV_PAGES[] = { "search", "orders", "notify", "flight_operations" };
 static const char *const NAV_ICONS[] = { "magnifying-glass", "ticket", "bell", "sliders-horizontal" };
 
 // ---------- Điều hướng ----------
@@ -90,10 +90,10 @@ static void apply_session(const cc_response_t *response) {
     session_from_reply(response, &session);
     g_strlcpy(app.username, session.username, sizeof(app.username));
     app.is_admin = session.is_admin;
-    g_strlcpy(app.email, session.email, sizeof(app.email));
-    g_strlcpy(app.phone, session.phone, sizeof(app.phone));
+    g_strlcpy(app.profile.email, session.email, sizeof(app.profile.email));
+    g_strlcpy(app.profile.phone, session.phone, sizeof(app.profile.phone));
     gtk_label_set_text(GTK_LABEL(user_label), app.username);
-    gtk_widget_set_visible(nav_buttons[3], app.is_admin);   // mục "Quản trị"
+    gtk_widget_set_visible(nav_buttons[3], app.is_admin);   // mục "Điều hành bay"
 }
 
 void enter_session(const cc_response_t *login) {
@@ -111,12 +111,7 @@ void enter_session(const cc_response_t *login) {
 
 static void leave_session(void) {
     app.username[0] = '\0';
-    app.email[0] = '\0';
-    app.phone[0] = '\0';
-    app.title[0] = '\0';
-    app.full_name[0] = '\0';
-    app.birth_date[0] = '\0';
-    app.identity_number[0] = '\0';
+    memset(&app.profile, 0, sizeof(app.profile));
     app.is_admin = false;
     gtk_revealer_set_reveal_child(GTK_REVEALER(banner), FALSE);
     gtk_widget_set_sensitive(content, TRUE);
@@ -318,7 +313,7 @@ static void fit_window_to_screen(void) {
 }
 
 static GtkWidget *build_nav_bar(void) {
-    static const char *const LABELS[] = { "Tìm chuyến bay", "Đơn của tôi", "Thông báo", "Quản trị" };
+    static const char *const LABELS[] = { "Tìm chuyến bay", "Đơn của tôi", "Thông báo", "Điều hành bay" };
     GtkWidget *bar = box_new(GTK_ORIENTATION_HORIZONTAL, 4, "topbar");
     GtkWidget *logo = add_class(svg_icon("airplane-tilt-fill", 20, "#ffffff"), "logo");
     gtk_widget_set_valign(logo, GTK_ALIGN_CENTER);
@@ -395,7 +390,7 @@ static GtkWidget *build_main_page(void) {
     gtk_stack_add_named(GTK_STACK(app.pages), build_payment_page(), "payment");
     gtk_stack_add_named(GTK_STACK(app.pages), build_tickets_page(), "orders");
     gtk_stack_add_named(GTK_STACK(app.pages), build_notify_page(), "notify");
-    gtk_stack_add_named(GTK_STACK(app.pages), build_admin_page(), "admin");
+    gtk_stack_add_named(GTK_STACK(app.pages), build_flight_operations_page(), "flight_operations");
     gtk_stack_add_named(GTK_STACK(app.pages), build_profile_page(), "profile");
     pack_fill(content, app.pages);
     pack_fill(page, content);

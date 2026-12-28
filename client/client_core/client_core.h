@@ -18,7 +18,6 @@
 #define CC_REQUEST_TIMEOUT_SECONDS 30
 #define CC_RECONNECT_ATTEMPTS 3
 #define CC_RECONNECT_DELAY_SECONDS 2
-#define CC_PROTOCOL_VERSION "1"
 
 // Một dòng đã tách trường và giải mã %XX. Các con trỏ trong fields trỏ vào buffer.
 typedef struct {

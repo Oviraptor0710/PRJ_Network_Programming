@@ -3,7 +3,7 @@
 #include <string.h>
 #include <time.h>
 #include "dispatch.h"
-#include "admin_handler.h"
+#include "flight_operations_handler.h"
 #include "auth_handler.h"
 #include "booking_handler.h"
 #include "config.h"
@@ -88,6 +88,9 @@ void dispatch_command(client_t *client, char *fields[], size_t field_count) {
     else if (strcmp(command, "PING") == 0) {
         handle_ping(client, &request, field_count);
     }
+    else if (strcmp(command, "VERIFY_EMAIL") == 0) {
+        auth_handle_verify_email(client, &request, fields, field_count);
+    }
     else if (strcmp(command, "REGISTER") == 0) {
         auth_handle_register(client, &request, fields, field_count);
     }
@@ -166,8 +169,8 @@ void dispatch_command(client_t *client, char *fields[], size_t field_count) {
     else if (strcmp(command, "NOTIFY_READ") == 0) {
         notify_handle_read(client, &request, fields, field_count);
     }
-    else if (strcmp(command, "ADMIN_FLIGHT") == 0) {
-        admin_handle_flight(client, &request, fields, field_count);
+    else if (strcmp(command, "SET_FLIGHT_STATUS") == 0) {
+        flight_operations_handle_set_status(client, &request, fields, field_count);
     }
     else {
         send_error(client, &request, STATUS_UNKNOWN_COMMAND, "Lệnh không tồn tại");

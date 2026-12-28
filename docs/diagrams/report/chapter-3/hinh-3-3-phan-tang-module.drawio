@@ -43,10 +43,10 @@
         <mxCell id="t-head" parent="1" vertex="1" value="&lt;b&gt;Module có tầng này&lt;/b&gt;" style="html=1;fontFamily=Arial;whiteSpace=wrap;fontSize=15;fillColor=none;strokeColor=none;verticalAlign=middle;align=left;fontColor=#2D6A3E;">
           <mxGeometry x="650" y="86" width="310" height="24" as="geometry" />
         </mxCell>
-        <mxCell id="t1" parent="1" vertex="1" value='&lt;font face="Courier New"&gt;admin, auth, flight, booking,&lt;br&gt;payment, notify&lt;/font&gt;' style="html=1;fontFamily=Arial;whiteSpace=wrap;fontSize=15;fillColor=none;strokeColor=none;verticalAlign=middle;align=left;fontColor=#111827;">
+        <mxCell id="t1" parent="1" vertex="1" value='&lt;font face="Courier New"&gt;auth, flight, booking, payment,&lt;br&gt;notify, flight_operations&lt;/font&gt;' style="html=1;fontFamily=Arial;whiteSpace=wrap;fontSize=15;fillColor=none;strokeColor=none;verticalAlign=middle;align=left;fontColor=#111827;">
           <mxGeometry x="650" y="114" width="310" height="52" as="geometry" />
         </mxCell>
-        <mxCell id="t2" parent="1" vertex="1" value="cả 8 module" style="html=1;fontFamily=Arial;whiteSpace=wrap;fontSize=15;fillColor=none;strokeColor=none;verticalAlign=middle;align=left;fontColor=#111827;">
+        <mxCell id="t2" parent="1" vertex="1" value="cả 9 module" style="html=1;fontFamily=Arial;whiteSpace=wrap;fontSize=15;fillColor=none;strokeColor=none;verticalAlign=middle;align=left;fontColor=#111827;">
           <mxGeometry x="650" y="192" width="310" height="52" as="geometry" />
         </mxCell>
         <mxCell id="t3" parent="1" vertex="1" value='&lt;font face="Courier New"&gt;auth, flight, booking, payment,&lt;br&gt;notify, mailer&lt;/font&gt;' style="html=1;fontFamily=Arial;whiteSpace=wrap;fontSize=15;fillColor=none;strokeColor=none;verticalAlign=middle;align=left;fontColor=#111827;">

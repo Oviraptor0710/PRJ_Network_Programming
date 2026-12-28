@@ -21,7 +21,7 @@ typedef enum {
     STATUS_BAD_CREDENTIALS = 203,        // sai tên đăng nhập hoặc mật khẩu (không nói rõ sai cái nào)
     STATUS_WEAK_PASSWORD = 204,          // mật khẩu dưới 8 ký tự
     STATUS_SESSION_INVALID = 205,        // token RESUME sai hoặc hết hạn
-    STATUS_RESET_CODE_INVALID = 206,     // mã đặt lại mật khẩu sai, hết hạn hoặc đã nhập sai quá số lần
+    STATUS_EMAIL_CODE_INVALID = 206,     // mã gửi qua email sai, hết hạn hoặc đã nhập sai quá số lần
 
     // Chuyến bay
     STATUS_FLIGHT_NOT_FOUND = 210,       // không có chuyến

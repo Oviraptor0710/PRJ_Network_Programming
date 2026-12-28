@@ -91,9 +91,10 @@ common/
 
 **Quyết định.**
 - Cột `users.is_admin`. Tài khoản quản trị là tài khoản đăng ký bình thường, sau đó được đặt `is_admin = 1` trực tiếp trong database (lệnh ở README); không có lệnh nào trong giao thức để tự nâng quyền.
-- Quản trị dùng **cùng giao thức và cùng client** (lệnh `ADMIN_FLIGHT`); client chỉ hiện menu quản trị khi `LOGIN` trả `is admin = 1`. Server vẫn tự kiểm tra quyền (mã `306`), không tin client.
+- Điều hành bay dùng **cùng giao thức và cùng client** (lệnh `SET_FLIGHT_STATUS`); client chỉ hiện mục "Điều hành bay" khi `LOGIN` trả `is admin = 1`. Server vẫn tự kiểm tra quyền (mã `306`), không tin client.
+- Module tên `flight_operations` (điều hành bay), lệnh tên `SET_FLIGHT_STATUS`, không dùng chữ `admin`: chức năng này chỉ hoãn, đổi lịch, hủy chuyến, không quản trị hệ thống. `is_admin` chỉ là cờ phân quyền.
 
-**Hệ quả.** Không phải viết thêm chương trình quản trị riêng. Demo: một cửa sổ đăng nhập quản trị đổi lịch chuyến, cửa sổ khác của hành khách nhận `PUSH|FLIGHT` ngay.
+**Hệ quả.** Không phải viết thêm chương trình điều hành riêng. Demo: một cửa sổ đăng nhập quản trị đổi lịch chuyến, cửa sổ khác của hành khách nhận `PUSH|FLIGHT` ngay.
 
 ## ADR-007. Quản lý lược đồ database
 
@@ -246,6 +247,22 @@ Kiểm thử thanh toán: test đơn vị và `tests/integration.sh` tự ký IP
 - Mỗi phản hồi và mỗi tin `PUSH` đến client trọn vẹn, không chen nhau. `tests/test_conn.c` kiểm tra điều này; bỏ khóa thì test lỗi.
 - Một client chậm làm mỗi tin `PUSH` gửi tới nó giữ `sessions_lock` thêm nhiều nhất khoảng 50 ms; trong lúc đó đăng nhập, đăng xuất và `PUSH` của người khác phải chờ.
 - Tin `PUSH` vẫn có thể bị bỏ; client đọc lại bằng `NOTIFICATIONS`.
+
+## ADR-019. Xác thực email trước khi tạo tài khoản
+
+**Bối cảnh.** Vé điện tử và mã đặt lại mật khẩu đều gửi tới email của tài khoản, nhưng trước đây server chỉ kiểm tra định dạng. Gõ nhầm email thì không nhận được vé và không lấy lại được mật khẩu; người khác cũng có thể chiếm email không phải của mình.
+
+**Quyết định.**
+- Xin mã bằng `VERIFY_EMAIL`, rồi gửi mã kèm trong `REGISTER`. Chưa có mã đúng thì không có dòng nào trong `users`.
+- Không chọn cách tạo tài khoản trước rồi xác thực sau: cách đó cần thêm cột trạng thái, chặn chức năng của tài khoản chưa xác thực và dọn tài khoản bỏ dở.
+- Đổi email bằng `UPDATE_PROFILE` cũng cần mã, nếu không thì đăng ký bằng email thật rồi đổi sang email bất kỳ là bỏ qua được bước xác thực.
+- Dùng chung cơ chế mã với đặt lại mật khẩu (`auth_code.c`). Mỗi việc có bảng mã riêng 256 ô trong bộ nhớ, để người chưa đăng nhập xin nhiều mã đăng ký không đẩy mất mã đặt lại mật khẩu.
+
+**Hệ quả.**
+- Bắt buộc cấu hình SMTP để đăng ký tài khoản mới; tài khoản cũ không bị ảnh hưởng.
+- `REGISTER` và `UPDATE_PROFILE` thêm một trường ở cuối. Phiên bản giao thức giữ là `1` để client cũ vẫn đăng nhập, tìm và đặt vé được; riêng hai lệnh này client cũ nhận `302` cho đến khi cập nhật.
+- `VERIFY_EMAIL` trả `202` khi email đã có tài khoản, nên người ngoài dò được email nào đã đăng ký. `REGISTER` vốn đã trả `202` như vậy.
+- Giới hạn: chỉ hạn chế số thư theo từng email, chưa hạn chế theo địa chỉ IP. Xin mã cho hơn 256 email trong 10 phút thì mã cũ nhất bị bỏ.
 
 ---
 

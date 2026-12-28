@@ -8,7 +8,10 @@
 #include <stddef.h>
 #include "response.h"
 
-// REGISTER|<id>|<username>|<email>|<password>|[phone]
+// VERIFY_EMAIL|<id>|<email>
+void auth_handle_verify_email(client_t *client, const request_t *request, char *fields[], size_t field_count);
+
+// REGISTER|<id>|<username>|<email>|<password>|[phone]|<mã xác thực email>
 void auth_handle_register(client_t *client, const request_t *request, char *fields[], size_t field_count);
 
 // LOGIN|<id>|<username>|<password>
@@ -29,7 +32,7 @@ void auth_handle_logout(client_t *client, const request_t *request, size_t field
 // PROFILE|<id>
 void auth_handle_profile(client_t *client, const request_t *request, size_t field_count);
 
-// UPDATE_PROFILE|<id>|<email>|[phone]|[danh xưng]|[họ tên]|[ngày sinh]|[số giấy tờ]
+// UPDATE_PROFILE|<id>|<email>|[phone]|[danh xưng]|[họ tên]|[ngày sinh]|[số giấy tờ]|[mã xác thực email mới]
 void auth_handle_update_profile(client_t *client, const request_t *request, char *fields[], size_t field_count);
 
 // CHANGE_PASSWORD|<id>|<mật khẩu cũ>|<mật khẩu mới>

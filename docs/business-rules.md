@@ -11,10 +11,11 @@ Tài liệu này chi tiết hóa mục 4 của [project-plan.md](project-plan.md
 | Quy tắc | Giá trị |
 |---|---|
 | Tên đăng nhập | **Bắt buộc**, 4–32 ký tự chữ và số; không trùng, **không đổi được** sau khi đăng ký |
-| Email | **Bắt buộc**, không trùng (không phân biệt hoa thường); dùng để nhận vé điện tử và mã đặt lại mật khẩu. Chỉ kiểm tra định dạng, không xác minh hộp thư có thật. Có thể đổi qua `UPDATE_PROFILE` |
+| Email | **Bắt buộc**, không trùng (không phân biệt hoa thường); dùng để nhận vé điện tử và mã đặt lại mật khẩu. Phải xác thực bằng mã gửi tới email đó **trước khi** tạo tài khoản; đổi email qua `UPDATE_PROFILE` cũng phải xác thực email mới |
 | Mật khẩu | **Bắt buộc**, tối thiểu 8 ký tự (ký tự in được, không khoảng trắng); lưu dạng băm PBKDF2 (Password-Based Key Derivation Function 2) kèm salt riêng, không bao giờ lưu dạng thô. Khi đã đăng nhập có thể đổi bằng `CHANGE_PASSWORD` (phải nhập đúng mật khẩu cũ) |
 | Hồ sơ cá nhân mặc định | **Không bắt buộc** (có thể để trống hoặc xóa về trống bằng `UPDATE_PROFILE`), dùng để điền sẵn hành khách đầu tiên và thông tin liên hệ khi đặt vé: số điện thoại (tối đa 20 ký tự, chữ số, có thể bắt đầu bằng `+`), danh xưng (`MR`/`MS`), họ tên (tối đa 150 byte), ngày sinh (`YYYY-MM-DD`, từ `1900-01-01` đến hôm nay), số CCCD/hộ chiếu (tối đa 20 byte). Sửa hồ sơ **không** làm thay đổi thông tin trên các vé/đặt chỗ đã tạo trước đó |
-| Đặt lại mật khẩu | Server gửi mã 6 chữ số tới email đã đăng ký. Mã sống 10 phút, dùng một lần, sai 5 lần thì hỏng, mỗi phút gửi tối đa một mã. Mã chỉ nằm trong bộ nhớ server (và trong thư ở `email_outbox`), nên khởi động lại server thì phải xin mã mới. Đổi xong thì phiên đang mở bị ngắt |
+| Mã gửi qua email | Dùng để xác thực email (đăng ký, đổi email) và đặt lại mật khẩu; mã của việc này không dùng được cho việc kia. Mã gồm 6 chữ số, sống 10 phút, dùng một lần, sai 5 lần thì hỏng, mỗi phút gửi tối đa một mã cho một email. Mã chỉ nằm trong bộ nhớ server (và trong thư ở `email_outbox`), nên khởi động lại server thì phải xin mã mới. Server chưa cấu hình SMTP thì không ai đăng ký hay đổi email được |
+| Đặt lại mật khẩu | Server gửi mã tới email đã đăng ký. Đổi xong thì phiên đang mở bị ngắt |
 | Phiên đăng nhập | Mỗi tài khoản một phiên đang hoạt động. Đăng nhập ở nơi mới thì phiên cũ bị đóng và nhận thông báo đẩy |
 | Ghi log | Không ghi mật khẩu, không ghi chuỗi phiên (session token), không ghi số giấy tờ (CCCD/hộ chiếu) |
 
@@ -147,7 +148,7 @@ ISSUED ──yêu cầu hủy──► CANCEL_REQUESTED ──gửi lệnh hoàn
 | Trễ từ 3 giờ trở lên, hoặc đổi lịch | `DELAYED` / `RESCHEDULED` | Hủy hoàn **100%** hoặc đổi **miễn phí** (không phí, không thu chênh lệch) sang chuyến cùng tuyến, cùng hạng |
 | Hủy chuyến | `CANCELLED` | Như trên |
 
-- Sự kiện được tạo bằng lệnh quản trị (admin) để demo.
+- Sự kiện được tạo bằng lệnh điều hành bay `SET_FLIGHT_STATUS` (cần tài khoản quản trị) để demo.
 - Mọi hành khách có vé `ISSUED` trên chuyến đó nhận: tin đẩy `PUSH|FLIGHT|…` nếu đang online, thông báo lưu trong ứng dụng (xem khi đăng nhập lại), và email gửi tới email liên hệ của đặt chỗ.
 - Hủy/đổi do hãng không áp dụng hạn chót ở mục 4.1, miễn là trước giờ khởi hành mới.
 

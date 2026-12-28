@@ -80,7 +80,7 @@ Tất cả được khai báo tập trung ở đầu `client/gtk/assets/style.cs
 2. **Thông báo chưa đọc (Unread Row):** giữ nền **trắng `@surface`**, viền `@line-strong` + bóng nhẹ; phân biệt bằng **tiêu đề đậm + chấm tròn xanh `.unread-dot`**.
 3. **Đầu trang (Page Header):**
    - Trang gốc có ảnh bìa (`.hero`, `.page-hero`): dùng **lớp phủ tối trung tính** (`rgba(2,6,23,...)`), không pha gradient tím lên ảnh chụp thật; nút quay lại dùng `.hero-btn`.
-   - Trang nền sáng (Đặt vé, Thanh toán, Quản trị): dùng `page_back()`, nút kiểu `.back-btn`.
+   - Trang nền sáng (Đặt vé, Thanh toán, Điều hành bay): dùng `page_back()`, nút kiểu `.back-btn`.
    - **Nút quay lại luôn ở một chỗ:** góc trên bên trái cửa sổ, thẳng logo (`24px` từ mép trái, `20px` dưới thanh điều hướng), một hàng riêng phía trên tên trang. Không đặt cạnh tên trang hay giữa trang. Trang chủ không có nút này.
    - **Về trang chủ:** bấm logo, hoặc bấm *Tìm chuyến bay* khi đang ở trang kết quả.
 4. **Thanh lọc (Filter Tabs):** dùng **tab gạch chân mảnh** `.filter-bar` trải ngang theo đường kẻ `@line`, mục đang chọn đổi chữ sang `@ink` và gạch chân `2px solid @blue` (không bọc thêm khung trắng lồng ngoài).

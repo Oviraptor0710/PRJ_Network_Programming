@@ -141,7 +141,7 @@ Mỗi vùng nhớ cấp phát động có **đúng một chủ sở hữu** tạ
 Luồng là chỗ dễ sai quyền sở hữu nhất (lỗi `&client_socket` mà STYLE.md mục 5.3 đã ghi lại).
 
 - **Đối số cho luồng mới:** cấp phát riêng (`malloc`), **luồng nhận sở hữu** và giải phóng khi kết thúc. Luồng gọi `pthread_create` không đụng vào nữa. Nếu `pthread_create` thất bại, luồng gọi tự giải phóng.
-- **Struct kết nối (`conn_t`, `server/core/conn.h`)** nằm trong stack của luồng client. Bảng phiên chỉ **mượn** con trỏ tới nó, và luồng khác (IPN, luồng nền, quản trị viên) chỉ được dùng con trỏ đó khi đang giữ `sessions_lock`. Luồng client **PHẢI** gỡ con trỏ bằng `auth_detach` hoặc `auth_logout` trước khi gọi `conn_destroy`. Nhờ quy tắc này nên không cần bộ đếm tham chiếu.
+- **Struct kết nối (`conn_t`, `server/core/conn.h`)** nằm trong stack của luồng client. Bảng phiên chỉ **mượn** con trỏ tới nó, và luồng khác (IPN, luồng nền, quản trị viên) chỉ được dùng con trỏ đó khi đang giữ `sessions_lock`. Luồng client **PHẢI** gỡ con trỏ bằng `session_detach` hoặc `session_close` trước khi gọi `conn_destroy`. Nhờ quy tắc này nên không cần bộ đếm tham chiếu.
 - **Không chia sẻ** buffer trên stack của luồng này cho luồng khác.
 
 ### 2.3. Ví dụ đúng và sai
@@ -206,7 +206,7 @@ Mọi kích thước **đã tính `'\0'`** (S1). Tên hằng kết thúc bằng 
 | `MAX_LINE_SIZE` | 4096 | Giới hạn một dòng giao thức (protocol.md mục 4); bằng `MAX_BUFFER` 4096 mà STYLE.md đã dùng |
 | `MAX_FIELD_COUNT` | 64 | protocol.md mục 4 |
 | `RECV_BUFFER_SIZE` | 8192 | Gấp đôi một dòng, để chứa phần dư của dòng sau khi một lần `recv` nhận nhiều dòng |
-| `COMMAND_NAME_SIZE` | 16 | Tên lệnh tối đa 15 byte (protocol.md mục 4); lệnh dài nhất hiện có là `NOTIFICATIONS` (13) |
+| `COMMAND_NAME_SIZE` | 18 | Tên lệnh tối đa 17 byte (protocol.md mục 4); lệnh dài nhất hiện có là `SET_FLIGHT_STATUS` (17) |
 | `REQUEST_ID_SIZE` | 11 | `request id` tối đa 2147483647, 10 chữ số + `'\0'` |
 | `RESPONSE_CODE_SIZE` | 4 | Mã phản hồi 3 chữ số + `'\0'` |
 | `USERNAME_SIZE` | 33 | Tối đa 32 byte (business-rules) + `'\0'` |

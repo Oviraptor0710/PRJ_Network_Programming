@@ -219,7 +219,7 @@ status_t booking_close_unpaid(sqlite3 *db, int64_t order_id, const char *final_s
 status_t booking_set_refund_status(sqlite3 *db, int64_t ticket_id, const char *old_status, const char *new_status,
                                    int64_t now);
 
-// Dành cho module admin: một người có vé ISSUED trên chuyến bị hãng đổi, và một email liên hệ của họ.
+// Dành cho module flight_operations: một người có vé ISSUED trên chuyến bị hãng đổi, và một email liên hệ của họ.
 typedef struct {
     int64_t user_id;
     char email[EMAIL_SIZE];    // email liên hệ của đặt chỗ, có thể khác email tài khoản

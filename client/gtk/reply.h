@@ -88,7 +88,7 @@ void order_from_reply(const cc_response_t *response, order_t *order);
 // Các phản hồi chỉ cần một trường; con trỏ trỏ vào response
 const char *booked_order_id(const cc_response_t *response);         // BOOK
 const char *payment_link(const cc_response_t *response);            // PAY
-const char *affected_ticket_count(const cc_response_t *response);   // ADMIN_FLIGHT
+const char *affected_ticket_count(const cc_response_t *response);   // SET_FLIGHT_STATUS
 
 // ---------- Đặt chỗ và vé ----------
 

@@ -5,33 +5,53 @@
 
 static GtkWidget *username_entry, *email_entry, *phone_entry, *title_combo, *name_entry, *birth_entry, *id_entry;
 static GtkWidget *save_button;
+static GtkWidget *verify_row, *code_entry, *send_code_button;    // chỉ hiện khi email trong ô khác email của tài khoản
 static GtkWidget *old_password_entry, *new_password_entry, *confirm_password_entry, *password_button;
 static int profile_serial;
 
-static void fill_profile_form(void) {
-    gtk_entry_set_text(GTK_ENTRY(username_entry), app.username);
-    gtk_entry_set_text(GTK_ENTRY(email_entry), app.email);
-    gtk_entry_set_text(GTK_ENTRY(phone_entry), app.phone);
-    gtk_combo_box_set_active_id(GTK_COMBO_BOX(title_combo), app.title);
-    gtk_entry_set_text(GTK_ENTRY(name_entry), app.full_name);
-    birth_picker_set_iso(birth_entry, app.birth_date);
-    gtk_entry_set_text(GTK_ENTRY(id_entry), app.identity_number);
+static bool is_email_changed(void) {
+    return g_ascii_strcasecmp(entry_text(email_entry), app.profile.email) != 0;
 }
 
-static void remember_profile(const profile_t *profile) {
-    g_strlcpy(app.email, profile->email, sizeof(app.email));
-    g_strlcpy(app.phone, profile->phone, sizeof(app.phone));
-    g_strlcpy(app.title, profile->title, sizeof(app.title));
-    g_strlcpy(app.full_name, profile->full_name, sizeof(app.full_name));
-    g_strlcpy(app.birth_date, profile->birth_date, sizeof(app.birth_date));
-    g_strlcpy(app.identity_number, profile->identity_number, sizeof(app.identity_number));
+static void update_verify_row(void) {
+    bool is_changed = is_email_changed();
+    gtk_widget_set_visible(verify_row, is_changed);
+    if (!is_changed) gtk_entry_set_text(GTK_ENTRY(code_entry), "");
+}
+
+static void on_email_changed(GtkEditable *entry, gpointer data) {
+    (void)entry; (void)data;
+    update_verify_row();
+}
+
+static void fill_profile_form(void) {
+    gtk_entry_set_text(GTK_ENTRY(username_entry), app.username);
+    gtk_entry_set_text(GTK_ENTRY(email_entry), app.profile.email);
+    gtk_entry_set_text(GTK_ENTRY(phone_entry), app.profile.phone);
+    gtk_combo_box_set_active_id(GTK_COMBO_BOX(title_combo), app.profile.title);
+    gtk_entry_set_text(GTK_ENTRY(name_entry), app.profile.full_name);
+    birth_picker_set_iso(birth_entry, app.profile.birth_date);
+    gtk_entry_set_text(GTK_ENTRY(id_entry), app.profile.identity_number);
+    update_verify_row();
+}
+
+static void send_code_done(const cc_response_t *response, gpointer data) {
+    (void)data;
+    gtk_widget_set_sensitive(send_code_button, TRUE);
+    if (report_error(response)) return;
+    show_toast("Mã xác thực sẽ tới hộp thư mới trong ít phút. Mỗi phút chỉ gửi một mã.", false);
+    gtk_widget_grab_focus(code_entry);
+}
+
+static void on_send_code_clicked(GtkButton *button, gpointer data) {
+    (void)button; (void)data;
+    gtk_widget_set_sensitive(send_code_button, FALSE);
+    request_async(send_code_done, NULL, "VERIFY_EMAIL", entry_text(email_entry), NULL);
 }
 
 static void profile_loaded(const cc_response_t *response, gpointer data) {
     if (GPOINTER_TO_INT(data) != profile_serial || report_error(response)) return;
-    profile_t profile;
-    profile_from_reply(response, &profile);
-    remember_profile(&profile);
+    profile_from_reply(response, &app.profile);
     fill_profile_form();
 }
 
@@ -52,7 +72,8 @@ static void update_profile_done(const cc_response_t *response, gpointer data) {
     profile_t *draft = data;
     gtk_widget_set_sensitive(save_button, TRUE);
     if (!report_error(response)) {
-        remember_profile(draft);
+        app.profile = *draft;
+        update_verify_row();
         show_toast("Đã cập nhật hồ sơ tài khoản", false);
     }
     g_free(draft);
@@ -64,6 +85,11 @@ static void on_save_profile_clicked(GtkButton *button, gpointer data) {
     if (strchr(email, '@') == NULL) {
         show_toast("Hãy nhập email hợp lệ", true);
         gtk_widget_grab_focus(email_entry);
+        return;
+    }
+    if (is_email_changed() && entry_text(code_entry)[0] == '\0') {
+        show_toast("Đổi email thì hãy bấm Gửi mã tới email mới rồi nhập mã đã nhận", true);
+        gtk_widget_grab_focus(code_entry);
         return;
     }
     char phone[64];
@@ -93,7 +119,7 @@ static void on_save_profile_clicked(GtkButton *button, gpointer data) {
 
     gtk_widget_set_sensitive(save_button, FALSE);
     request_async(update_profile_done, draft, "UPDATE_PROFILE", draft->email, draft->phone, draft->title,
-                  draft->full_name, draft->birth_date, draft->identity_number, NULL);
+                  draft->full_name, draft->birth_date, draft->identity_number, entry_text(code_entry), NULL);
 }
 
 static void change_password_done(const cc_response_t *response, gpointer data) {
@@ -162,6 +188,18 @@ GtkWidget *build_profile_page(void) {
     pack_fill(row1, field("Tên đăng nhập (không đổi được)", username_entry));
     pack_fill(row1, field("Email *", email_entry));
     pack(profile_card, row1);
+
+    verify_row = box_new(GTK_ORIENTATION_HORIZONTAL, 12, NULL);
+    code_entry = code_entry_new();
+    send_code_button = action_button("Gửi mã tới email mới", "plain", G_CALLBACK(on_send_code_clicked), NULL);
+    gtk_widget_set_valign(send_code_button, GTK_ALIGN_END);
+    pack(verify_row, field("Mã 6 chữ số trong email mới", code_entry));
+    pack(verify_row, send_code_button);
+    gtk_widget_show_all(verify_row);
+    gtk_widget_set_no_show_all(verify_row, TRUE);
+    gtk_widget_hide(verify_row);
+    g_signal_connect(email_entry, "changed", G_CALLBACK(on_email_changed), NULL);
+    pack(profile_card, verify_row);
 
     title_combo = combo_new();
     gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(title_combo), "", "Chưa chọn");

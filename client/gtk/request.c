@@ -75,15 +75,13 @@ void request_async(done_fn done, gpointer data, const char *command, ...) {
 typedef struct {
     char *host;
     int port;
-    connected_fn done;
-    gpointer data;
     bool is_connected;
 } connect_job_t;
 
 static gboolean connect_finished(gpointer pointer) {
     connect_job_t *job = pointer;
     app.running_requests--;
-    job->done(job->is_connected, job->data);
+    connect_done(job->is_connected);
     g_free(job->host);
     g_free(job);
     return G_SOURCE_REMOVE;
@@ -96,12 +94,10 @@ static gpointer connect_thread(gpointer pointer) {
     return NULL;
 }
 
-void connect_async(const char *host, int port, connected_fn done, gpointer data) {
+void connect_async(const char *host, int port) {
     connect_job_t *job = g_new0(connect_job_t, 1);
     job->host = g_strdup(host);
     job->port = port;
-    job->done = done;
-    job->data = data;
     app.running_requests++;
     g_thread_unref(g_thread_new("connect", connect_thread, job));
 }

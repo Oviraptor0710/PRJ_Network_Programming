@@ -8,7 +8,7 @@
 #include "reply.h"
 
 // Trạng thái dùng chung và hàm tiện ích của client GTK. Mỗi màn hình nằm trong một file riêng (login.c, profile.c,
-// search.c, booking.c, payment.c, tickets.c, notify.c, admin.c) và chỉ nói chuyện với nhau qua các hàm khai báo ở đây.
+// search.c, booking.c, payment.c, tickets.c, notify.c, flight_operations.c) và chỉ nói chuyện với nhau qua các hàm khai báo ở đây.
 
 #define CLIENT_NAME "gtk-0.2"
 
@@ -16,13 +16,12 @@ typedef struct {
     cc_client_t *client;
     GtkWidget *window;
     GtkWidget *stack;              // "login" hoặc "main"
-    GtkWidget *pages;              // các trang trong "main": search, booking, payment, orders, notify, admin
+    GtkWidget *pages;              // các trang trong "main": search, booking, payment, orders, notify, flight_operations
     bool is_admin;
     bool is_reconnecting;          // đang chạy cc_reconnect trên luồng phụ
     int running_requests;          // số yêu cầu và lần kết nối đang chạy trên luồng phụ
     char username[64];             // rỗng khi chưa đăng nhập
-    char email[256], phone[32];    // của tài khoản, để điền sẵn khi đặt vé; phone có thể rỗng
-    char title[TITLE_SIZE], full_name[FULL_NAME_SIZE], birth_date[DATE_SIZE], identity_number[IDENTITY_NUMBER_SIZE];
+    profile_t profile;             // của tài khoản, để điền sẵn khi đặt vé; trừ email, trường nào cũng có thể rỗng
 
     // Đăng nhập
     GtkWidget *host_entry, *port_entry, *user_entry, *password_entry;
@@ -65,6 +64,7 @@ GtkWidget *svg_icon(const char *name, int size, const char *hex_color);
 void svg_icon_set(GtkImage *image, const char *name, int size, const char *hex_color);
 GtkWidget *icon_label(const char *icon_name, const char *text);   // biểu tượng rồi chữ
 GtkWidget *action_button(const char *text, const char *css_class, GCallback callback, gpointer data);
+GtkWidget *code_entry_new(void);                                  // ô nhập mã 6 chữ số gửi qua email
 // Nút quay lại có mũi tên trái; dùng trên nền sáng ("back-btn") hoặc trên ảnh bìa ("hero-btn")
 GtkWidget *back_button(const char *text, const char *css_class, GCallback back);
 // Hàng đầu của trang nền sáng: nút quay lại ở góc trên bên trái cửa sổ, trùng chỗ với nút của page_hero để mọi trang như nhau.
@@ -132,9 +132,9 @@ typedef void (*done_fn)(const cc_response_t *response, gpointer data);
 void request_start(done_fn done, gpointer data, const char *command, const char *const args[], size_t count);
 // Như request_start, đối số liệt kê và kết thúc bằng NULL
 void request_async(done_fn done, gpointer data, const char *command, ...) G_GNUC_NULL_TERMINATED;
-// Kết nối tới server trên luồng phụ rồi gọi done trên luồng giao diện. Mỗi lúc chỉ một lần kết nối: nơi gọi khóa nút trong khi chờ.
-typedef void (*connected_fn)(bool is_connected, gpointer data);
-void connect_async(const char *host, int port, connected_fn done, gpointer data);
+// Kết nối tới server trên luồng phụ rồi gọi connect_done trên luồng giao diện. Mỗi lúc chỉ một lần kết nối: nơi gọi khóa nút trong khi chờ.
+void connect_async(const char *host, int port);
+void connect_done(bool is_connected);            // định nghĩa ở login.c, request.c gọi khi kết nối xong
 // Phản hồi lỗi: báo người dùng bằng text của server; trả true nếu là lỗi
 bool report_error(const cc_response_t *response);
 
@@ -144,7 +144,7 @@ void load_style(void);
 // ---------- main.c ----------
 void show_home(void);                           // về trang chủ: bỏ kết quả tìm kiếm, giữ các ô đã nhập
 void show_page(const char *name);               // chuyển trang và tô đậm mục tương ứng trên thanh điều hướng
-void on_page_back(GtkButton *button, gpointer data);   // nút quay lại của Đơn của tôi, Thông báo, Quản trị: về trang trước đó
+void on_page_back(GtkButton *button, gpointer data);   // nút quay lại của Đơn của tôi, Thông báo, Điều hành bay: về trang trước đó
 void enter_session(const cc_response_t *login); // sau LOGIN: mở phần chính của ứng dụng
 void set_unread_count(int count);               // số trên mục "Thông báo"
 void connection_lost(void);                     // tự kết nối lại nếu đang đăng nhập
@@ -168,6 +168,6 @@ void refresh_bookings(void);
 void select_booking(const char *code);          // mở trang "Đơn của tôi" ở đặt chỗ này
 GtkWidget *build_notify_page(void);             // notify.c
 void refresh_notifications(void);
-GtkWidget *build_admin_page(void);              // admin.c
+GtkWidget *build_flight_operations_page(void);              // flight_operations.c
 
 #endif

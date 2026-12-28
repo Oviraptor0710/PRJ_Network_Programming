@@ -156,7 +156,7 @@ status_t payment_repo_list_requested_refunds(sqlite3 *db, int64_t retry_before, 
     // request_id còn NULL nghĩa là chưa gửi lần nào: gửi ngay, không phải chờ
     sqlite3_stmt *stmt = NULL;
     status_t status = db_prepare(db,
-        "SELECT r.id, r.payment_id, r.ticket_id, r.amount, p.txn_ref, p.vnp_transaction_no, p.created_at, p.amount, "
+        "SELECT r.id, r.ticket_id, r.amount, p.txn_ref, p.vnp_transaction_no, p.created_at, p.amount, "
                "b.user_id, t.ticket_no "
         "FROM refunds r "
         "JOIN payments p ON p.id = r.payment_id "
@@ -174,15 +174,14 @@ status_t payment_repo_list_requested_refunds(sqlite3 *db, int64_t retry_before, 
     while (*count < max_jobs && (rc = sqlite3_step(stmt)) == SQLITE_ROW) {
         refund_job_t *job = &jobs[(*count)++];
         job->refund_id = sqlite3_column_int64(stmt, 0);
-        job->payment_id = sqlite3_column_int64(stmt, 1);
-        job->ticket_id = sqlite3_column_int64(stmt, 2);          // cột NULL đọc ra 0
-        job->amount = sqlite3_column_int64(stmt, 3);
-        db_copy_text(stmt, 4, job->txn_ref, sizeof(job->txn_ref));
-        db_copy_text(stmt, 5, job->transaction_no, sizeof(job->transaction_no));
-        job->payment_created_at = sqlite3_column_int64(stmt, 6);
-        job->payment_amount = sqlite3_column_int64(stmt, 7);
-        job->user_id = sqlite3_column_int64(stmt, 8);
-        db_copy_text(stmt, 9, job->ticket_no, sizeof(job->ticket_no));
+        job->ticket_id = sqlite3_column_int64(stmt, 1);          // cột NULL đọc ra 0
+        job->amount = sqlite3_column_int64(stmt, 2);
+        db_copy_text(stmt, 3, job->txn_ref, sizeof(job->txn_ref));
+        db_copy_text(stmt, 4, job->transaction_no, sizeof(job->transaction_no));
+        job->payment_created_at = sqlite3_column_int64(stmt, 5);
+        job->payment_amount = sqlite3_column_int64(stmt, 6);
+        job->user_id = sqlite3_column_int64(stmt, 7);
+        db_copy_text(stmt, 8, job->ticket_no, sizeof(job->ticket_no));
     }
     if (rc != SQLITE_ROW && rc != SQLITE_DONE) status = db_step_failed(db, rc, "payment: list_requested_refunds");
     sqlite3_finalize(stmt);

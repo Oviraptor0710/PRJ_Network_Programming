@@ -12,6 +12,7 @@
 #include "client_core.h"
 #include "codec.h"
 #include "framer.h"
+#include "protocol.h"
 #include "status.h"
 
 #define CONNECT_TIMEOUT_SECONDS 5
@@ -276,7 +277,7 @@ int cc_connect(cc_client_t *client, const char *host, int port, const char *clie
     }
     client->receiver_started = true;
 
-    const char *args[] = { CC_PROTOCOL_VERSION, client_name };
+    const char *args[] = { PROTOCOL_VERSION, client_name };
     cc_response_t response;
     memset(&response, 0, sizeof(response));
     if (cc_request(client, "HELLO", args, 2, &response, CC_REQUEST_TIMEOUT_SECONDS) != 0) {

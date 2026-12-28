@@ -176,4 +176,4 @@ Ghi mọi lần đo lại và lý do vào báo cáo; không bỏ một lần đo
 - Client và server chạy chung một máy, nên kết quả không gồm độ trễ và mất gói của mạng thật; client giả lập cũng dùng chung CPU với server.
 - VNPAY được giả lập, nên không đo thời gian phản hồi của VNPAY.
 - Database gần như trống lúc bắt đầu, chưa phản ánh hệ thống đã có nhiều đơn.
-- Đăng ký, đổi vé, hủy vé và quản trị không nằm trong tải. Đơn hết hạn giữ ghế cũng không được kiểm tra, vì thời gian giữ là 15 phút.
+- Đăng ký, đổi vé, hủy vé và điều hành bay không nằm trong tải. Đơn hết hạn giữ ghế cũng không được kiểm tra, vì thời gian giữ là 15 phút.
