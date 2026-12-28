@@ -1,0 +1,1677 @@
+[
+ {
+  "clients": 64,
+  "scenario": "race",
+  "journal_mode": "wal",
+  "duration": 30,
+  "think": 1,
+  "timeout": 10,
+  "alive_min": 2,
+  "alive_max": 26,
+  "connect": {
+   "p50_ms": 0.9,
+   "p95_ms": 5.8,
+   "p99_ms": 11.0,
+   "max_ms": 11.0
+  },
+  "events": {},
+  "commands": {
+   "LOGIN": {
+    "requests": 64,
+    "groups": {
+     "ok": 64
+    },
+    "codes": {
+     "100": 64
+    },
+    "ok_per_second": null,
+    "p50_ms": 15.6,
+    "p95_ms": 20.0,
+    "p99_ms": 23.6,
+    "max_ms": 23.6
+   },
+   "BOOK": {
+    "requests": 64,
+    "groups": {
+     "business": 63,
+     "ok": 1
+    },
+    "codes": {
+     "220": 63,
+     "101": 1
+    },
+    "ok_per_second": null,
+    "p50_ms": 130.4,
+    "p95_ms": 2135.6,
+    "p99_ms": 2435.5,
+    "max_ms": 2435.5
+   }
+  },
+  "ok_per_second": 0,
+  "requests": 64,
+  "groups": {
+   "business": 63,
+   "ok": 1
+  },
+  "error_percent": 0.0,
+  "server": {
+   "cpu_avg": 2.3,
+   "cpu_max": 4.0,
+   "rss_max_mb": 21.3,
+   "threads_max": 29,
+   "files_max": 126,
+   "disk_avg_mb_s": 0.0
+  },
+  "lock_wait": {
+   "count": 64,
+   "timeouts": 0,
+   "p50_ms": 129.7,
+   "p95_ms": 2134.5,
+   "p99_ms": 2434.3,
+   "max_ms": 2434.3
+  },
+  "generator_cpu_max": 2.0,
+  "tcp": {
+   "RetransSegs": 0,
+   "ListenOverflows": 0
+  },
+  "checks": [
+   {
+    "name": "server không sập",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "database không hỏng",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "khóa ngoại sai",
+    "ok": true,
+    "detail": "0, mong đợi 0"
+   },
+   {
+    "name": "ghế thuộc hơn một đơn còn hiệu lực",
+    "ok": true,
+    "detail": "0, mong đợi 0"
+   },
+   {
+    "name": "ghế SOLD so với vé đã cấp",
+    "ok": true,
+    "detail": "0, mong đợi 0"
+   },
+   {
+    "name": "vé đã cấp so với chỗ trong đơn PAID",
+    "ok": true,
+    "detail": "0, mong đợi 0"
+   },
+   {
+    "name": "ghế HELD so với chỗ trong đơn chờ thanh toán",
+    "ok": true,
+    "detail": "1, mong đợi 1"
+   },
+   {
+    "name": "số đơn trong database",
+    "ok": true,
+    "detail": "1, client ghi nhận 1"
+   },
+   {
+    "name": "số lần trả tiền trong database",
+    "ok": true,
+    "detail": "0, client ghi nhận 0"
+   },
+   {
+    "name": "số đơn giữ được ghế tranh chấp",
+    "ok": true,
+    "detail": "1, mong đợi 1"
+   }
+  ],
+  "samples": [
+   {
+    "time": 22825.486086473,
+    "alive": 1,
+    "threads": 4,
+    "files": 13,
+    "rss_mb": 9.7,
+    "cpu_percent": 1.0,
+    "disk_mb_s": 0.03,
+    "generator_cpu_percent": 0
+   },
+   {
+    "time": 22826.486870724,
+    "alive": 8,
+    "threads": 11,
+    "files": 34,
+    "rss_mb": 11.4,
+    "cpu_percent": 13.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 2.0
+   },
+   {
+    "time": 22827.487703237,
+    "alive": 14,
+    "threads": 17,
+    "files": 52,
+    "rss_mb": 12.9,
+    "cpu_percent": 8.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 3.0
+   },
+   {
+    "time": 22828.488494651,
+    "alive": 20,
+    "threads": 23,
+    "files": 70,
+    "rss_mb": 14.4,
+    "cpu_percent": 10.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 1.0
+   },
+   {
+    "time": 22829.48965545,
+    "alive": 27,
+    "threads": 30,
+    "files": 91,
+    "rss_mb": 16.2,
+    "cpu_percent": 10.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 3.0
+   },
+   {
+    "time": 22830.490724141,
+    "alive": 33,
+    "threads": 36,
+    "files": 109,
+    "rss_mb": 17.6,
+    "cpu_percent": 11.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 2.0
+   },
+   {
+    "time": 22831.492543447,
+    "alive": 40,
+    "threads": 43,
+    "files": 130,
+    "rss_mb": 19.4,
+    "cpu_percent": 10.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 2.0
+   },
+   {
+    "time": 22832.493468845,
+    "alive": 46,
+    "threads": 49,
+    "files": 148,
+    "rss_mb": 20.9,
+    "cpu_percent": 10.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 2.0
+   },
+   {
+    "time": 22833.494354458,
+    "alive": 52,
+    "threads": 55,
+    "files": 166,
+    "rss_mb": 22.3,
+    "cpu_percent": 10.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 2.0
+   },
+   {
+    "time": 22834.49515061,
+    "alive": 59,
+    "threads": 62,
+    "files": 187,
+    "rss_mb": 24.1,
+    "cpu_percent": 12.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 1.0
+   },
+   {
+    "time": 22835.496223491,
+    "alive": 64,
+    "threads": 67,
+    "files": 202,
+    "rss_mb": 25.3,
+    "cpu_percent": 7.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 1.0
+   },
+   {
+    "time": 22836.497036006,
+    "alive": 26,
+    "threads": 29,
+    "files": 126,
+    "rss_mb": 21.3,
+    "cpu_percent": 4.0,
+    "disk_mb_s": 0.07,
+    "generator_cpu_percent": 2.0
+   },
+   {
+    "time": 22837.497831005,
+    "alive": 12,
+    "threads": 15,
+    "files": 98,
+    "rss_mb": 19.6,
+    "cpu_percent": 2.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 1.0
+   },
+   {
+    "time": 22838.498922966,
+    "alive": 2,
+    "threads": 5,
+    "files": 78,
+    "rss_mb": 18.4,
+    "cpu_percent": 1.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 0
+   }
+  ]
+ },
+ {
+  "clients": 64,
+  "scenario": "race",
+  "journal_mode": "wal",
+  "duration": 30,
+  "think": 1,
+  "timeout": 10,
+  "alive_min": 5,
+  "alive_max": 23,
+  "connect": {
+   "p50_ms": 1.0,
+   "p95_ms": 6.0,
+   "p99_ms": 7.3,
+   "max_ms": 7.3
+  },
+  "events": {},
+  "commands": {
+   "LOGIN": {
+    "requests": 64,
+    "groups": {
+     "ok": 64
+    },
+    "codes": {
+     "100": 64
+    },
+    "ok_per_second": null,
+    "p50_ms": 15.6,
+    "p95_ms": 16.0,
+    "p99_ms": 31.7,
+    "max_ms": 31.7
+   },
+   "BOOK": {
+    "requests": 64,
+    "groups": {
+     "business": 63,
+     "ok": 1
+    },
+    "codes": {
+     "220": 63,
+     "101": 1
+    },
+    "ok_per_second": null,
+    "p50_ms": 130.3,
+    "p95_ms": 1334.3,
+    "p99_ms": 1636.6,
+    "max_ms": 1636.6
+   }
+  },
+  "ok_per_second": 0,
+  "requests": 64,
+  "groups": {
+   "business": 63,
+   "ok": 1
+  },
+  "error_percent": 0.0,
+  "server": {
+   "cpu_avg": 4.0,
+   "cpu_max": 6.0,
+   "rss_max_mb": 20.9,
+   "threads_max": 26,
+   "files_max": 120,
+   "disk_avg_mb_s": 0.0
+  },
+  "lock_wait": {
+   "count": 64,
+   "timeouts": 0,
+   "p50_ms": 129.2,
+   "p95_ms": 1333.3,
+   "p99_ms": 1635.5,
+   "max_ms": 1635.5
+  },
+  "generator_cpu_max": 1.0,
+  "tcp": {
+   "RetransSegs": 0,
+   "ListenOverflows": 0
+  },
+  "checks": [
+   {
+    "name": "server không sập",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "database không hỏng",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "khóa ngoại sai",
+    "ok": true,
+    "detail": "0, mong đợi 0"
+   },
+   {
+    "name": "ghế thuộc hơn một đơn còn hiệu lực",
+    "ok": true,
+    "detail": "0, mong đợi 0"
+   },
+   {
+    "name": "ghế SOLD so với vé đã cấp",
+    "ok": true,
+    "detail": "0, mong đợi 0"
+   },
+   {
+    "name": "vé đã cấp so với chỗ trong đơn PAID",
+    "ok": true,
+    "detail": "0, mong đợi 0"
+   },
+   {
+    "name": "ghế HELD so với chỗ trong đơn chờ thanh toán",
+    "ok": true,
+    "detail": "1, mong đợi 1"
+   },
+   {
+    "name": "số đơn trong database",
+    "ok": true,
+    "detail": "1, client ghi nhận 1"
+   },
+   {
+    "name": "số lần trả tiền trong database",
+    "ok": true,
+    "detail": "0, client ghi nhận 0"
+   },
+   {
+    "name": "số đơn giữ được ghế tranh chấp",
+    "ok": true,
+    "detail": "1, mong đợi 1"
+   }
+  ],
+  "samples": [
+   {
+    "time": 22843.629093254,
+    "alive": 1,
+    "threads": 4,
+    "files": 13,
+    "rss_mb": 9.7,
+    "cpu_percent": 1.0,
+    "disk_mb_s": 0.03,
+    "generator_cpu_percent": 1.0
+   },
+   {
+    "time": 22844.62987424,
+    "alive": 7,
+    "threads": 10,
+    "files": 31,
+    "rss_mb": 11.1,
+    "cpu_percent": 8.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 2.0
+   },
+   {
+    "time": 22845.630968067,
+    "alive": 13,
+    "threads": 17,
+    "files": 52,
+    "rss_mb": 12.9,
+    "cpu_percent": 11.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 3.0
+   },
+   {
+    "time": 22846.6322016,
+    "alive": 20,
+    "threads": 23,
+    "files": 70,
+    "rss_mb": 14.3,
+    "cpu_percent": 10.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 1.0
+   },
+   {
+    "time": 22847.633165506,
+    "alive": 26,
+    "threads": 29,
+    "files": 88,
+    "rss_mb": 15.9,
+    "cpu_percent": 10.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 3.0
+   },
+   {
+    "time": 22848.634862895,
+    "alive": 33,
+    "threads": 36,
+    "files": 109,
+    "rss_mb": 17.6,
+    "cpu_percent": 11.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 2.0
+   },
+   {
+    "time": 22849.635833094,
+    "alive": 39,
+    "threads": 42,
+    "files": 127,
+    "rss_mb": 19.1,
+    "cpu_percent": 10.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 2.0
+   },
+   {
+    "time": 22850.636859831,
+    "alive": 46,
+    "threads": 49,
+    "files": 148,
+    "rss_mb": 20.9,
+    "cpu_percent": 10.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 2.0
+   },
+   {
+    "time": 22851.637963094,
+    "alive": 52,
+    "threads": 55,
+    "files": 166,
+    "rss_mb": 22.3,
+    "cpu_percent": 11.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 1.0
+   },
+   {
+    "time": 22852.63905985,
+    "alive": 58,
+    "threads": 61,
+    "files": 184,
+    "rss_mb": 23.8,
+    "cpu_percent": 10.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 2.0
+   },
+   {
+    "time": 22853.639989408,
+    "alive": 64,
+    "threads": 67,
+    "files": 202,
+    "rss_mb": 25.3,
+    "cpu_percent": 9.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 2.0
+   },
+   {
+    "time": 22854.641029657,
+    "alive": 23,
+    "threads": 26,
+    "files": 120,
+    "rss_mb": 20.9,
+    "cpu_percent": 6.0,
+    "disk_mb_s": 0.07,
+    "generator_cpu_percent": 1.0
+   },
+   {
+    "time": 22855.641885749,
+    "alive": 5,
+    "threads": 8,
+    "files": 84,
+    "rss_mb": 18.8,
+    "cpu_percent": 2.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 0
+   }
+  ]
+ },
+ {
+  "clients": 64,
+  "scenario": "race",
+  "journal_mode": "wal",
+  "duration": 30,
+  "think": 1,
+  "timeout": 10,
+  "alive_min": 7,
+  "alive_max": 31,
+  "connect": {
+   "p50_ms": 0.9,
+   "p95_ms": 5.9,
+   "p99_ms": 6.8,
+   "max_ms": 6.8
+  },
+  "events": {},
+  "commands": {
+   "LOGIN": {
+    "requests": 64,
+    "groups": {
+     "ok": 64
+    },
+    "codes": {
+     "100": 64
+    },
+    "ok_per_second": null,
+    "p50_ms": 15.7,
+    "p95_ms": 21.4,
+    "p99_ms": 28.8,
+    "max_ms": 28.8
+   },
+   "BOOK": {
+    "requests": 64,
+    "groups": {
+     "business": 63,
+     "ok": 1
+    },
+    "codes": {
+     "220": 63,
+     "101": 1
+    },
+    "ok_per_second": null,
+    "p50_ms": 180.9,
+    "p95_ms": 1434.5,
+    "p99_ms": 1735.8,
+    "max_ms": 1735.8
+   }
+  },
+  "ok_per_second": 0,
+  "requests": 64,
+  "groups": {
+   "business": 63,
+   "ok": 1
+  },
+  "error_percent": 0.0,
+  "server": {
+   "cpu_avg": 4.5,
+   "cpu_max": 5.0,
+   "rss_max_mb": 21.9,
+   "threads_max": 34,
+   "files_max": 136,
+   "disk_avg_mb_s": 0.0
+  },
+  "lock_wait": {
+   "count": 64,
+   "timeouts": 0,
+   "p50_ms": 179.7,
+   "p95_ms": 1433.2,
+   "p99_ms": 1734.6,
+   "max_ms": 1734.6
+  },
+  "generator_cpu_max": 2.0,
+  "tcp": {
+   "RetransSegs": 0,
+   "ListenOverflows": 0
+  },
+  "checks": [
+   {
+    "name": "server không sập",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "database không hỏng",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "khóa ngoại sai",
+    "ok": true,
+    "detail": "0, mong đợi 0"
+   },
+   {
+    "name": "ghế thuộc hơn một đơn còn hiệu lực",
+    "ok": true,
+    "detail": "0, mong đợi 0"
+   },
+   {
+    "name": "ghế SOLD so với vé đã cấp",
+    "ok": true,
+    "detail": "0, mong đợi 0"
+   },
+   {
+    "name": "vé đã cấp so với chỗ trong đơn PAID",
+    "ok": true,
+    "detail": "0, mong đợi 0"
+   },
+   {
+    "name": "ghế HELD so với chỗ trong đơn chờ thanh toán",
+    "ok": true,
+    "detail": "1, mong đợi 1"
+   },
+   {
+    "name": "số đơn trong database",
+    "ok": true,
+    "detail": "1, client ghi nhận 1"
+   },
+   {
+    "name": "số lần trả tiền trong database",
+    "ok": true,
+    "detail": "0, client ghi nhận 0"
+   },
+   {
+    "name": "số đơn giữ được ghế tranh chấp",
+    "ok": true,
+    "detail": "1, mong đợi 1"
+   }
+  ],
+  "samples": [
+   {
+    "time": 22861.007618331,
+    "alive": 1,
+    "threads": 4,
+    "files": 13,
+    "rss_mb": 9.6,
+    "cpu_percent": 1.0,
+    "disk_mb_s": 0.03,
+    "generator_cpu_percent": 1.0
+   },
+   {
+    "time": 22862.008567779,
+    "alive": 7,
+    "threads": 10,
+    "files": 31,
+    "rss_mb": 11.1,
+    "cpu_percent": 9.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 1.0
+   },
+   {
+    "time": 22863.009275481,
+    "alive": 13,
+    "threads": 17,
+    "files": 52,
+    "rss_mb": 12.8,
+    "cpu_percent": 11.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 4.0
+   },
+   {
+    "time": 22864.010104483,
+    "alive": 20,
+    "threads": 23,
+    "files": 70,
+    "rss_mb": 14.3,
+    "cpu_percent": 10.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 1.0
+   },
+   {
+    "time": 22865.011604186,
+    "alive": 26,
+    "threads": 29,
+    "files": 88,
+    "rss_mb": 15.9,
+    "cpu_percent": 10.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 3.0
+   },
+   {
+    "time": 22866.012598585,
+    "alive": 33,
+    "threads": 36,
+    "files": 109,
+    "rss_mb": 17.6,
+    "cpu_percent": 11.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 2.0
+   },
+   {
+    "time": 22867.013473566,
+    "alive": 39,
+    "threads": 42,
+    "files": 127,
+    "rss_mb": 19.1,
+    "cpu_percent": 9.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 3.0
+   },
+   {
+    "time": 22868.017770648,
+    "alive": 45,
+    "threads": 49,
+    "files": 148,
+    "rss_mb": 20.8,
+    "cpu_percent": 11.9,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 3.0
+   },
+   {
+    "time": 22869.018774042,
+    "alive": 52,
+    "threads": 55,
+    "files": 166,
+    "rss_mb": 22.3,
+    "cpu_percent": 11.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 2.0
+   },
+   {
+    "time": 22870.019627061,
+    "alive": 58,
+    "threads": 61,
+    "files": 184,
+    "rss_mb": 23.8,
+    "cpu_percent": 9.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 2.0
+   },
+   {
+    "time": 22871.020670383,
+    "alive": 64,
+    "threads": 67,
+    "files": 202,
+    "rss_mb": 25.3,
+    "cpu_percent": 10.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 2.0
+   },
+   {
+    "time": 22872.021630774,
+    "alive": 31,
+    "threads": 34,
+    "files": 136,
+    "rss_mb": 21.9,
+    "cpu_percent": 5.0,
+    "disk_mb_s": 0.07,
+    "generator_cpu_percent": 2.0
+   },
+   {
+    "time": 22873.022361503,
+    "alive": 7,
+    "threads": 10,
+    "files": 88,
+    "rss_mb": 19.0,
+    "cpu_percent": 4.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 1.0
+   }
+  ]
+ },
+ {
+  "clients": 500,
+  "scenario": "race",
+  "journal_mode": "wal",
+  "duration": 30,
+  "think": 1,
+  "timeout": 10,
+  "alive_min": 81,
+  "alive_max": 420,
+  "connect": {
+   "p50_ms": 0.7,
+   "p95_ms": 1.0,
+   "p99_ms": 1.1,
+   "max_ms": 9.8
+  },
+  "events": {},
+  "commands": {
+   "LOGIN": {
+    "requests": 500,
+    "groups": {
+     "ok": 500
+    },
+    "codes": {
+     "100": 500
+    },
+    "ok_per_second": null,
+    "p50_ms": 13.1,
+    "p95_ms": 14.3,
+    "p99_ms": 20.7,
+    "max_ms": 29.0
+   },
+   "BOOK": {
+    "requests": 500,
+    "groups": {
+     "business": 449,
+     "server_error": 50,
+     "ok": 1
+    },
+    "codes": {
+     "220": 449,
+     "901": 50,
+     "101": 1
+    },
+    "ok_per_second": null,
+    "p50_ms": 431.9,
+    "p95_ms": 5024.2,
+    "p99_ms": 5028.6,
+    "max_ms": 5030.3
+   }
+  },
+  "ok_per_second": 0,
+  "requests": 500,
+  "groups": {
+   "business": 449,
+   "server_error": 50,
+   "ok": 1
+  },
+  "error_percent": 10.0,
+  "server": {
+   "cpu_avg": 11.0,
+   "cpu_max": 22.9,
+   "rss_max_mb": 133.4,
+   "threads_max": 425,
+   "files_max": 1352,
+   "disk_avg_mb_s": 0.0
+  },
+  "lock_wait": {
+   "count": 500,
+   "timeouts": 50,
+   "p50_ms": 429.6,
+   "p95_ms": 5020.8,
+   "p99_ms": 5022.8,
+   "max_ms": 5023.5
+  },
+  "generator_cpu_max": 2.0,
+  "tcp": {
+   "RetransSegs": 0,
+   "ListenOverflows": 0
+  },
+  "checks": [
+   {
+    "name": "server không sập",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "database không hỏng",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "khóa ngoại sai",
+    "ok": true,
+    "detail": "0, mong đợi 0"
+   },
+   {
+    "name": "ghế thuộc hơn một đơn còn hiệu lực",
+    "ok": true,
+    "detail": "0, mong đợi 0"
+   },
+   {
+    "name": "ghế SOLD so với vé đã cấp",
+    "ok": true,
+    "detail": "0, mong đợi 0"
+   },
+   {
+    "name": "vé đã cấp so với chỗ trong đơn PAID",
+    "ok": true,
+    "detail": "0, mong đợi 0"
+   },
+   {
+    "name": "ghế HELD so với chỗ trong đơn chờ thanh toán",
+    "ok": true,
+    "detail": "1, mong đợi 1"
+   },
+   {
+    "name": "số đơn trong database",
+    "ok": true,
+    "detail": "1, client ghi nhận 1"
+   },
+   {
+    "name": "số lần trả tiền trong database",
+    "ok": true,
+    "detail": "0, client ghi nhận 0"
+   },
+   {
+    "name": "số đơn giữ được ghế tranh chấp",
+    "ok": true,
+    "detail": "1, mong đợi 1"
+   }
+  ],
+  "samples": [
+   {
+    "time": 22878.421691871,
+    "alive": 2,
+    "threads": 6,
+    "files": 19,
+    "rss_mb": 10.1,
+    "cpu_percent": 4.0,
+    "disk_mb_s": 0.03,
+    "generator_cpu_percent": 1.0
+   },
+   {
+    "time": 22879.422415718,
+    "alive": 52,
+    "threads": 56,
+    "files": 169,
+    "rss_mb": 22.4,
+    "cpu_percent": 69.9,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 6.0
+   },
+   {
+    "time": 22880.423930437,
+    "alive": 102,
+    "threads": 106,
+    "files": 319,
+    "rss_mb": 34.8,
+    "cpu_percent": 66.9,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 6.0
+   },
+   {
+    "time": 22881.425347368,
+    "alive": 152,
+    "threads": 156,
+    "files": 469,
+    "rss_mb": 47.3,
+    "cpu_percent": 66.9,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 6.0
+   },
+   {
+    "time": 22882.426957779,
+    "alive": 202,
+    "threads": 206,
+    "files": 619,
+    "rss_mb": 59.9,
+    "cpu_percent": 69.9,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 5.0
+   },
+   {
+    "time": 22883.428351405,
+    "alive": 252,
+    "threads": 256,
+    "files": 769,
+    "rss_mb": 72.2,
+    "cpu_percent": 69.9,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 6.0
+   },
+   {
+    "time": 22884.43001348,
+    "alive": 303,
+    "threads": 306,
+    "files": 919,
+    "rss_mb": 84.4,
+    "cpu_percent": 67.9,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 6.0
+   },
+   {
+    "time": 22885.431834593,
+    "alive": 353,
+    "threads": 356,
+    "files": 1069,
+    "rss_mb": 96.6,
+    "cpu_percent": 66.9,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 6.0
+   },
+   {
+    "time": 22886.433882245,
+    "alive": 403,
+    "threads": 406,
+    "files": 1219,
+    "rss_mb": 108.8,
+    "cpu_percent": 66.9,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 6.0
+   },
+   {
+    "time": 22887.436170678,
+    "alive": 453,
+    "threads": 456,
+    "files": 1372,
+    "rss_mb": 121.2,
+    "cpu_percent": 65.8,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 6.0
+   },
+   {
+    "time": 22888.439242996,
+    "alive": 500,
+    "threads": 503,
+    "files": 1510,
+    "rss_mb": 132.7,
+    "cpu_percent": 63.8,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 6.0
+   },
+   {
+    "time": 22889.441721701,
+    "alive": 420,
+    "threads": 425,
+    "files": 1352,
+    "rss_mb": 133.4,
+    "cpu_percent": 18.0,
+    "disk_mb_s": 0.14,
+    "generator_cpu_percent": 2.0
+   },
+   {
+    "time": 22890.443934048,
+    "alive": 178,
+    "threads": 181,
+    "files": 866,
+    "rss_mb": 98.7,
+    "cpu_percent": 22.9,
+    "disk_mb_s": 0.06,
+    "generator_cpu_percent": 1.0
+   },
+   {
+    "time": 22891.445656048,
+    "alive": 131,
+    "threads": 134,
+    "files": 772,
+    "rss_mb": 85.9,
+    "cpu_percent": 7.0,
+    "disk_mb_s": 0.01,
+    "generator_cpu_percent": 1.0
+   },
+   {
+    "time": 22892.447063003,
+    "alive": 103,
+    "threads": 106,
+    "files": 716,
+    "rss_mb": 75.7,
+    "cpu_percent": 4.0,
+    "disk_mb_s": 0.01,
+    "generator_cpu_percent": 1.0
+   },
+   {
+    "time": 22893.448607421,
+    "alive": 81,
+    "threads": 84,
+    "files": 672,
+    "rss_mb": 68.1,
+    "cpu_percent": 3.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 0
+   }
+  ]
+ },
+ {
+  "clients": 500,
+  "scenario": "race",
+  "journal_mode": "wal",
+  "duration": 30,
+  "think": 1,
+  "timeout": 10,
+  "alive_min": 83,
+  "alive_max": 423,
+  "connect": {
+   "p50_ms": 0.7,
+   "p95_ms": 0.9,
+   "p99_ms": 1.2,
+   "max_ms": 1.5
+  },
+  "events": {},
+  "commands": {
+   "LOGIN": {
+    "requests": 500,
+    "groups": {
+     "ok": 500
+    },
+    "codes": {
+     "100": 500
+    },
+    "ok_per_second": null,
+    "p50_ms": 13.1,
+    "p95_ms": 13.9,
+    "p99_ms": 20.9,
+    "max_ms": 28.4
+   },
+   "BOOK": {
+    "requests": 500,
+    "groups": {
+     "ok": 1,
+     "business": 436,
+     "server_error": 63
+    },
+    "codes": {
+     "101": 1,
+     "220": 436,
+     "901": 63
+    },
+    "ok_per_second": null,
+    "p50_ms": 242.4,
+    "p95_ms": 5023.1,
+    "p99_ms": 5027.7,
+    "max_ms": 5030.6
+   }
+  },
+  "ok_per_second": 0,
+  "requests": 500,
+  "groups": {
+   "ok": 1,
+   "business": 436,
+   "server_error": 63
+  },
+  "error_percent": 12.6,
+  "server": {
+   "cpu_avg": 10.8,
+   "cpu_max": 22.9,
+   "rss_max_mb": 133.0,
+   "threads_max": 431,
+   "files_max": 1360,
+   "disk_avg_mb_s": 0.0
+  },
+  "lock_wait": {
+   "count": 500,
+   "timeouts": 63,
+   "p50_ms": 230.2,
+   "p95_ms": 5017.3,
+   "p99_ms": 5019.4,
+   "max_ms": 5019.9
+  },
+  "generator_cpu_max": 2.0,
+  "tcp": {
+   "RetransSegs": 0,
+   "ListenOverflows": 0
+  },
+  "checks": [
+   {
+    "name": "server không sập",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "database không hỏng",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "khóa ngoại sai",
+    "ok": true,
+    "detail": "0, mong đợi 0"
+   },
+   {
+    "name": "ghế thuộc hơn một đơn còn hiệu lực",
+    "ok": true,
+    "detail": "0, mong đợi 0"
+   },
+   {
+    "name": "ghế SOLD so với vé đã cấp",
+    "ok": true,
+    "detail": "0, mong đợi 0"
+   },
+   {
+    "name": "vé đã cấp so với chỗ trong đơn PAID",
+    "ok": true,
+    "detail": "0, mong đợi 0"
+   },
+   {
+    "name": "ghế HELD so với chỗ trong đơn chờ thanh toán",
+    "ok": true,
+    "detail": "1, mong đợi 1"
+   },
+   {
+    "name": "số đơn trong database",
+    "ok": true,
+    "detail": "1, client ghi nhận 1"
+   },
+   {
+    "name": "số lần trả tiền trong database",
+    "ok": true,
+    "detail": "0, client ghi nhận 0"
+   },
+   {
+    "name": "số đơn giữ được ghế tranh chấp",
+    "ok": true,
+    "detail": "1, mong đợi 1"
+   }
+  ],
+  "samples": [
+   {
+    "time": 22899.311020939,
+    "alive": 2,
+    "threads": 6,
+    "files": 19,
+    "rss_mb": 10.1,
+    "cpu_percent": 2.0,
+    "disk_mb_s": 0.03,
+    "generator_cpu_percent": 1.0
+   },
+   {
+    "time": 22900.311746479,
+    "alive": 52,
+    "threads": 56,
+    "files": 169,
+    "rss_mb": 22.5,
+    "cpu_percent": 67.0,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 6.0
+   },
+   {
+    "time": 22901.312923955,
+    "alive": 102,
+    "threads": 106,
+    "files": 319,
+    "rss_mb": 34.8,
+    "cpu_percent": 67.9,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 6.0
+   },
+   {
+    "time": 22902.315032588,
+    "alive": 152,
+    "threads": 156,
+    "files": 469,
+    "rss_mb": 47.4,
+    "cpu_percent": 66.9,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 7.0
+   },
+   {
+    "time": 22903.316505096,
+    "alive": 202,
+    "threads": 206,
+    "files": 619,
+    "rss_mb": 59.9,
+    "cpu_percent": 67.9,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 5.0
+   },
+   {
+    "time": 22904.318025066,
+    "alive": 252,
+    "threads": 256,
+    "files": 769,
+    "rss_mb": 72.3,
+    "cpu_percent": 69.9,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 7.0
+   },
+   {
+    "time": 22905.31957394,
+    "alive": 302,
+    "threads": 306,
+    "files": 919,
+    "rss_mb": 84.4,
+    "cpu_percent": 67.9,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 5.0
+   },
+   {
+    "time": 22906.321187587,
+    "alive": 353,
+    "threads": 356,
+    "files": 1069,
+    "rss_mb": 96.6,
+    "cpu_percent": 66.9,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 7.0
+   },
+   {
+    "time": 22907.322999644,
+    "alive": 403,
+    "threads": 406,
+    "files": 1219,
+    "rss_mb": 108.8,
+    "cpu_percent": 66.9,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 7.0
+   },
+   {
+    "time": 22908.324803279,
+    "alive": 453,
+    "threads": 456,
+    "files": 1369,
+    "rss_mb": 121.2,
+    "cpu_percent": 69.9,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 5.0
+   },
+   {
+    "time": 22909.327107312,
+    "alive": 500,
+    "threads": 503,
+    "files": 1510,
+    "rss_mb": 132.8,
+    "cpu_percent": 62.9,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 6.0
+   },
+   {
+    "time": 22910.330001689,
+    "alive": 423,
+    "threads": 431,
+    "files": 1360,
+    "rss_mb": 133.0,
+    "cpu_percent": 17.0,
+    "disk_mb_s": 0.14,
+    "generator_cpu_percent": 2.0
+   },
+   {
+    "time": 22911.332469721,
+    "alive": 149,
+    "threads": 152,
+    "files": 808,
+    "rss_mb": 91.7,
+    "cpu_percent": 22.9,
+    "disk_mb_s": 0.06,
+    "generator_cpu_percent": 1.0
+   },
+   {
+    "time": 22912.333944764,
+    "alive": 114,
+    "threads": 117,
+    "files": 738,
+    "rss_mb": 80.4,
+    "cpu_percent": 6.0,
+    "disk_mb_s": 0.01,
+    "generator_cpu_percent": 1.0
+   },
+   {
+    "time": 22913.335551583,
+    "alive": 100,
+    "threads": 103,
+    "files": 710,
+    "rss_mb": 76.0,
+    "cpu_percent": 4.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 0
+   },
+   {
+    "time": 22914.337029766,
+    "alive": 83,
+    "threads": 86,
+    "files": 676,
+    "rss_mb": 67.1,
+    "cpu_percent": 4.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 0
+   }
+  ]
+ },
+ {
+  "clients": 500,
+  "scenario": "race",
+  "journal_mode": "wal",
+  "duration": 30,
+  "think": 1,
+  "timeout": 10,
+  "alive_min": 109,
+  "alive_max": 408,
+  "connect": {
+   "p50_ms": 0.7,
+   "p95_ms": 1.0,
+   "p99_ms": 1.2,
+   "max_ms": 1.3
+  },
+  "events": {},
+  "commands": {
+   "LOGIN": {
+    "requests": 500,
+    "groups": {
+     "ok": 500
+    },
+    "codes": {
+     "100": 500
+    },
+    "ok_per_second": null,
+    "p50_ms": 13.1,
+    "p95_ms": 14.4,
+    "p99_ms": 19.4,
+    "max_ms": 29.4
+   },
+   "BOOK": {
+    "requests": 500,
+    "groups": {
+     "business": 413,
+     "server_error": 86,
+     "ok": 1
+    },
+    "codes": {
+     "220": 413,
+     "901": 86,
+     "101": 1
+    },
+    "ok_per_second": null,
+    "p50_ms": 334.2,
+    "p95_ms": 5027.3,
+    "p99_ms": 5031.5,
+    "max_ms": 5036.1
+   }
+  },
+  "ok_per_second": 0,
+  "requests": 500,
+  "groups": {
+   "business": 413,
+   "server_error": 86,
+   "ok": 1
+  },
+  "error_percent": 17.2,
+  "server": {
+   "cpu_avg": 11.2,
+   "cpu_max": 22.0,
+   "rss_max_mb": 132.4,
+   "threads_max": 414,
+   "files_max": 1330,
+   "disk_avg_mb_s": 0.0
+  },
+  "lock_wait": {
+   "count": 500,
+   "timeouts": 86,
+   "p50_ms": 329.7,
+   "p95_ms": 5018.4,
+   "p99_ms": 5019.3,
+   "max_ms": 5019.8
+  },
+  "generator_cpu_max": 2.0,
+  "tcp": {
+   "RetransSegs": 0,
+   "ListenOverflows": 0
+  },
+  "checks": [
+   {
+    "name": "server không sập",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "database không hỏng",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "khóa ngoại sai",
+    "ok": true,
+    "detail": "0, mong đợi 0"
+   },
+   {
+    "name": "ghế thuộc hơn một đơn còn hiệu lực",
+    "ok": true,
+    "detail": "0, mong đợi 0"
+   },
+   {
+    "name": "ghế SOLD so với vé đã cấp",
+    "ok": true,
+    "detail": "0, mong đợi 0"
+   },
+   {
+    "name": "vé đã cấp so với chỗ trong đơn PAID",
+    "ok": true,
+    "detail": "0, mong đợi 0"
+   },
+   {
+    "name": "ghế HELD so với chỗ trong đơn chờ thanh toán",
+    "ok": true,
+    "detail": "1, mong đợi 1"
+   },
+   {
+    "name": "số đơn trong database",
+    "ok": true,
+    "detail": "1, client ghi nhận 1"
+   },
+   {
+    "name": "số lần trả tiền trong database",
+    "ok": true,
+    "detail": "0, client ghi nhận 0"
+   },
+   {
+    "name": "số đơn giữ được ghế tranh chấp",
+    "ok": true,
+    "detail": "1, mong đợi 1"
+   }
+  ],
+  "samples": [
+   {
+    "time": 22920.232955063,
+    "alive": 2,
+    "threads": 6,
+    "files": 19,
+    "rss_mb": 10.1,
+    "cpu_percent": 3.0,
+    "disk_mb_s": 0.03,
+    "generator_cpu_percent": 1.0
+   },
+   {
+    "time": 22921.233601202,
+    "alive": 52,
+    "threads": 56,
+    "files": 169,
+    "rss_mb": 22.5,
+    "cpu_percent": 72.0,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 6.0
+   },
+   {
+    "time": 22922.234648024,
+    "alive": 102,
+    "threads": 106,
+    "files": 319,
+    "rss_mb": 34.9,
+    "cpu_percent": 65.9,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 7.0
+   },
+   {
+    "time": 22923.235845334,
+    "alive": 152,
+    "threads": 156,
+    "files": 469,
+    "rss_mb": 47.4,
+    "cpu_percent": 66.9,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 5.0
+   },
+   {
+    "time": 22924.23745076,
+    "alive": 202,
+    "threads": 206,
+    "files": 619,
+    "rss_mb": 60.0,
+    "cpu_percent": 67.9,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 6.0
+   },
+   {
+    "time": 22925.239121512,
+    "alive": 253,
+    "threads": 256,
+    "files": 769,
+    "rss_mb": 72.3,
+    "cpu_percent": 70.9,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 7.0
+   },
+   {
+    "time": 22926.240680409,
+    "alive": 303,
+    "threads": 306,
+    "files": 919,
+    "rss_mb": 84.5,
+    "cpu_percent": 67.9,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 5.0
+   },
+   {
+    "time": 22927.242393603,
+    "alive": 353,
+    "threads": 356,
+    "files": 1069,
+    "rss_mb": 96.6,
+    "cpu_percent": 67.9,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 5.0
+   },
+   {
+    "time": 22928.244537197,
+    "alive": 403,
+    "threads": 406,
+    "files": 1219,
+    "rss_mb": 108.9,
+    "cpu_percent": 67.9,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 6.0
+   },
+   {
+    "time": 22929.246371612,
+    "alive": 453,
+    "threads": 456,
+    "files": 1372,
+    "rss_mb": 121.3,
+    "cpu_percent": 65.9,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 5.0
+   },
+   {
+    "time": 22930.249241894,
+    "alive": 500,
+    "threads": 503,
+    "files": 1510,
+    "rss_mb": 132.8,
+    "cpu_percent": 64.8,
+    "disk_mb_s": 0.02,
+    "generator_cpu_percent": 8.0
+   },
+   {
+    "time": 22931.251783478,
+    "alive": 408,
+    "threads": 414,
+    "files": 1330,
+    "rss_mb": 132.4,
+    "cpu_percent": 19.0,
+    "disk_mb_s": 0.14,
+    "generator_cpu_percent": 1.0
+   },
+   {
+    "time": 22932.253768352,
+    "alive": 176,
+    "threads": 179,
+    "files": 862,
+    "rss_mb": 98.4,
+    "cpu_percent": 22.0,
+    "disk_mb_s": 0.06,
+    "generator_cpu_percent": 2.0
+   },
+   {
+    "time": 22933.255501847,
+    "alive": 145,
+    "threads": 148,
+    "files": 800,
+    "rss_mb": 91.0,
+    "cpu_percent": 6.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 1.0
+   },
+   {
+    "time": 22934.257005345,
+    "alive": 132,
+    "threads": 135,
+    "files": 774,
+    "rss_mb": 86.8,
+    "cpu_percent": 3.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 1.0
+   },
+   {
+    "time": 22935.258481109,
+    "alive": 109,
+    "threads": 112,
+    "files": 728,
+    "rss_mb": 79.4,
+    "cpu_percent": 6.0,
+    "disk_mb_s": 0.0,
+    "generator_cpu_percent": 0
+   }
+  ]
+ }
+]
