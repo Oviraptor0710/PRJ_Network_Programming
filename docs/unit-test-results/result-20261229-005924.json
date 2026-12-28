@@ -1,0 +1,3661 @@
+{
+ "environment": {
+  "time": "29/12/2026 00:59:24",
+  "commit": "90932f6",
+  "compiler": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+  "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43"
+ },
+ "programs": [
+  {
+   "name": "test_log",
+   "ok": true,
+   "exit_code": 0,
+   "milliseconds": 1,
+   "cases": 0,
+   "failed_cases": 0,
+   "failures": []
+  },
+  {
+   "name": "test_framer",
+   "ok": true,
+   "exit_code": 0,
+   "milliseconds": 12,
+   "cases": 24,
+   "failed_cases": 0,
+   "failures": []
+  },
+  {
+   "name": "test_codec",
+   "ok": true,
+   "exit_code": 0,
+   "milliseconds": 17,
+   "cases": 37,
+   "failed_cases": 0,
+   "failures": []
+  },
+  {
+   "name": "test_flight",
+   "ok": true,
+   "exit_code": 0,
+   "milliseconds": 278,
+   "cases": 34,
+   "failed_cases": 0,
+   "failures": []
+  },
+  {
+   "name": "test_booking",
+   "ok": true,
+   "exit_code": 0,
+   "milliseconds": 1437,
+   "cases": 79,
+   "failed_cases": 0,
+   "failures": []
+  },
+  {
+   "name": "test_cancel",
+   "ok": true,
+   "exit_code": 0,
+   "milliseconds": 426,
+   "cases": 19,
+   "failed_cases": 0,
+   "failures": []
+  },
+  {
+   "name": "test_auth",
+   "ok": true,
+   "exit_code": 0,
+   "milliseconds": 838,
+   "cases": 44,
+   "failed_cases": 0,
+   "failures": []
+  },
+  {
+   "name": "test_tickets",
+   "ok": true,
+   "exit_code": 0,
+   "milliseconds": 519,
+   "cases": 0,
+   "failed_cases": 0,
+   "failures": []
+  },
+  {
+   "name": "test_payment",
+   "ok": true,
+   "exit_code": 0,
+   "milliseconds": 217,
+   "cases": 0,
+   "failed_cases": 0,
+   "failures": []
+  },
+  {
+   "name": "test_notify",
+   "ok": true,
+   "exit_code": 0,
+   "milliseconds": 143,
+   "cases": 0,
+   "failed_cases": 0,
+   "failures": []
+  },
+  {
+   "name": "test_conn",
+   "ok": true,
+   "exit_code": 0,
+   "milliseconds": 196,
+   "cases": 0,
+   "failed_cases": 0,
+   "failures": []
+  },
+  {
+   "name": "test_push",
+   "ok": true,
+   "exit_code": 0,
+   "milliseconds": 193,
+   "cases": 0,
+   "failed_cases": 0,
+   "failures": []
+  },
+  {
+   "name": "test_flight_operations",
+   "ok": true,
+   "exit_code": 0,
+   "milliseconds": 407,
+   "cases": 0,
+   "failed_cases": 0,
+   "failures": []
+  },
+  {
+   "name": "test_expire",
+   "ok": true,
+   "exit_code": 0,
+   "milliseconds": 278,
+   "cases": 0,
+   "failed_cases": 0,
+   "failures": []
+  },
+  {
+   "name": "test_tls",
+   "ok": true,
+   "exit_code": 0,
+   "milliseconds": 47,
+   "cases": 0,
+   "failed_cases": 0,
+   "failures": []
+  },
+  {
+   "name": "test_https",
+   "ok": true,
+   "exit_code": 0,
+   "milliseconds": 75,
+   "cases": 0,
+   "failed_cases": 0,
+   "failures": []
+  },
+  {
+   "name": "test_settle",
+   "ok": true,
+   "exit_code": 0,
+   "milliseconds": 440,
+   "cases": 0,
+   "failed_cases": 0,
+   "failures": []
+  },
+  {
+   "name": "test_query",
+   "ok": true,
+   "exit_code": 0,
+   "milliseconds": 430,
+   "cases": 0,
+   "failed_cases": 0,
+   "failures": []
+  },
+  {
+   "name": "test_ipn",
+   "ok": true,
+   "exit_code": 0,
+   "milliseconds": 302,
+   "cases": 0,
+   "failed_cases": 0,
+   "failures": []
+  },
+  {
+   "name": "test_refund",
+   "ok": true,
+   "exit_code": 0,
+   "milliseconds": 388,
+   "cases": 0,
+   "failed_cases": 0,
+   "failures": []
+  },
+  {
+   "name": "test_mailer",
+   "ok": true,
+   "exit_code": 0,
+   "milliseconds": 305,
+   "cases": 0,
+   "failed_cases": 0,
+   "failures": []
+  },
+  {
+   "name": "test_client_core",
+   "ok": true,
+   "exit_code": 0,
+   "milliseconds": 2005,
+   "cases": 0,
+   "failed_cases": 0,
+   "failures": []
+  },
+  {
+   "name": "test_reply",
+   "ok": true,
+   "exit_code": 0,
+   "milliseconds": 2,
+   "cases": 0,
+   "failed_cases": 0,
+   "failures": []
+  }
+ ],
+ "functions": [
+  {
+   "file": "server/modules/booking/booking_create.c",
+   "function": "is_valid_seat_class",
+   "cases": 70,
+   "lines": [
+    2,
+    2
+   ],
+   "branches": [
+    4,
+    4
+   ],
+   "conditions": [
+    4,
+    4
+   ],
+   "complexity": 3,
+   "paths": [
+    3,
+    3
+   ],
+   "gaps": []
+  },
+  {
+   "file": "server/modules/booking/booking_create.c",
+   "function": "is_valid_birth_date",
+   "cases": 51,
+   "lines": [
+    3,
+    3
+   ],
+   "branches": [
+    6,
+    6
+   ],
+   "conditions": [
+    6,
+    6
+   ],
+   "complexity": 4,
+   "paths": [
+    4,
+    4
+   ],
+   "gaps": []
+  },
+  {
+   "file": "server/modules/booking/booking_create.c",
+   "function": "is_valid_contact_phone",
+   "cases": 68,
+   "lines": [
+    3,
+    3
+   ],
+   "branches": [
+    6,
+    6
+   ],
+   "conditions": [
+    6,
+    6
+   ],
+   "complexity": 4,
+   "paths": [
+    4,
+    4
+   ],
+   "gaps": []
+  },
+  {
+   "file": "server/modules/booking/booking_create.c",
+   "function": "is_valid_passenger",
+   "cases": 58,
+   "lines": [
+    8,
+    8
+   ],
+   "branches": [
+    22,
+    22
+   ],
+   "conditions": [
+    22,
+    22
+   ],
+   "complexity": 12,
+   "paths": [
+    12,
+    12
+   ],
+   "gaps": []
+  },
+  {
+   "file": "server/modules/booking/booking_create.c",
+   "function": "is_valid_request",
+   "cases": 70,
+   "lines": [
+    9,
+    9
+   ],
+   "branches": [
+    20,
+    20
+   ],
+   "conditions": [
+    20,
+    20
+   ],
+   "complexity": 11,
+   "paths": [
+    11,
+    11
+   ],
+   "gaps": []
+  },
+  {
+   "file": "server/modules/booking/booking_create.c",
+   "function": "make_booking_code",
+   "cases": 34,
+   "lines": [
+    8,
+    8
+   ],
+   "branches": [
+    4,
+    4
+   ],
+   "conditions": [
+    4,
+    4
+   ],
+   "complexity": 3,
+   "paths": [
+    2,
+    2
+   ],
+   "gaps": []
+  },
+  {
+   "file": "server/modules/booking/booking_create.c",
+   "function": "insert_booking",
+   "cases": 34,
+   "lines": [
+    10,
+    10
+   ],
+   "branches": [
+    10,
+    10
+   ],
+   "conditions": [
+    10,
+    10
+   ],
+   "complexity": 6,
+   "paths": [
+    6,
+    6
+   ],
+   "gaps": []
+  },
+  {
+   "file": "server/modules/booking/booking_create.c",
+   "function": "load_legs",
+   "cases": 42,
+   "lines": [
+    15,
+    15
+   ],
+   "branches": [
+    20,
+    20
+   ],
+   "conditions": [
+    20,
+    20
+   ],
+   "complexity": 11,
+   "paths": [
+    10,
+    10
+   ],
+   "gaps": []
+  },
+  {
+   "file": "server/modules/booking/booking_create.c",
+   "function": "hold_leg_seats",
+   "cases": 28,
+   "lines": [
+    11,
+    11
+   ],
+   "branches": [
+    12,
+    12
+   ],
+   "conditions": [
+    12,
+    12
+   ],
+   "complexity": 7,
+   "paths": [
+    7,
+    7
+   ],
+   "gaps": []
+  },
+  {
+   "file": "server/modules/booking/booking_create.c",
+   "function": "create_in_transaction",
+   "cases": 44,
+   "lines": [
+    38,
+    38
+   ],
+   "branches": [
+    24,
+    24
+   ],
+   "conditions": [
+    24,
+    24
+   ],
+   "complexity": 13,
+   "paths": [
+    13,
+    13
+   ],
+   "gaps": []
+  },
+  {
+   "file": "server/modules/booking/booking_create.c",
+   "function": "booking_create",
+   "cases": 70,
+   "lines": [
+    7,
+    7
+   ],
+   "branches": [
+    6,
+    6
+   ],
+   "conditions": [
+    6,
+    6
+   ],
+   "complexity": 4,
+   "paths": [
+    4,
+    4
+   ],
+   "gaps": []
+  },
+  {
+   "file": "server/modules/booking/booking_manage.c",
+   "function": "compute_cancel",
+   "cases": 18,
+   "lines": [
+    11,
+    11
+   ],
+   "branches": [
+    16,
+    16
+   ],
+   "conditions": [
+    16,
+    16
+   ],
+   "complexity": 9,
+   "paths": [
+    8,
+    8
+   ],
+   "gaps": []
+  },
+  {
+   "file": "server/modules/flight/flight.c",
+   "function": "flight_parse_date",
+   "cases": 77,
+   "lines": [
+    13,
+    13
+   ],
+   "branches": [
+    18,
+    20
+   ],
+   "conditions": [
+    18,
+    20
+   ],
+   "complexity": 11,
+   "paths": [
+    9,
+    9
+   ],
+   "gaps": [
+    {
+     "line": 24,
+     "code": "if (sscanf(text, \"%4d-%2d-%2d\", &year, &month, &day) != 3) return false;",
+     "kinds": [
+      "nhánh",
+      "điều kiện"
+     ],
+     "reason": "Không thể xảy ra: vòng lặp phía trên đã bảo đảm đủ 3 số nên sscanf luôn đọc được"
+    },
+    {
+     "line": 28,
+     "code": "if (utc == (time_t)-1 || parts.tm_mday != day || parts.tm_mon != month - 1) return false;",
+     "kinds": [
+      "nhánh",
+      "điều kiện"
+     ],
+     "reason": "Không thể xảy ra: -1 là 23:59:59 ngày 31/12/1969, còn hàm chỉ đổi mốc 00:00:00"
+    }
+   ]
+  },
+  {
+   "file": "server/modules/flight/flight.c",
+   "function": "flight_get_bookable",
+   "cases": 50,
+   "lines": [
+    6,
+    6
+   ],
+   "branches": [
+    10,
+    10
+   ],
+   "conditions": [
+    10,
+    10
+   ],
+   "complexity": 6,
+   "paths": [
+    5,
+    5
+   ],
+   "gaps": []
+  },
+  {
+   "file": "server/modules/auth/auth.c",
+   "function": "is_valid_username",
+   "cases": 22,
+   "lines": [
+    6,
+    6
+   ],
+   "branches": [
+    8,
+    8
+   ],
+   "conditions": [
+    8,
+    8
+   ],
+   "complexity": 5,
+   "paths": [
+    5,
+    5
+   ],
+   "gaps": []
+  },
+  {
+   "file": "server/modules/auth/auth.c",
+   "function": "is_printable_password",
+   "cases": 11,
+   "lines": [
+    5,
+    5
+   ],
+   "branches": [
+    6,
+    6
+   ],
+   "conditions": [
+    6,
+    6
+   ],
+   "complexity": 4,
+   "paths": [
+    4,
+    4
+   ],
+   "gaps": []
+  },
+  {
+   "file": "server/modules/auth/auth.c",
+   "function": "check_new_password",
+   "cases": 12,
+   "lines": [
+    5,
+    5
+   ],
+   "branches": [
+    6,
+    6
+   ],
+   "conditions": [
+    6,
+    6
+   ],
+   "complexity": 4,
+   "paths": [
+    4,
+    4
+   ],
+   "gaps": []
+  },
+  {
+   "file": "server/modules/auth/auth.c",
+   "function": "auth_is_valid_email",
+   "cases": 102,
+   "lines": [
+    10,
+    10
+   ],
+   "branches": [
+    20,
+    20
+   ],
+   "conditions": [
+    20,
+    20
+   ],
+   "complexity": 11,
+   "paths": [
+    11,
+    11
+   ],
+   "gaps": []
+  },
+  {
+   "file": "server/modules/auth/auth.c",
+   "function": "auth_is_valid_phone",
+   "cases": 91,
+   "lines": [
+    6,
+    6
+   ],
+   "branches": [
+    12,
+    12
+   ],
+   "conditions": [
+    12,
+    12
+   ],
+   "complexity": 7,
+   "paths": [
+    7,
+    7
+   ],
+   "gaps": []
+  },
+  {
+   "file": "common/framer.c",
+   "function": "framer_feed",
+   "cases": 6,
+   "lines": [
+    6,
+    6
+   ],
+   "branches": [
+    4,
+    4
+   ],
+   "conditions": [
+    4,
+    4
+   ],
+   "complexity": 3,
+   "paths": [
+    3,
+    3
+   ],
+   "gaps": []
+  },
+  {
+   "file": "common/framer.c",
+   "function": "framer_next_line",
+   "cases": 17,
+   "lines": [
+    20,
+    20
+   ],
+   "branches": [
+    17,
+    18
+   ],
+   "conditions": [
+    17,
+    18
+   ],
+   "complexity": 10,
+   "paths": [
+    9,
+    9
+   ],
+   "gaps": [
+    {
+     "line": 46,
+     "code": "assert(line_size >= MAX_LINE_SIZE);",
+     "kinds": [
+      "nhánh",
+      "điều kiện"
+     ],
+     "reason": "Chỉ sai khi lập trình viên truyền bộ đệm quá nhỏ, và khi đó chương trình dừng luôn"
+    }
+   ]
+  },
+  {
+   "file": "common/framer.c",
+   "function": "discard_through_newline",
+   "cases": 4,
+   "lines": [
+    8,
+    8
+   ],
+   "branches": [
+    2,
+    2
+   ],
+   "conditions": [
+    2,
+    2
+   ],
+   "complexity": 2,
+   "paths": [
+    2,
+    2
+   ],
+   "gaps": []
+  },
+  {
+   "file": "common/codec.c",
+   "function": "is_special_byte",
+   "cases": 17,
+   "lines": [
+    2,
+    2
+   ],
+   "branches": [
+    8,
+    8
+   ],
+   "conditions": [
+    8,
+    8
+   ],
+   "complexity": 5,
+   "paths": [
+    5,
+    5
+   ],
+   "gaps": []
+  },
+  {
+   "file": "common/codec.c",
+   "function": "decode_field",
+   "cases": 17,
+   "lines": [
+    15,
+    15
+   ],
+   "branches": [
+    10,
+    10
+   ],
+   "conditions": [
+    10,
+    10
+   ],
+   "complexity": 6,
+   "paths": [
+    6,
+    6
+   ],
+   "gaps": []
+  },
+  {
+   "file": "common/codec.c",
+   "function": "codec_split",
+   "cases": 17,
+   "lines": [
+    16,
+    16
+   ],
+   "branches": [
+    8,
+    8
+   ],
+   "conditions": [
+    8,
+    8
+   ],
+   "complexity": 5,
+   "paths": [
+    5,
+    5
+   ],
+   "gaps": []
+  },
+  {
+   "file": "common/codec.c",
+   "function": "codec_escape",
+   "cases": 19,
+   "lines": [
+    14,
+    14
+   ],
+   "branches": [
+    10,
+    10
+   ],
+   "conditions": [
+    10,
+    10
+   ],
+   "complexity": 6,
+   "paths": [
+    6,
+    6
+   ],
+   "gaps": []
+  },
+  {
+   "file": "common/codec.c",
+   "function": "codec_join",
+   "cases": 8,
+   "lines": [
+    18,
+    18
+   ],
+   "branches": [
+    12,
+    12
+   ],
+   "conditions": [
+    12,
+    12
+   ],
+   "complexity": 7,
+   "paths": [
+    7,
+    7
+   ],
+   "gaps": []
+  }
+ ],
+ "files": [
+  {
+   "file": "client/client_core/client_core.c",
+   "lines": [
+    263,
+    301
+   ],
+   "branches": [
+    102,
+    178
+   ]
+  },
+  {
+   "file": "client/client_core/client_format.c",
+   "lines": [
+    65,
+    80
+   ],
+   "branches": [
+    52,
+    79
+   ]
+  },
+  {
+   "file": "client/gtk/reply.c",
+   "lines": [
+    122,
+    122
+   ],
+   "branches": [
+    5,
+    6
+   ]
+  },
+  {
+   "file": "common/codec.c",
+   "lines": [
+    65,
+    65
+   ],
+   "branches": [
+    48,
+    48
+   ]
+  },
+  {
+   "file": "common/framer.c",
+   "lines": [
+    45,
+    45
+   ],
+   "branches": [
+    23,
+    24
+   ]
+  },
+  {
+   "file": "server/core/config.c",
+   "lines": [
+    42,
+    57
+   ],
+   "branches": [
+    18,
+    50
+   ]
+  },
+  {
+   "file": "server/core/conn.c",
+   "lines": [
+    31,
+    33
+   ],
+   "branches": [
+    15,
+    18
+   ]
+  },
+  {
+   "file": "server/core/db.c",
+   "lines": [
+    53,
+    56
+   ],
+   "branches": [
+    23,
+    26
+   ]
+  },
+  {
+   "file": "server/core/http.c",
+   "lines": [
+    18,
+    141
+   ],
+   "branches": [
+    14,
+    77
+   ]
+  },
+  {
+   "file": "server/core/https.c",
+   "lines": [
+    117,
+    130
+   ],
+   "branches": [
+    69,
+    108
+   ]
+  },
+  {
+   "file": "server/core/log.c",
+   "lines": [
+    153,
+    159
+   ],
+   "branches": [
+    113,
+    134
+   ]
+  },
+  {
+   "file": "server/core/scheduler.c",
+   "lines": [
+    0,
+    29
+   ],
+   "branches": [
+    0,
+    16
+   ]
+  },
+  {
+   "file": "server/core/tls_conn.c",
+   "lines": [
+    73,
+    80
+   ],
+   "branches": [
+    36,
+    58
+   ]
+  },
+  {
+   "file": "server/modules/auth/auth.c",
+   "lines": [
+    185,
+    193
+   ],
+   "branches": [
+    170,
+    218
+   ]
+  },
+  {
+   "file": "server/modules/auth/auth_code.c",
+   "lines": [
+    43,
+    43
+   ],
+   "branches": [
+    31,
+    34
+   ]
+  },
+  {
+   "file": "server/modules/auth/auth_repo.c",
+   "lines": [
+    108,
+    122
+   ],
+   "branches": [
+    28,
+    54
+   ]
+  },
+  {
+   "file": "server/modules/booking/booking_create.c",
+   "lines": [
+    114,
+    114
+   ],
+   "branches": [
+    134,
+    134
+   ]
+  },
+  {
+   "file": "server/modules/booking/booking_expire.c",
+   "lines": [
+    44,
+    47
+   ],
+   "branches": [
+    18,
+    28
+   ]
+  },
+  {
+   "file": "server/modules/booking/booking_manage.c",
+   "lines": [
+    201,
+    210
+   ],
+   "branches": [
+    133,
+    184
+   ]
+  },
+  {
+   "file": "server/modules/booking/booking_order.c",
+   "lines": [
+    26,
+    26
+   ],
+   "branches": [
+    17,
+    20
+   ]
+  },
+  {
+   "file": "server/modules/booking/booking_paid.c",
+   "lines": [
+    75,
+    77
+   ],
+   "branches": [
+    34,
+    50
+   ]
+  },
+  {
+   "file": "server/modules/booking/booking_repo.c",
+   "lines": [
+    396,
+    409
+   ],
+   "branches": [
+    104,
+    170
+   ]
+  },
+  {
+   "file": "server/modules/flight/flight.c",
+   "lines": [
+    51,
+    72
+   ],
+   "branches": [
+    42,
+    58
+   ]
+  },
+  {
+   "file": "server/modules/flight/flight_repo.c",
+   "lines": [
+    108,
+    200
+   ],
+   "branches": [
+    31,
+    87
+   ]
+  },
+  {
+   "file": "server/modules/flight_operations/flight_operations.c",
+   "lines": [
+    77,
+    78
+   ],
+   "branches": [
+    52,
+    59
+   ]
+  },
+  {
+   "file": "server/modules/mailer/mailer.c",
+   "lines": [
+    123,
+    137
+   ],
+   "branches": [
+    84,
+    142
+   ]
+  },
+  {
+   "file": "server/modules/mailer/mailer_outbox.c",
+   "lines": [
+    19,
+    19
+   ],
+   "branches": [
+    14,
+    16
+   ]
+  },
+  {
+   "file": "server/modules/mailer/mailer_repo.c",
+   "lines": [
+    39,
+    39
+   ],
+   "branches": [
+    11,
+    18
+   ]
+  },
+  {
+   "file": "server/modules/notify/notify.c",
+   "lines": [
+    14,
+    16
+   ],
+   "branches": [
+    5,
+    12
+   ]
+  },
+  {
+   "file": "server/modules/notify/notify_repo.c",
+   "lines": [
+    41,
+    41
+   ],
+   "branches": [
+    12,
+    18
+   ]
+  },
+  {
+   "file": "server/modules/payment/payment.c",
+   "lines": [
+    79,
+    83
+   ],
+   "branches": [
+    61,
+    80
+   ]
+  },
+  {
+   "file": "server/modules/payment/payment_ipn.c",
+   "lines": [
+    193,
+    215
+   ],
+   "branches": [
+    124,
+    183
+   ]
+  },
+  {
+   "file": "server/modules/payment/payment_query.c",
+   "lines": [
+    101,
+    103
+   ],
+   "branches": [
+    81,
+    126
+   ]
+  },
+  {
+   "file": "server/modules/payment/payment_reconcile.c",
+   "lines": [
+    50,
+    63
+   ],
+   "branches": [
+    34,
+    56
+   ]
+  },
+  {
+   "file": "server/modules/payment/payment_refund.c",
+   "lines": [
+    95,
+    101
+   ],
+   "branches": [
+    79,
+    116
+   ]
+  },
+  {
+   "file": "server/modules/payment/payment_repo.c",
+   "lines": [
+    141,
+    142
+   ],
+   "branches": [
+    37,
+    60
+   ]
+  },
+  {
+   "file": "server/modules/push/push.c",
+   "lines": [
+    32,
+    34
+   ],
+   "branches": [
+    5,
+    6
+   ]
+  },
+  {
+   "file": "server/modules/session/session.c",
+   "lines": [
+    91,
+    105
+   ],
+   "branches": [
+    51,
+    90
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "id": "FR-01",
+   "program": "test_framer",
+   "function": "framer_feed",
+   "description": "0 byte (biên dưới)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FR-02",
+   "program": "test_framer",
+   "function": "framer_feed",
+   "description": "1 byte",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FR-03",
+   "program": "test_framer",
+   "function": "framer_feed",
+   "description": "8191 byte (dưới biên trên)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FR-04",
+   "program": "test_framer",
+   "function": "framer_feed",
+   "description": "8193 byte (trên biên trên)",
+   "expected": "STATUS_TRUNCATED",
+   "expected_value": 1002,
+   "actual_value": 1002,
+   "ok": true
+  },
+  {
+   "id": "FR-05",
+   "program": "test_framer",
+   "function": "framer_feed",
+   "description": "8192 byte (đúng biên trên)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FR-06",
+   "program": "test_framer",
+   "function": "framer_free_size",
+   "description": "bộ đệm đầy",
+   "expected": "0",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FR-07",
+   "program": "test_framer",
+   "function": "framer_feed",
+   "description": "thêm 1 byte khi bộ đệm đầy",
+   "expected": "STATUS_TRUNCATED",
+   "expected_value": 1002,
+   "actual_value": 1002,
+   "ok": true
+  },
+  {
+   "id": "FR-08",
+   "program": "test_framer",
+   "function": "framer_next_line",
+   "description": "bộ đệm rỗng",
+   "expected": "NEED_MORE_DATA",
+   "expected_value": -1,
+   "actual_value": -1,
+   "ok": true
+  },
+  {
+   "id": "FR-09",
+   "program": "test_framer",
+   "function": "framer_next_line",
+   "description": "dòng rỗng (0 byte)",
+   "expected": "0",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FR-10",
+   "program": "test_framer",
+   "function": "framer_next_line",
+   "description": "chỉ có CR LF, bỏ CR",
+   "expected": "0",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FR-11",
+   "program": "test_framer",
+   "function": "framer_next_line",
+   "description": "chỉ có CR LF, giữ CR",
+   "expected": "1",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "FR-12",
+   "program": "test_framer",
+   "function": "framer_next_line",
+   "description": "3 byte kèm CR LF, bỏ CR",
+   "expected": "3",
+   "expected_value": 3,
+   "actual_value": 3,
+   "ok": true
+  },
+  {
+   "id": "FR-13",
+   "program": "test_framer",
+   "function": "framer_next_line",
+   "description": "3 byte chỉ kèm LF",
+   "expected": "3",
+   "expected_value": 3,
+   "actual_value": 3,
+   "ok": true
+  },
+  {
+   "id": "FR-14",
+   "program": "test_framer",
+   "function": "framer_next_line",
+   "description": "3 byte chưa có LF",
+   "expected": "NEED_MORE_DATA",
+   "expected_value": -1,
+   "actual_value": -1,
+   "ok": true
+  },
+  {
+   "id": "FR-15",
+   "program": "test_framer",
+   "function": "framer_next_line",
+   "description": "phần còn lại của dòng đến ở lần recv sau",
+   "expected": "5",
+   "expected_value": 5,
+   "actual_value": 5,
+   "ok": true
+  },
+  {
+   "id": "FR-16",
+   "program": "test_framer",
+   "function": "framer_next_line",
+   "description": "hai dòng trong một lần recv: lấy dòng thứ hai",
+   "expected": "2",
+   "expected_value": 2,
+   "actual_value": 2,
+   "ok": true
+  },
+  {
+   "id": "FR-17",
+   "program": "test_framer",
+   "function": "framer_next_line",
+   "description": "dòng 4094 byte + LF (dưới biên trên)",
+   "expected": "4094",
+   "expected_value": 4094,
+   "actual_value": 4094,
+   "ok": true
+  },
+  {
+   "id": "FR-18",
+   "program": "test_framer",
+   "function": "framer_next_line",
+   "description": "dòng 4095 byte + LF (đúng biên trên)",
+   "expected": "4095",
+   "expected_value": 4095,
+   "actual_value": 4095,
+   "ok": true
+  },
+  {
+   "id": "FR-19",
+   "program": "test_framer",
+   "function": "framer_next_line",
+   "description": "dòng 4096 byte + LF (trên biên trên)",
+   "expected": "LINE_TOO_LONG",
+   "expected_value": -2,
+   "actual_value": -2,
+   "ok": true
+  },
+  {
+   "id": "FR-20",
+   "program": "test_framer",
+   "function": "framer_next_line",
+   "description": "4095 byte chưa có LF",
+   "expected": "NEED_MORE_DATA",
+   "expected_value": -1,
+   "actual_value": -1,
+   "ok": true
+  },
+  {
+   "id": "FR-21",
+   "program": "test_framer",
+   "function": "framer_next_line",
+   "description": "4096 byte chưa có LF",
+   "expected": "LINE_TOO_LONG",
+   "expected_value": -2,
+   "actual_value": -2,
+   "ok": true
+  },
+  {
+   "id": "FR-22",
+   "program": "test_framer",
+   "function": "discard_through_newline",
+   "description": "đang bỏ dòng dài, vẫn chưa có LF",
+   "expected": "NEED_MORE_DATA",
+   "expected_value": -1,
+   "actual_value": -1,
+   "ok": true
+  },
+  {
+   "id": "FR-23",
+   "program": "test_framer",
+   "function": "discard_through_newline",
+   "description": "hết dòng dài thì đọc được dòng sau",
+   "expected": "4",
+   "expected_value": 4,
+   "actual_value": 4,
+   "ok": true
+  },
+  {
+   "id": "FR-24",
+   "program": "test_framer",
+   "function": "discard_through_newline",
+   "description": "dòng dài và dòng sau đến cùng một lần recv",
+   "expected": "4",
+   "expected_value": 4,
+   "actual_value": 4,
+   "ok": true
+  },
+  {
+   "id": "CD-01",
+   "program": "test_codec",
+   "function": "codec_split",
+   "description": "dòng rỗng",
+   "expected": "1",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "CD-02",
+   "program": "test_codec",
+   "function": "codec_split",
+   "description": "một trường",
+   "expected": "1",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "CD-03",
+   "program": "test_codec",
+   "function": "codec_split",
+   "description": "chỉ có dấu |",
+   "expected": "2",
+   "expected_value": 2,
+   "actual_value": 2,
+   "ok": true
+  },
+  {
+   "id": "CD-04",
+   "program": "test_codec",
+   "function": "codec_split",
+   "description": "63 trường (dưới biên trên)",
+   "expected": "63",
+   "expected_value": 63,
+   "actual_value": 63,
+   "ok": true
+  },
+  {
+   "id": "CD-05",
+   "program": "test_codec",
+   "function": "codec_split",
+   "description": "64 trường (đúng biên trên)",
+   "expected": "64",
+   "expected_value": 64,
+   "actual_value": 64,
+   "ok": true
+  },
+  {
+   "id": "CD-06",
+   "program": "test_codec",
+   "function": "codec_split",
+   "description": "65 trường (trên biên trên)",
+   "expected": "STATUS_WRONG_FIELD_COUNT",
+   "expected_value": 302,
+   "actual_value": 302,
+   "ok": true
+  },
+  {
+   "id": "CD-07",
+   "program": "test_codec",
+   "function": "codec_split",
+   "description": "trường đầu mã hóa sai",
+   "expected": "STATUS_BAD_SYNTAX",
+   "expected_value": 300,
+   "actual_value": 300,
+   "ok": true
+  },
+  {
+   "id": "CD-08",
+   "program": "test_codec",
+   "function": "codec_split",
+   "description": "trường thứ hai mã hóa sai",
+   "expected": "STATUS_BAD_SYNTAX",
+   "expected_value": 300,
+   "actual_value": 300,
+   "ok": true
+  },
+  {
+   "id": "CD-09",
+   "program": "test_codec",
+   "function": "codec_split",
+   "description": "%7C không bị coi là dấu phân cách",
+   "expected": "1",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "CD-10",
+   "program": "test_codec",
+   "function": "decode_field",
+   "description": "%00 (dưới biên dưới)",
+   "expected": "STATUS_BAD_SYNTAX",
+   "expected_value": 300,
+   "actual_value": 300,
+   "ok": true
+  },
+  {
+   "id": "CD-11",
+   "program": "test_codec",
+   "function": "decode_field",
+   "description": "%01 (biên dưới)",
+   "expected": "0x01",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "CD-12",
+   "program": "test_codec",
+   "function": "decode_field",
+   "description": "%FF (biên trên)",
+   "expected": "0xFF",
+   "expected_value": 255,
+   "actual_value": 255,
+   "ok": true
+  },
+  {
+   "id": "CD-13",
+   "program": "test_codec",
+   "function": "decode_field",
+   "description": "chữ hex thường %7c",
+   "expected": "'|'",
+   "expected_value": 124,
+   "actual_value": 124,
+   "ok": true
+  },
+  {
+   "id": "CD-14",
+   "program": "test_codec",
+   "function": "decode_field",
+   "description": "% ở cuối, thiếu 2 chữ số",
+   "expected": "STATUS_BAD_SYNTAX",
+   "expected_value": 300,
+   "actual_value": 300,
+   "ok": true
+  },
+  {
+   "id": "CD-15",
+   "program": "test_codec",
+   "function": "decode_field",
+   "description": "%4, thiếu 1 chữ số",
+   "expected": "STATUS_BAD_SYNTAX",
+   "expected_value": 300,
+   "actual_value": 300,
+   "ok": true
+  },
+  {
+   "id": "CD-16",
+   "program": "test_codec",
+   "function": "decode_field",
+   "description": "%4G, chữ số thứ hai ngoài F",
+   "expected": "STATUS_BAD_SYNTAX",
+   "expected_value": 300,
+   "actual_value": 300,
+   "ok": true
+  },
+  {
+   "id": "CD-17",
+   "program": "test_codec",
+   "function": "decode_field",
+   "description": "%G4, chữ số thứ nhất ngoài F",
+   "expected": "STATUS_BAD_SYNTAX",
+   "expected_value": 300,
+   "actual_value": 300,
+   "ok": true
+  },
+  {
+   "id": "CD-18",
+   "program": "test_codec",
+   "function": "codec_escape",
+   "description": "chuỗi rỗng, bộ đệm 0 byte",
+   "expected": "-1",
+   "expected_value": -1,
+   "actual_value": -1,
+   "ok": true
+  },
+  {
+   "id": "CD-19",
+   "program": "test_codec",
+   "function": "codec_escape",
+   "description": "chuỗi rỗng, bộ đệm 1 byte",
+   "expected": "0",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "CD-20",
+   "program": "test_codec",
+   "function": "codec_escape",
+   "description": "1 ký tự thường, bộ đệm 1 byte (thiếu 1)",
+   "expected": "-1",
+   "expected_value": -1,
+   "actual_value": -1,
+   "ok": true
+  },
+  {
+   "id": "CD-21",
+   "program": "test_codec",
+   "function": "codec_escape",
+   "description": "1 ký tự thường, bộ đệm 2 byte (vừa đủ)",
+   "expected": "1",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "CD-22",
+   "program": "test_codec",
+   "function": "codec_escape",
+   "description": "dấu |, bộ đệm 3 byte (thiếu 1)",
+   "expected": "-1",
+   "expected_value": -1,
+   "actual_value": -1,
+   "ok": true
+  },
+  {
+   "id": "CD-23",
+   "program": "test_codec",
+   "function": "codec_escape",
+   "description": "dấu |, bộ đệm 4 byte (vừa đủ)",
+   "expected": "3",
+   "expected_value": 3,
+   "actual_value": 3,
+   "ok": true
+  },
+  {
+   "id": "CD-24",
+   "program": "test_codec",
+   "function": "is_special_byte",
+   "description": "dấu %",
+   "expected": "3",
+   "expected_value": 3,
+   "actual_value": 3,
+   "ok": true
+  },
+  {
+   "id": "CD-25",
+   "program": "test_codec",
+   "function": "is_special_byte",
+   "description": "byte 0x1F (ký tự điều khiển cuối)",
+   "expected": "3",
+   "expected_value": 3,
+   "actual_value": 3,
+   "ok": true
+  },
+  {
+   "id": "CD-26",
+   "program": "test_codec",
+   "function": "is_special_byte",
+   "description": "byte 0x20 (dấu cách)",
+   "expected": "1",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "CD-27",
+   "program": "test_codec",
+   "function": "is_special_byte",
+   "description": "byte 0x7E",
+   "expected": "1",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "CD-28",
+   "program": "test_codec",
+   "function": "is_special_byte",
+   "description": "byte 0x7F",
+   "expected": "3",
+   "expected_value": 3,
+   "actual_value": 3,
+   "ok": true
+  },
+  {
+   "id": "CD-29",
+   "program": "test_codec",
+   "function": "is_special_byte",
+   "description": "byte 0x80 (UTF-8)",
+   "expected": "1",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "CD-30",
+   "program": "test_codec",
+   "function": "codec_join",
+   "description": "không có trường nào",
+   "expected": "1",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "CD-31",
+   "program": "test_codec",
+   "function": "codec_join",
+   "description": "hai trường",
+   "expected": "6",
+   "expected_value": 6,
+   "actual_value": 6,
+   "ok": true
+  },
+  {
+   "id": "CD-32",
+   "program": "test_codec",
+   "function": "codec_join",
+   "description": "bộ đệm không đủ cho trường đầu",
+   "expected": "-1",
+   "expected_value": -1,
+   "actual_value": -1,
+   "ok": true
+  },
+  {
+   "id": "CD-33",
+   "program": "test_codec",
+   "function": "codec_join",
+   "description": "bộ đệm thiếu chỗ cho LF (thiếu 1)",
+   "expected": "-1",
+   "expected_value": -1,
+   "actual_value": -1,
+   "ok": true
+  },
+  {
+   "id": "CD-34",
+   "program": "test_codec",
+   "function": "codec_join",
+   "description": "bộ đệm vừa đủ",
+   "expected": "4",
+   "expected_value": 4,
+   "actual_value": 4,
+   "ok": true
+  },
+  {
+   "id": "CD-35",
+   "program": "test_codec",
+   "function": "codec_join",
+   "description": "bộ đệm thiếu chỗ cho dấu |",
+   "expected": "-1",
+   "expected_value": -1,
+   "actual_value": -1,
+   "ok": true
+  },
+  {
+   "id": "CD-36",
+   "program": "test_codec",
+   "function": "codec_join",
+   "description": "dòng 4097 byte (trên biên trên)",
+   "expected": "-1",
+   "expected_value": -1,
+   "actual_value": -1,
+   "ok": true
+  },
+  {
+   "id": "CD-37",
+   "program": "test_codec",
+   "function": "codec_join",
+   "description": "dòng 4096 byte (đúng biên trên)",
+   "expected": "4096",
+   "expected_value": 4096,
+   "actual_value": 4096,
+   "ok": true
+  },
+  {
+   "id": "FL-01",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "ngày thường, đổi đúng ra 00:00 giờ Việt Nam",
+   "expected": "NOW - 12 * 3600",
+   "expected_value": 1798390800,
+   "actual_value": 1798390800,
+   "ok": true
+  },
+  {
+   "id": "FL-02",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "chuỗi rỗng",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FL-03",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "9 ký tự (dưới biên)",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FL-04",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "11 ký tự (trên biên)",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FL-05",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "sai dấu phân cách thứ nhất",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FL-06",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "sai dấu phân cách thứ hai",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FL-07",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "ký tự / (ngay dưới '0')",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FL-08",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "ký tự : (ngay trên '9')",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FL-09",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "ký tự đầu không phải chữ số",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FL-10",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "ký tự giữa chuỗi không phải chữ số",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FL-11",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "tháng 00 (dưới biên dưới)",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FL-12",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "tháng 01 (biên dưới)",
+   "expected": "true",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "FL-13",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "tháng 12 (biên trên)",
+   "expected": "true",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "FL-14",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "tháng 13 (trên biên trên)",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FL-15",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "ngày 00 (dưới biên dưới)",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FL-16",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "ngày 01 (biên dưới)",
+   "expected": "true",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "FL-17",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "ngày 31 của tháng 31 ngày (biên trên)",
+   "expected": "true",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "FL-18",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "ngày 32 (trên biên trên)",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FL-19",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "ngày 30 của tháng 30 ngày (biên trên)",
+   "expected": "true",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "FL-20",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "ngày 31 của tháng 30 ngày",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FL-21",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "28/02 năm thường (biên trên)",
+   "expected": "true",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "FL-22",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "29/02 năm thường",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FL-23",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "29/02 năm nhuận (biên trên)",
+   "expected": "true",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "FL-24",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "30/02 năm nhuận",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FL-25",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "29/02/2000 (chia hết cho 400: nhuận)",
+   "expected": "true",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "FL-26",
+   "program": "test_flight",
+   "function": "flight_parse_date",
+   "description": "29/02/1900 (chia hết cho 100: không nhuận)",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FL-27",
+   "program": "test_flight",
+   "function": "flight_get_bookable",
+   "description": "không có chuyến",
+   "expected": "STATUS_FLIGHT_NOT_FOUND",
+   "expected_value": 210,
+   "actual_value": 210,
+   "ok": true
+  },
+  {
+   "id": "FL-28",
+   "program": "test_flight",
+   "function": "flight_get_bookable",
+   "description": "còn 3 giờ thiếu 1 giây (dưới biên)",
+   "expected": "STATUS_FLIGHT_NOT_BOOKABLE",
+   "expected_value": 211,
+   "actual_value": 211,
+   "ok": true
+  },
+  {
+   "id": "FL-29",
+   "program": "test_flight",
+   "function": "flight_get_bookable",
+   "description": "còn đúng 3 giờ (biên)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FL-30",
+   "program": "test_flight",
+   "function": "flight_get_bookable",
+   "description": "còn 3 giờ 1 giây (trên biên)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FL-31",
+   "program": "test_flight",
+   "function": "flight_get_bookable",
+   "description": "chuyến DELAYED vẫn bán",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "FL-32",
+   "program": "test_flight",
+   "function": "flight_get_bookable",
+   "description": "chuyến RESCHEDULED",
+   "expected": "STATUS_FLIGHT_NOT_BOOKABLE",
+   "expected_value": 211,
+   "actual_value": 211,
+   "ok": true
+  },
+  {
+   "id": "FL-33",
+   "program": "test_flight",
+   "function": "flight_get_bookable",
+   "description": "chuyến CANCELLED",
+   "expected": "STATUS_FLIGHT_NOT_BOOKABLE",
+   "expected_value": 211,
+   "actual_value": 211,
+   "ok": true
+  },
+  {
+   "id": "FL-34",
+   "program": "test_flight",
+   "function": "flight_get_bookable",
+   "description": "chuyến DEPARTED",
+   "expected": "STATUS_FLIGHT_NOT_BOOKABLE",
+   "expected_value": 211,
+   "actual_value": 211,
+   "ok": true
+  },
+  {
+   "id": "BK-01",
+   "program": "test_booking",
+   "function": "booking_create",
+   "description": "không mở được database",
+   "expected": "STATUS_INTERNAL_ERROR",
+   "expected_value": 900,
+   "actual_value": 900,
+   "ok": true
+  },
+  {
+   "id": "BK-02",
+   "program": "test_booking",
+   "function": "is_valid_seat_class",
+   "description": "hạng ECONOMY",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-03",
+   "program": "test_booking",
+   "function": "is_valid_seat_class",
+   "description": "hạng BUSINESS (chuyến không bán hạng này)",
+   "expected": "STATUS_NOT_ENOUGH_SEATS",
+   "expected_value": 221,
+   "actual_value": 221,
+   "ok": true
+  },
+  {
+   "id": "BK-04",
+   "program": "test_booking",
+   "function": "is_valid_seat_class",
+   "description": "hạng không có",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-05",
+   "program": "test_booking",
+   "function": "is_valid_request",
+   "description": "email liên hệ sai",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-06",
+   "program": "test_booking",
+   "function": "is_valid_contact_phone",
+   "description": "bỏ trống điện thoại",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-07",
+   "program": "test_booking",
+   "function": "is_valid_contact_phone",
+   "description": "7 chữ số (dưới biên dưới)",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-08",
+   "program": "test_booking",
+   "function": "is_valid_contact_phone",
+   "description": "8 chữ số (biên dưới)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-09",
+   "program": "test_booking",
+   "function": "is_valid_contact_phone",
+   "description": "dấu + và 7 chữ số",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-10",
+   "program": "test_booking",
+   "function": "is_valid_contact_phone",
+   "description": "dấu + và 8 chữ số",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-11",
+   "program": "test_booking",
+   "function": "is_valid_contact_phone",
+   "description": "20 chữ số (biên trên)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-12",
+   "program": "test_booking",
+   "function": "is_valid_contact_phone",
+   "description": "21 chữ số (trên biên trên)",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-13",
+   "program": "test_booking",
+   "function": "is_valid_contact_phone",
+   "description": "đủ dài nhưng có chữ",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-14",
+   "program": "test_booking",
+   "function": "is_valid_request",
+   "description": "mã chuyến đi 0 (dưới biên dưới)",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-15",
+   "program": "test_booking",
+   "function": "is_valid_request",
+   "description": "mã chuyến đi 1 (biên dưới)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-16",
+   "program": "test_booking",
+   "function": "is_valid_request",
+   "description": "mã chuyến về -1 (dưới biên dưới)",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-17",
+   "program": "test_booking",
+   "function": "is_valid_request",
+   "description": "chuyến về trùng chuyến đi",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-18",
+   "program": "test_booking",
+   "function": "is_valid_request",
+   "description": "0 khách (dưới biên dưới)",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-19",
+   "program": "test_booking",
+   "function": "is_valid_request",
+   "description": "1 khách (biên dưới)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-20",
+   "program": "test_booking",
+   "function": "is_valid_request",
+   "description": "2 khách",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-21",
+   "program": "test_booking",
+   "function": "is_valid_request",
+   "description": "8 khách",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-22",
+   "program": "test_booking",
+   "function": "is_valid_request",
+   "description": "9 khách (biên trên)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-23",
+   "program": "test_booking",
+   "function": "is_valid_request",
+   "description": "10 khách (trên biên trên)",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-24",
+   "program": "test_booking",
+   "function": "is_valid_request",
+   "description": "khách thứ hai sai dữ liệu",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-25",
+   "program": "test_booking",
+   "function": "is_valid_passenger",
+   "description": "danh xưng MR",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-26",
+   "program": "test_booking",
+   "function": "is_valid_passenger",
+   "description": "danh xưng MS",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-27",
+   "program": "test_booking",
+   "function": "is_valid_passenger",
+   "description": "danh xưng khác MR, MS",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-28",
+   "program": "test_booking",
+   "function": "is_valid_passenger",
+   "description": "họ tên rỗng (dưới biên dưới)",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-29",
+   "program": "test_booking",
+   "function": "is_valid_passenger",
+   "description": "họ tên 1 byte (biên dưới)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-30",
+   "program": "test_booking",
+   "function": "is_valid_passenger",
+   "description": "họ tên 150 byte (biên trên)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-31",
+   "program": "test_booking",
+   "function": "is_valid_passenger",
+   "description": "họ tên 151 byte (trên biên trên)",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-32",
+   "program": "test_booking",
+   "function": "is_valid_passenger",
+   "description": "số giấy tờ rỗng (dưới biên dưới)",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-33",
+   "program": "test_booking",
+   "function": "is_valid_passenger",
+   "description": "số giấy tờ 1 ký tự (biên dưới)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-34",
+   "program": "test_booking",
+   "function": "is_valid_passenger",
+   "description": "số giấy tờ 20 ký tự (biên trên)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-35",
+   "program": "test_booking",
+   "function": "is_valid_passenger",
+   "description": "số giấy tờ 21 ký tự (trên biên trên)",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-36",
+   "program": "test_booking",
+   "function": "is_valid_passenger",
+   "description": "số ghế 4 ký tự (biên trên), không có ghế này",
+   "expected": "STATUS_SEAT_UNAVAILABLE",
+   "expected_value": 220,
+   "actual_value": 220,
+   "ok": true
+  },
+  {
+   "id": "BK-37",
+   "program": "test_booking",
+   "function": "is_valid_passenger",
+   "description": "số ghế 5 ký tự (trên biên trên)",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-38",
+   "program": "test_booking",
+   "function": "is_valid_passenger",
+   "description": "số ghế chiều về 5 ký tự",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-39",
+   "program": "test_booking",
+   "function": "is_valid_passenger",
+   "description": "một chiều mà chọn ghế chiều về",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-40",
+   "program": "test_booking",
+   "function": "is_valid_birth_date",
+   "description": "31/12/1899 (dưới biên dưới)",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-41",
+   "program": "test_booking",
+   "function": "is_valid_birth_date",
+   "description": "01/01/1900 (biên dưới)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-42",
+   "program": "test_booking",
+   "function": "is_valid_birth_date",
+   "description": "hôm nay (biên trên)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-43",
+   "program": "test_booking",
+   "function": "is_valid_birth_date",
+   "description": "ngày mai (trên biên trên)",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-44",
+   "program": "test_booking",
+   "function": "is_valid_birth_date",
+   "description": "ngày không có thật",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-45",
+   "program": "test_booking",
+   "function": "load_legs",
+   "description": "không có chuyến đi",
+   "expected": "STATUS_FLIGHT_NOT_FOUND",
+   "expected_value": 210,
+   "actual_value": 210,
+   "ok": true
+  },
+  {
+   "id": "BK-46",
+   "program": "test_booking",
+   "function": "load_legs",
+   "description": "khứ hồi mà không có chuyến đi",
+   "expected": "STATUS_FLIGHT_NOT_FOUND",
+   "expected_value": 210,
+   "actual_value": 210,
+   "ok": true
+  },
+  {
+   "id": "BK-47",
+   "program": "test_booking",
+   "function": "load_legs",
+   "description": "không có chuyến về",
+   "expected": "STATUS_FLIGHT_NOT_FOUND",
+   "expected_value": 210,
+   "actual_value": 210,
+   "ok": true
+  },
+  {
+   "id": "BK-48",
+   "program": "test_booking",
+   "function": "load_legs",
+   "description": "chuyến về đi đúng lúc chuyến đi hạ cánh (biên)",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-49",
+   "program": "test_booking",
+   "function": "load_legs",
+   "description": "chuyến về đi sau khi hạ cánh 1 giây (trên biên)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-50",
+   "program": "test_booking",
+   "function": "booking_create",
+   "description": "khứ hồi một khách có 2 vé",
+   "expected": "2",
+   "expected_value": 2,
+   "actual_value": 2,
+   "ok": true
+  },
+  {
+   "id": "BK-51",
+   "program": "test_booking",
+   "function": "booking_create",
+   "description": "khứ hồi: tổng tiền bằng 2 lần giá vé",
+   "expected": "2 * PRICE",
+   "expected_value": 2000000,
+   "actual_value": 2000000,
+   "ok": true
+  },
+  {
+   "id": "BK-52",
+   "program": "test_booking",
+   "function": "booking_create",
+   "description": "ghế chiều về đúng ghế đã chọn",
+   "expected": "0",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-53",
+   "program": "test_booking",
+   "function": "booking_create",
+   "description": "khứ hồi hai khách",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-54",
+   "program": "test_booking",
+   "function": "booking_create",
+   "description": "khứ hồi hai khách có 4 vé",
+   "expected": "4",
+   "expected_value": 4,
+   "actual_value": 4,
+   "ok": true
+  },
+  {
+   "id": "BK-55",
+   "program": "test_booking",
+   "function": "load_legs",
+   "description": "chuyến về không đi từ nơi đến",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-56",
+   "program": "test_booking",
+   "function": "load_legs",
+   "description": "chuyến về không về nơi đi",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "BK-57",
+   "program": "test_booking",
+   "function": "hold_leg_seats",
+   "description": "một khách chọn ghế, một khách để tự động",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-58",
+   "program": "test_booking",
+   "function": "hold_leg_seats",
+   "description": "khách chọn 1A được 1A",
+   "expected": "0",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-59",
+   "program": "test_booking",
+   "function": "hold_leg_seats",
+   "description": "khách tự động được ghế kế tiếp 1B",
+   "expected": "0",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-60",
+   "program": "test_booking",
+   "function": "hold_leg_seats",
+   "description": "hai khách chọn cùng một ghế",
+   "expected": "STATUS_SEAT_UNAVAILABLE",
+   "expected_value": 220,
+   "actual_value": 220,
+   "ok": true
+  },
+  {
+   "id": "BK-61",
+   "program": "test_booking",
+   "function": "booking_create",
+   "description": "lỗi thì không giữ lại ghế nào",
+   "expected": "0",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-62",
+   "program": "test_booking",
+   "function": "hold_leg_seats",
+   "description": "9 khách nhưng chỉ còn 8 ghế",
+   "expected": "STATUS_NOT_ENOUGH_SEATS",
+   "expected_value": 221,
+   "actual_value": 221,
+   "ok": true
+  },
+  {
+   "id": "BK-63",
+   "program": "test_booking",
+   "function": "booking_create",
+   "description": "thiếu một ghế thì không giữ ghế nào",
+   "expected": "0",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-64",
+   "program": "test_booking",
+   "function": "hold_leg_seats",
+   "description": "8 khách và còn đúng 8 ghế (biên)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-65",
+   "program": "test_booking",
+   "function": "create_in_transaction",
+   "description": "chưa có đơn chờ thanh toán",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-66",
+   "program": "test_booking",
+   "function": "create_in_transaction",
+   "description": "đã có 1 đơn chờ (dưới biên)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-67",
+   "program": "test_booking",
+   "function": "create_in_transaction",
+   "description": "đã có 2 đơn chờ (biên)",
+   "expected": "STATUS_TOO_MANY_PENDING",
+   "expected_value": 222,
+   "actual_value": 222,
+   "ok": true
+  },
+  {
+   "id": "BK-68",
+   "program": "test_booking",
+   "function": "insert_booking",
+   "description": "mã đầu trùng, mã thứ hai thì không",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-69",
+   "program": "test_booking",
+   "function": "insert_booking",
+   "description": "5 lần liền sinh mã đặt chỗ trùng",
+   "expected": "STATUS_INTERNAL_ERROR",
+   "expected_value": 900,
+   "actual_value": 900,
+   "ok": true
+  },
+  {
+   "id": "BK-70",
+   "program": "test_booking",
+   "function": "make_booking_code",
+   "description": "OpenSSL không sinh được số ngẫu nhiên",
+   "expected": "STATUS_INTERNAL_ERROR",
+   "expected_value": 900,
+   "actual_value": 900,
+   "ok": true
+  },
+  {
+   "id": "BK-71",
+   "program": "test_booking",
+   "function": "create_in_transaction",
+   "description": "khứ hồi, không sinh được mã đặt chỗ",
+   "expected": "STATUS_INTERNAL_ERROR",
+   "expected_value": 900,
+   "actual_value": 900,
+   "ok": true
+  },
+  {
+   "id": "BK-72",
+   "program": "test_booking",
+   "function": "create_in_transaction",
+   "description": "database lỗi khi đếm đơn chờ",
+   "expected": "STATUS_INTERNAL_ERROR",
+   "expected_value": 900,
+   "actual_value": 900,
+   "ok": true
+  },
+  {
+   "id": "BK-73",
+   "program": "test_booking",
+   "function": "load_legs",
+   "description": "database lỗi khi đọc giá",
+   "expected": "STATUS_INTERNAL_ERROR",
+   "expected_value": 900,
+   "actual_value": 900,
+   "ok": true
+  },
+  {
+   "id": "BK-74",
+   "program": "test_booking",
+   "function": "insert_booking",
+   "description": "database lỗi khi thêm đặt chỗ",
+   "expected": "STATUS_INTERNAL_ERROR",
+   "expected_value": 900,
+   "actual_value": 900,
+   "ok": true
+  },
+  {
+   "id": "BK-75",
+   "program": "test_booking",
+   "function": "create_in_transaction",
+   "description": "database lỗi khi thêm khách",
+   "expected": "STATUS_INTERNAL_ERROR",
+   "expected_value": 900,
+   "actual_value": 900,
+   "ok": true
+  },
+  {
+   "id": "BK-76",
+   "program": "test_booking",
+   "function": "create_in_transaction",
+   "description": "database lỗi khi thêm đơn",
+   "expected": "STATUS_INTERNAL_ERROR",
+   "expected_value": 900,
+   "actual_value": 900,
+   "ok": true
+  },
+  {
+   "id": "BK-77",
+   "program": "test_booking",
+   "function": "create_in_transaction",
+   "description": "database lỗi khi thêm dòng hàng",
+   "expected": "STATUS_INTERNAL_ERROR",
+   "expected_value": 900,
+   "actual_value": 900,
+   "ok": true
+  },
+  {
+   "id": "BK-78",
+   "program": "test_booking",
+   "function": "booking_create",
+   "description": "lỗi giữa chừng thì không giữ lại ghế nào",
+   "expected": "0",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "BK-79",
+   "program": "test_booking",
+   "function": "booking_create",
+   "description": "không mở được transaction",
+   "expected": "STATUS_INTERNAL_ERROR",
+   "expected_value": 900,
+   "actual_value": 900,
+   "ok": true
+  },
+  {
+   "id": "CN-01",
+   "program": "test_cancel",
+   "function": "compute_cancel",
+   "description": "phổ thông, còn 24 giờ thiếu 1 giây (dưới biên)",
+   "expected": "STATUS_CANCEL_NOT_ALLOWED",
+   "expected_value": 241,
+   "actual_value": 241,
+   "ok": true
+  },
+  {
+   "id": "CN-02",
+   "program": "test_cancel",
+   "function": "compute_cancel",
+   "description": "phổ thông, còn đúng 24 giờ (biên)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "CN-03",
+   "program": "test_cancel",
+   "function": "compute_cancel",
+   "description": "phổ thông, còn đúng 3 giờ",
+   "expected": "STATUS_CANCEL_NOT_ALLOWED",
+   "expected_value": 241,
+   "actual_value": 241,
+   "ok": true
+  },
+  {
+   "id": "CN-04",
+   "program": "test_cancel",
+   "function": "compute_cancel",
+   "description": "thương gia, còn 24 giờ thiếu 1 giây",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "CN-05",
+   "program": "test_cancel",
+   "function": "compute_cancel",
+   "description": "thương gia, còn 3 giờ thiếu 1 giây (dưới biên)",
+   "expected": "STATUS_CANCEL_NOT_ALLOWED",
+   "expected_value": 241,
+   "actual_value": 241,
+   "ok": true
+  },
+  {
+   "id": "CN-06",
+   "program": "test_cancel",
+   "function": "compute_cancel",
+   "description": "thương gia, còn đúng 3 giờ (biên)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "CN-07",
+   "program": "test_cancel",
+   "function": "compute_cancel",
+   "description": "đúng giờ khởi hành",
+   "expected": "STATUS_CANCEL_NOT_ALLOWED",
+   "expected_value": 241,
+   "actual_value": 241,
+   "ok": true
+  },
+  {
+   "id": "CN-08",
+   "program": "test_cancel",
+   "function": "compute_cancel",
+   "description": "vé đã đổi sang vé khác",
+   "expected": "STATUS_TICKET_STATE_INVALID",
+   "expected_value": 245,
+   "actual_value": 245,
+   "ok": true
+  },
+  {
+   "id": "CN-09",
+   "program": "test_cancel",
+   "function": "compute_cancel",
+   "description": "phổ thông, giá kém phí 1 đồng",
+   "expected": "0",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "CN-10",
+   "program": "test_cancel",
+   "function": "compute_cancel",
+   "description": "phổ thông, giá bằng phí 500.000 (biên)",
+   "expected": "0",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "CN-11",
+   "program": "test_cancel",
+   "function": "compute_cancel",
+   "description": "phổ thông, giá hơn phí 1 đồng",
+   "expected": "1",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "CN-12",
+   "program": "test_cancel",
+   "function": "compute_cancel",
+   "description": "thương gia, giá kém phí 1 đồng",
+   "expected": "0",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "CN-13",
+   "program": "test_cancel",
+   "function": "compute_cancel",
+   "description": "thương gia, giá bằng phí 300.000 (biên)",
+   "expected": "0",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "CN-14",
+   "program": "test_cancel",
+   "function": "compute_cancel",
+   "description": "thương gia, giá hơn phí 1 đồng",
+   "expected": "1",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "CN-15",
+   "program": "test_cancel",
+   "function": "compute_cancel",
+   "description": "hãng hủy chuyến, còn 1 giây (biên)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "CN-16",
+   "program": "test_cancel",
+   "function": "compute_cancel",
+   "description": "hãng hủy chuyến: hoàn đủ tiền vé",
+   "expected": "PRICE",
+   "expected_value": 2000000,
+   "actual_value": 2000000,
+   "ok": true
+  },
+  {
+   "id": "CN-17",
+   "program": "test_cancel",
+   "function": "compute_cancel",
+   "description": "hãng hủy chuyến nhưng đã đến giờ khởi hành",
+   "expected": "STATUS_CANCEL_NOT_ALLOWED",
+   "expected_value": 241,
+   "actual_value": 241,
+   "ok": true
+  },
+  {
+   "id": "CN-18",
+   "program": "test_cancel",
+   "function": "flight_has_major_change",
+   "description": "trễ 3 giờ thiếu 1 giây (dưới biên)",
+   "expected": "STATUS_CANCEL_NOT_ALLOWED",
+   "expected_value": 241,
+   "actual_value": 241,
+   "ok": true
+  },
+  {
+   "id": "CN-19",
+   "program": "test_cancel",
+   "function": "flight_has_major_change",
+   "description": "trễ đúng 3 giờ (biên)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "AU-01",
+   "program": "test_auth",
+   "function": "is_valid_username",
+   "description": "rỗng",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "AU-02",
+   "program": "test_auth",
+   "function": "is_valid_username",
+   "description": "3 ký tự (dưới biên dưới)",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "AU-03",
+   "program": "test_auth",
+   "function": "is_valid_username",
+   "description": "4 ký tự (biên dưới)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "AU-04",
+   "program": "test_auth",
+   "function": "is_valid_username",
+   "description": "32 ký tự (biên trên)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "AU-05",
+   "program": "test_auth",
+   "function": "is_valid_username",
+   "description": "33 ký tự (trên biên trên)",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "AU-06",
+   "program": "test_auth",
+   "function": "is_valid_username",
+   "description": "các ký tự biên 0 9 A Z a z",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "AU-07",
+   "program": "test_auth",
+   "function": "is_valid_username",
+   "description": "ký tự / (ngay dưới '0')",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "AU-08",
+   "program": "test_auth",
+   "function": "is_valid_username",
+   "description": "ký tự : (ngay trên '9')",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "AU-09",
+   "program": "test_auth",
+   "function": "is_valid_username",
+   "description": "ký tự @ (ngay dưới 'A')",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "AU-10",
+   "program": "test_auth",
+   "function": "is_valid_username",
+   "description": "ký tự [ (ngay trên 'Z')",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "AU-11",
+   "program": "test_auth",
+   "function": "is_valid_username",
+   "description": "ký tự ` (ngay dưới 'a')",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "AU-12",
+   "program": "test_auth",
+   "function": "is_valid_username",
+   "description": "ký tự { (ngay trên 'z')",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "AU-13",
+   "program": "test_auth",
+   "function": "is_valid_username",
+   "description": "có dấu cách",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "AU-14",
+   "program": "test_auth",
+   "function": "check_new_password",
+   "description": "rỗng",
+   "expected": "STATUS_WEAK_PASSWORD",
+   "expected_value": 204,
+   "actual_value": 204,
+   "ok": true
+  },
+  {
+   "id": "AU-15",
+   "program": "test_auth",
+   "function": "check_new_password",
+   "description": "7 ký tự (dưới biên dưới)",
+   "expected": "STATUS_WEAK_PASSWORD",
+   "expected_value": 204,
+   "actual_value": 204,
+   "ok": true
+  },
+  {
+   "id": "AU-16",
+   "program": "test_auth",
+   "function": "check_new_password",
+   "description": "8 ký tự (biên dưới)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "AU-17",
+   "program": "test_auth",
+   "function": "check_new_password",
+   "description": "128 ký tự (biên trên)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "AU-18",
+   "program": "test_auth",
+   "function": "check_new_password",
+   "description": "129 ký tự (trên biên trên)",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "AU-19",
+   "program": "test_auth",
+   "function": "is_printable_password",
+   "description": "byte 0x20, dấu cách (dưới biên dưới)",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "AU-20",
+   "program": "test_auth",
+   "function": "is_printable_password",
+   "description": "byte 0x21 (biên dưới)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "AU-21",
+   "program": "test_auth",
+   "function": "is_printable_password",
+   "description": "byte 0x7E (biên trên)",
+   "expected": "STATUS_OK",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "AU-22",
+   "program": "test_auth",
+   "function": "is_printable_password",
+   "description": "byte 0x7F (trên biên trên)",
+   "expected": "STATUS_INVALID_VALUE",
+   "expected_value": 200,
+   "actual_value": 200,
+   "ok": true
+  },
+  {
+   "id": "AU-23",
+   "program": "test_auth",
+   "function": "auth_is_valid_email",
+   "description": "2 ký tự (dưới biên dưới)",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "AU-24",
+   "program": "test_auth",
+   "function": "auth_is_valid_email",
+   "description": "3 ký tự, phần sau @ không có dấu chấm",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "AU-25",
+   "program": "test_auth",
+   "function": "auth_is_valid_email",
+   "description": "email ngắn nhất hợp lệ",
+   "expected": "true",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "AU-26",
+   "program": "test_auth",
+   "function": "auth_is_valid_email",
+   "description": "254 byte (biên trên)",
+   "expected": "true",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "AU-27",
+   "program": "test_auth",
+   "function": "auth_is_valid_email",
+   "description": "255 byte (trên biên trên)",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "AU-28",
+   "program": "test_auth",
+   "function": "auth_is_valid_email",
+   "description": "không có @",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "AU-29",
+   "program": "test_auth",
+   "function": "auth_is_valid_email",
+   "description": "không có gì trước @",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "AU-30",
+   "program": "test_auth",
+   "function": "auth_is_valid_email",
+   "description": "hai dấu @",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "AU-31",
+   "program": "test_auth",
+   "function": "auth_is_valid_email",
+   "description": "dấu chấm ngay sau @",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "AU-32",
+   "program": "test_auth",
+   "function": "auth_is_valid_email",
+   "description": "không có gì sau dấu chấm",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "AU-33",
+   "program": "test_auth",
+   "function": "auth_is_valid_email",
+   "description": "có dấu cách",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "AU-34",
+   "program": "test_auth",
+   "function": "auth_is_valid_phone",
+   "description": "rỗng (được phép)",
+   "expected": "true",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "AU-35",
+   "program": "test_auth",
+   "function": "auth_is_valid_phone",
+   "description": "1 chữ số",
+   "expected": "true",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "AU-36",
+   "program": "test_auth",
+   "function": "auth_is_valid_phone",
+   "description": "19 chữ số (dưới biên trên)",
+   "expected": "true",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "AU-37",
+   "program": "test_auth",
+   "function": "auth_is_valid_phone",
+   "description": "20 chữ số (biên trên)",
+   "expected": "true",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "AU-38",
+   "program": "test_auth",
+   "function": "auth_is_valid_phone",
+   "description": "21 chữ số (trên biên trên)",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "AU-39",
+   "program": "test_auth",
+   "function": "auth_is_valid_phone",
+   "description": "chữ số 9 (biên trên của chữ số)",
+   "expected": "true",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "AU-40",
+   "program": "test_auth",
+   "function": "auth_is_valid_phone",
+   "description": "ký tự / (ngay dưới '0')",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "AU-41",
+   "program": "test_auth",
+   "function": "auth_is_valid_phone",
+   "description": "ký tự : (ngay trên '9')",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "AU-42",
+   "program": "test_auth",
+   "function": "auth_is_valid_phone",
+   "description": "dấu + ở đầu",
+   "expected": "true",
+   "expected_value": 1,
+   "actual_value": 1,
+   "ok": true
+  },
+  {
+   "id": "AU-43",
+   "program": "test_auth",
+   "function": "auth_is_valid_phone",
+   "description": "dấu + ở giữa",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  },
+  {
+   "id": "AU-44",
+   "program": "test_auth",
+   "function": "auth_is_valid_phone",
+   "description": "chỉ có dấu +",
+   "expected": "false",
+   "expected_value": 0,
+   "actual_value": 0,
+   "ok": true
+  }
+ ]
+}
