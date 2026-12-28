@@ -54,9 +54,8 @@ static status_t expire_one(sqlite3 *db, const due_order_t *due, int64_t now, boo
     expired->order_id = order_id;
     expired->ticket_count = 0;
     snprintf(expired->booking_code, sizeof(expired->booking_code), "%s", owner.booking_code);
-    snprintf(expired->message, sizeof(expired->message), "Đơn %lld (mã đặt chỗ %s) đã hết hạn thanh toán, ghế đã được nhả",
-             (long long)order_id, expired->booking_code);
-    status = notify_create(db, expired->user_id, "ORDER", expired->message, 0, now, &expired->notification_id);
+    booking_write_unpaid_message(&owner, false, expired->message, sizeof(expired->message));
+    status = notify_create(db, expired->user_id, "ORDER", expired->message, 0, 0, now, &expired->notification_id);
     if (status != STATUS_OK) return status;
 
     *became_expired = true;

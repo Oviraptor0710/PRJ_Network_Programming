@@ -2,6 +2,8 @@
 #include "booking_repo.h"
 #include "db.h"
 
+#define VIETNAM_UTC_OFFSET_SECONDS (7 * 3600)
+
 // ---------- Tạo đặt chỗ và đơn ----------
 
 status_t booking_repo_count_pending_orders(sqlite3 *db, int64_t user_id, int *count) {
@@ -246,15 +248,25 @@ status_t booking_repo_list_held_seats(sqlite3 *db, int64_t order_id, int64_t sea
 status_t booking_repo_get_order_owner(sqlite3 *db, int64_t order_id, order_owner_t *owner) {
     sqlite3_stmt *stmt = NULL;
     status_t status = db_prepare(db,
-        "SELECT b.user_id, b.code, b.contact_email FROM orders o JOIN bookings b ON b.id = o.booking_id "
+        "SELECT b.user_id, b.code, b.contact_email, "
+               "(SELECT ' ' || a1.city || ' → ' || a2.city || ', bay ' || strftime('%d/%m/%Y', f.depart_at + ?2, 'unixepoch') "
+                       "|| CASE WHEN (SELECT COUNT(DISTINCT flight_id) FROM order_items WHERE order_id = o.id) > 1 "
+                               "THEN ', khứ hồi' ELSE '' END "
+                "FROM order_items oi JOIN flights f ON f.id = oi.flight_id "
+                "JOIN airports a1 ON a1.code = f.origin JOIN airports a2 ON a2.code = f.destination "
+                "WHERE oi.order_id = o.id ORDER BY f.depart_at LIMIT 1), o.kind = 'CHANGE' "
+        "FROM orders o JOIN bookings b ON b.id = o.booking_id "
         "WHERE o.id = ?1", &stmt, "booking: get_order_owner");
     if (status != STATUS_OK) return status;
     sqlite3_bind_int64(stmt, 1, order_id);
+    sqlite3_bind_int(stmt, 2, VIETNAM_UTC_OFFSET_SECONDS);
     int rc = sqlite3_step(stmt);
     if (rc == SQLITE_ROW) {
         owner->user_id = sqlite3_column_int64(stmt, 0);
         db_copy_text(stmt, 1, owner->booking_code, sizeof(owner->booking_code));
         db_copy_text(stmt, 2, owner->contact_email, sizeof(owner->contact_email));
+        db_copy_text(stmt, 3, owner->trip, sizeof(owner->trip));
+        owner->is_change = sqlite3_column_int(stmt, 4) != 0;
     }
     else {
         status = rc == SQLITE_DONE ? STATUS_NOT_FOUND : db_step_failed(db, rc, "booking: get_order_owner");

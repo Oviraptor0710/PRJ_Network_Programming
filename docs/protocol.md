@@ -431,12 +431,12 @@ Trường hợp hãng hủy, đổi lịch hoặc hoãn chuyến từ 3 giờ tr
 
 | Lệnh | Phản hồi thành công |
 |---|---|
-| `NOTIFICATIONS\|<id>\|<chỉ chưa đọc 0/1>` | `101`, mỗi `ROW`: `<notification id>\|<ORDER/TICKET/FLIGHT/REFUND/ACCOUNT>\|<giờ tạo>\|<đã đọc 0/1>\|<nội dung>` |
+| `NOTIFICATIONS\|<id>\|<chỉ chưa đọc 0/1>` | `101`, mỗi `ROW`: `<notification id>\|<ORDER/TICKET/FLIGHT/REFUND/ACCOUNT>\|<giờ tạo>\|<đã đọc 0/1>\|<nội dung>\|[mã đặt chỗ]` |
 | `MARK_READ\|<id>\|<notification id>` | `100\|OK` |
 
 Cả hai lệnh cần phiên AUTHENTICATED.
 
-- **`NOTIFICATIONS`**: lấy danh sách thông báo của người dùng. `chỉ chưa đọc` = `1` thì chỉ trả thông báo chưa đọc, `0` thì trả tất cả. Loại thông báo cho biết nguồn: `ORDER` (đơn), `TICKET` (vé), `FLIGHT` (hãng đổi hoặc hủy chuyến), `REFUND` (hoàn tiền), `ACCOUNT` (tài khoản). Đây là kho lưu; tin `PUSH` (mục 8) chỉ là bản báo ngay lúc đang online của cùng thông báo.
+- **`NOTIFICATIONS`**: lấy danh sách thông báo của người dùng. `chỉ chưa đọc` = `1` thì chỉ trả thông báo chưa đọc, `0` thì trả tất cả. Loại thông báo cho biết nguồn: `ORDER` (đơn), `TICKET` (vé), `FLIGHT` (hãng đổi hoặc hủy chuyến), `REFUND` (hoàn tiền), `ACCOUNT` (tài khoản). Đây là kho lưu; tin `PUSH` (mục 8) chỉ là bản báo ngay lúc đang online của cùng thông báo. `mã đặt chỗ` là đặt chỗ liên quan để client mở thẳng tới đơn; để rỗng khi không có, hoặc khi người dùng có nhiều đặt chỗ trên chuyến bị đổi.
 - **`MARK_READ`**: đánh dấu một thông báo là đã đọc. Chỉ đánh dấu được thông báo của chính người dùng; thông báo không có hoặc của người khác nhận `250`. Đánh dấu lại tin đã đọc vẫn trả `100|OK`. `notification id` sai định dạng nhận `200`.
 
 Sau khi đăng nhập, client **NÊN** gọi `NOTIFICATIONS|<id>|1` để nhận các thông báo phát sinh lúc offline.
@@ -506,7 +506,7 @@ S: ROW|4|2|OUT|101|12B|1250000
 C: PAY|5|55
 S: RES|5|100|OK|https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_Amount=250000000&vnp_OrderInfo=Thanh%2520toan%2520don%252055&vnp_TxnRef=55-1797300100|1797301000
 S: PUSH|TICKET|K7Q2MX|55|2|301
-S: PUSH|ORDER|55|PAID|301|Đơn 55 (mã đặt chỗ K7Q2MX) đã thanh toán, đã cấp 2 vé
+S: PUSH|ORDER|55|PAID|301|Thanh toán thành công, đã cấp 2 vé Hà Nội → TP. Hồ Chí Minh, bay 16/12/2026 (mã đặt chỗ K7Q2MX)
 C: LIST_TICKETS|6|K7Q2MX
 S: RES|6|101|OK|2
 S: ROW|6|7380000000001|Nguyễn Văn An|VJ123|HAN|SGN|1797382800|12A|ECONOMY|ISSUED|1250000|1

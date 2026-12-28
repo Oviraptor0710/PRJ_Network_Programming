@@ -84,6 +84,7 @@ typedef struct {
     int64_t payment_amount;
     int64_t user_id;             // chủ giao dịch
     char ticket_no[TICKET_NUMBER_SIZE];   // rỗng khi hoàn cả giao dịch
+    char booking_code[BOOKING_CODE_SIZE];
 } refund_job_t;
 
 // Yêu cầu hoàn toàn bộ giao dịch, lý do LATE_PAYMENT.

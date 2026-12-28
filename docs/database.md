@@ -225,7 +225,7 @@ Hồ sơ trong `users` chỉ dùng để hiển thị và điền sẵn cho các
 | `user_id` | Người nhận | Khóa ngoại |
 | `kind` | `ORDER`, `TICKET`, `FLIGHT`, `REFUND`, `ACCOUNT` | Server đặt theo sự kiện |
 | `message` | Nội dung hiện cho người dùng | Server soạn |
-| `flight_id`, `ticket_id` | Chuyến hoặc vé liên quan; `NULL` nếu không có | Khóa ngoại |
+| `flight_id`, `ticket_id` | Chuyến hoặc vé liên quan; `NULL` nếu không có. Dùng để tìm `mã đặt chỗ` khi trả `NOTIFICATIONS` | Khóa ngoại |
 | `created_at` | Lúc tạo | Server |
 | `read_at` | Lúc đọc; `NULL` nghĩa là chưa đọc | Đặt khi `MARK_READ` |
 

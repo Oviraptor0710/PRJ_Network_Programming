@@ -157,7 +157,7 @@ status_t payment_repo_list_requested_refunds(sqlite3 *db, int64_t retry_before, 
     sqlite3_stmt *stmt = NULL;
     status_t status = db_prepare(db,
         "SELECT r.id, r.ticket_id, r.amount, p.txn_ref, p.vnp_transaction_no, p.created_at, p.amount, "
-               "b.user_id, t.ticket_no "
+               "b.user_id, t.ticket_no, b.code "
         "FROM refunds r "
         "JOIN payments p ON p.id = r.payment_id "
         "JOIN orders o ON o.id = p.order_id "
@@ -182,6 +182,7 @@ status_t payment_repo_list_requested_refunds(sqlite3 *db, int64_t retry_before, 
         job->payment_amount = sqlite3_column_int64(stmt, 6);
         job->user_id = sqlite3_column_int64(stmt, 7);
         db_copy_text(stmt, 8, job->ticket_no, sizeof(job->ticket_no));
+        db_copy_text(stmt, 9, job->booking_code, sizeof(job->booking_code));
     }
     if (rc != SQLITE_ROW && rc != SQLITE_DONE) status = db_step_failed(db, rc, "payment: list_requested_refunds");
     sqlite3_finalize(stmt);

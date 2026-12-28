@@ -147,10 +147,10 @@ static status_t finish(sqlite3 *db, const refund_job_t *job, bool is_success, co
     }
     else {
         snprintf(message, sizeof(message), is_success
-                 ? "Giao dịch %s đã được hoàn %lld đ do thanh toán đến sau khi đơn hết hạn"
-                 : "Yêu cầu hoàn tiền giao dịch %s (%lld đ) bị VNPAY từ chối", job->txn_ref, (long long)job->amount);
+                 ? "Giao dịch %s (mã đặt chỗ %s) đã được hoàn %lld đ do thanh toán đến sau khi đơn hết hạn"
+                 : "Yêu cầu hoàn tiền giao dịch %s (mã đặt chỗ %s, %lld đ) bị VNPAY từ chối", job->txn_ref, job->booking_code, (long long)job->amount);
     }
-    return notify_create(db, job->user_id, "REFUND", message, 0, now, notification_id);
+    return notify_create(db, job->user_id, "REFUND", message, 0, job->ticket_id, now, notification_id);
 }
 
 // ---------- Việc nền ----------

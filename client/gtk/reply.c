@@ -174,11 +174,12 @@ const char *change_order_id(const cc_response_t *response) {
 
 // ---------- Thông báo ----------
 
-// <notification id>|<loại>|<giờ tạo>|<đã đọc 0/1>|<nội dung>
+// <notification id>|<loại>|<giờ tạo>|<đã đọc 0/1>|<nội dung>|[mã đặt chỗ]
 void notification_from_row(const cc_response_t *response, size_t row, notification_row_t *notification) {
     COPY(notification->id, cc_row_field(response, row, 0));
     COPY(notification->kind, cc_row_field(response, row, 1));
     notification->created_at = to_number(cc_row_field(response, row, 2));
     notification->is_unread = strcmp(cc_row_field(response, row, 3), "1") != 0;
     COPY(notification->message, cc_row_field(response, row, 4));
+    COPY(notification->booking_code, cc_row_field(response, row, 5));
 }

@@ -233,7 +233,7 @@ static void test_cancel_and_change(void) {
 }
 
 static void test_notifications(void) {
-    cc_response_t response = make_response("RES|11|101|OK|1", "ROW|11|31|FLIGHT|1797300000|0|Chuyến VJ123 bị trễ");
+    cc_response_t response = make_response("RES|11|101|OK|1", "ROW|11|31|FLIGHT|1797300000|0|Chuyến VJ123 bị trễ|K7Q2MX");
     notification_row_t notification;
     notification_from_row(&response, 0, &notification);
     check_text("NOTIFICATIONS id", notification.id, "31");
@@ -241,6 +241,7 @@ static void test_notifications(void) {
     check_number("NOTIFICATIONS created", notification.created_at, 1797300000);
     check_true("NOTIFICATIONS unread", notification.is_unread);
     check_text("NOTIFICATIONS message", notification.message, "Chuyến VJ123 bị trễ");
+    check_text("NOTIFICATIONS booking code", notification.booking_code, "K7Q2MX");
     cc_response_free(&response);
 }
 
