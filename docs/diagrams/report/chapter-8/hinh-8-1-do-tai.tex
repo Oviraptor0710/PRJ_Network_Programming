@@ -1,0 +1,29 @@
+% Hình 8.1. Số liệu: docs/load-test-results/result-20261229-000748.json, trung vị của ba lần đo. Biên dịch bằng XeLaTeX.
+\documentclass[border=2pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{Arial}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepgfplotslibrary{groupplots}
+\definecolor{doc}{HTML}{2F6DB5}
+\definecolor{ghi}{HTML}{C0392B}
+\definecolor{luong}{HTML}{1E7F5C}
+\begin{document}
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1,horizontal sep=1.7cm},width=7.6cm,height=5.9cm,
+  xmin=0,xmax=2100,xtick={64,500,1000,2000},xticklabels={64,500,1000,2000},xlabel={Số client},
+  tick label style={font=\fontsize{8}{9}\selectfont},label style={font=\fontsize{8.5}{10}\selectfont},
+  title style={font=\bfseries\fontsize{9.5}{11}\selectfont},grid=major,grid style={black!12},axis line style={black!60},
+  every axis plot/.append style={line width=0.9pt,mark size=1.5pt}]
+\nextgroupplot[title={(a) Độ trễ},ymode=log,ymin=0.3,ymax=20000,ylabel={Độ trễ (ms, thang log)},
+  legend style={font=\fontsize{7.5}{9}\selectfont,draw=black!25,at={(0.97,0.5)},anchor=east},legend cell align=left]
+\addplot[doc,mark=*] coordinates {(64,1.1)(200,1.0)(500,0.9)(700,0.9)(1000,1.1)(2000,0.9)};
+\addplot[doc!70,dashed,mark=o,mark options={solid}] coordinates {(64,0.7)(200,0.6)(500,0.6)(700,0.6)(1000,0.6)(2000,0.5)};
+\addplot[ghi,mark=square*] coordinates {(64,11.1)(200,12.2)(500,59.2)(700,732.6)(1000,5007.8)(2000,5006.7)};
+\addplot[ghi!70,dashed,mark=square,mark options={solid}] coordinates {(64,3.6)(200,3.2)(500,5.8)(700,11.0)(1000,1439.9)(2000,3138.7)};
+\legend{SEARCH p95,SEARCH p50,BOOK p95,BOOK p50}
+\nextgroupplot[title={(b) Thông lượng},ymin=0,ymax=1100,ytick={0,500,1000},yticklabels={0,500,1000},ylabel={Yêu cầu thành công/giây}]
+\addplot[luong,mark=*] coordinates {(64,68.5)(200,217.7)(500,541.1)(700,735.5)(1000,649.7)(2000,997.5)};
+\end{groupplot}
+\end{tikzpicture}
+\end{document}
