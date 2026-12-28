@@ -401,7 +401,8 @@ void payment_render_return(const char *query, http_response_t *response) {
     free(parameters);
 }
 
-void payment_http_handler(const char *path, const char *query, http_response_t *response) {
+// Khai báo ở server/core/http.h, http.c gọi: /vnpay/ipn, /vnpay/return, còn lại 404.
+void handle_http_request(const char *path, const char *query, http_response_t *response) {
     if (strcmp(path, "/vnpay/ipn") == 0) {
         payment_handle_ipn(query, response);
     }

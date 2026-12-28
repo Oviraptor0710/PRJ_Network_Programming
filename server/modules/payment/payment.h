@@ -83,9 +83,6 @@ void payment_handle_ipn(const char *query, http_response_t *response);
 // VNPAY báo thành công thì đơn PENDING_PAYMENT sang VERIFYING, để việc nền hỏi querydr ngay thay vì chờ hết hạn giữ ghế.
 void payment_render_return(const char *query, http_response_t *response);
 
-// Định tuyến cho server/core/http.c: /vnpay/ipn, /vnpay/return, còn lại 404.
-void payment_http_handler(const char *path, const char *query, http_response_t *response);
-
 // ---------- Hoàn tiền (docs/business-rules.md mục 4.4, 5) ----------
 
 // Việc nền, đăng ký với scheduler: gửi các yêu cầu hoàn tiền REQUESTED sang API refund của VNPAY. Kết quả rõ ràng

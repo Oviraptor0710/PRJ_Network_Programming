@@ -59,7 +59,7 @@ static void make_query(char *out, size_t size, const char *tmn_code, const char 
 
 static void call_ipn(const char *query, char *rsp_code) {
     http_response_t *response = malloc(sizeof(*response));
-    payment_http_handler("/vnpay/ipn", query, response);
+    handle_http_request("/vnpay/ipn", query, response);
     check_int("IPN trả HTTP 200", response->status, 200);
     check_true("IPN trả JSON", strstr(response->content_type, "json") != NULL);
     const char *key = strstr(response->body, "\"RspCode\":\"");
@@ -178,17 +178,17 @@ static void test_return(void) {
     long long paid_before = query_int("SELECT COUNT(*) FROM orders WHERE status = 'PAID'");
 
     make_query(query, sizeof(query), TMN_CODE, "9-1", "100000000", "00", "00", false);
-    payment_http_handler("/vnpay/return", query, response);
+    handle_http_request("/vnpay/return", query, response);
     check_int("Return: HTTP 200", response->status, 200);
     check_true("Return: là HTML", strstr(response->content_type, "text/html") != NULL);
     check_true("Return: báo đã nhận thanh toán", strstr(response->body, "Đã nhận thanh toán") != NULL);
 
     make_query(query, sizeof(query), TMN_CODE, "9-1", "100000000", "24", "02", false);
-    payment_http_handler("/vnpay/return", query, response);
+    handle_http_request("/vnpay/return", query, response);
     check_true("Return: báo chưa hoàn tất", strstr(response->body, "chưa hoàn tất") != NULL);
 
     make_query(query, sizeof(query), TMN_CODE, "9-1", "100000000", "00", "00", true);
-    payment_http_handler("/vnpay/return", query, response);
+    handle_http_request("/vnpay/return", query, response);
     check_true("Return: sai chữ ký không tin kết quả", strstr(response->body, "Không xác minh") != NULL);
 
     check_int("Return không đổi trạng thái đơn", query_int("SELECT COUNT(*) FROM orders WHERE status = 'PAID'"), paid_before);
@@ -196,13 +196,13 @@ static void test_return(void) {
     // Return hợp lệ và thành công: PENDING_PAYMENT -> VERIFYING, không cấp vé; các trường hợp khác giữ nguyên
     fixture_add_order(db_get(), 5, "PENDING_PAYMENT", "HELD", "PENDING");
     make_query(query, sizeof(query), TMN_CODE, "5-1700000000", "100000000", "00", "00", true);
-    payment_http_handler("/vnpay/return", query, response);
+    handle_http_request("/vnpay/return", query, response);
     check_order("Return sai chữ ký", 5, "PENDING_PAYMENT", "HELD", "PENDING");
     make_query(query, sizeof(query), TMN_CODE, "5-1700000000", "100000000", "24", "02", false);
-    payment_http_handler("/vnpay/return", query, response);
+    handle_http_request("/vnpay/return", query, response);
     check_order("Return báo hủy", 5, "PENDING_PAYMENT", "HELD", "PENDING");
     make_query(query, sizeof(query), TMN_CODE, "5-1700000000", "100000000", "00", "00", false);
-    payment_http_handler("/vnpay/return", query, response);
+    handle_http_request("/vnpay/return", query, response);
     check_order("Return thành công", 5, "VERIFYING", "HELD", "PENDING");
     check_true("Return thành công: tự tải lại để chờ", strstr(response->body, "http-equiv=\"refresh\"") != NULL);
     check_true("Return thành công: trang đủ, không bị cắt", strstr(response->body, "</html>") != NULL);
@@ -210,13 +210,13 @@ static void test_return(void) {
     check_true("Return thành công: có hạn xác minh", query_int("SELECT verify_deadline FROM orders WHERE id = 5") > 0);
     check_ipn("sau Return", query, "00");
     check_order("IPN sau Return", 5, "PAID", "SOLD", "SUCCESS");
-    payment_http_handler("/vnpay/return", query, response);
+    handle_http_request("/vnpay/return", query, response);
     check_order("Return sau khi đã PAID", 5, "PAID", "SOLD", "SUCCESS");
     check_true("Return sau khi đã PAID: báo thành công", strstr(response->body, "Thanh toán thành công") != NULL);
     check_true("Return sau khi đã PAID: có số tiền", strstr(response->body, "1.000.000 đ") != NULL);
     check_true("Return sau khi đã PAID: thôi tự tải lại", strstr(response->body, "http-equiv=\"refresh\"") == NULL);
 
-    payment_http_handler("/khong/co", "", response);
+    handle_http_request("/khong/co", "", response);
     check_int("đường dẫn lạ: 404", response->status, 404);
     free(response);
 }

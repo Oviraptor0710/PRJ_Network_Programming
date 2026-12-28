@@ -51,7 +51,7 @@ int main(int argc, char *argv[]) {
         return 1;
     }
     // Cổng HTTP cho IPN và Return URL của VNPAY (HTTP_PORT, mặc định 8080; 0 để tắt)
-    if (http_start(config_http_port(), payment_http_handler) == -1) {
+    if (http_start(config_http_port()) == -1) {
         fprintf(stderr, "Khong mo duoc cong HTTP %d cho IPN/Return\n", config_http_port());
         return 1;
     }

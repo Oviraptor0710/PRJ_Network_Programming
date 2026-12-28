@@ -18,16 +18,6 @@
 #define PATH_SIZE 256
 #define QUERY_SIZE 4096
 
-typedef struct {
-    int listener;
-    http_handler_t handler;
-} acceptor_t;
-
-typedef struct {
-    int socket;
-    http_handler_t handler;
-} request_arg_t;
-
 static int active_requests = 0;
 static pthread_mutex_t active_requests_mutex = PTHREAD_MUTEX_INITIALIZER;
 
@@ -121,10 +111,8 @@ static ssize_t read_request_head(int socket, char *buffer, size_t size) {
 }
 
 static void *request_thread(void *arg) {
-    request_arg_t *request = arg;
-    int client = request->socket;
-    http_handler_t handler = request->handler;
-    free(request);
+    int client = *(int *)arg;
+    free(arg);
 
     struct timeval timeout = { .tv_sec = RECEIVE_TIMEOUT_SECONDS, .tv_usec = 0 };
     setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
@@ -153,7 +141,7 @@ static void *request_thread(void *arg) {
                 response->content_type = "text/plain";
                 snprintf(response->body, sizeof(response->body), "Not found");
                 log_info("http: GET %s", path);
-                handler(path, query, response);
+                handle_http_request(path, query, response);
                 send_response(client, response->status, response->content_type, response->body);
                 free(response);
             }
@@ -165,10 +153,8 @@ static void *request_thread(void *arg) {
 }
 
 static void *accept_thread(void *arg) {
-    acceptor_t *acceptor = arg;
-    int listener = acceptor->listener;
-    http_handler_t handler = acceptor->handler;
-    free(acceptor);
+    int listener = *(int *)arg;
+    free(arg);
 
     while (1) {
         int client = accept(listener, NULL, NULL);
@@ -181,18 +167,17 @@ static void *accept_thread(void *arg) {
             close(client);
             continue;
         }
-        request_arg_t *request = malloc(sizeof(*request));
-        if (request == NULL) {
+        int *client_arg = malloc(sizeof(int));
+        if (client_arg == NULL) {
             release_slot();
             close(client);
             continue;
         }
-        request->socket = client;
-        request->handler = handler;
+        *client_arg = client;
 
         pthread_t thread;
-        if (pthread_create(&thread, NULL, request_thread, request) != 0) {
-            free(request);
+        if (pthread_create(&thread, NULL, request_thread, client_arg) != 0) {
+            free(client_arg);
             release_slot();
             close(client);
             continue;
@@ -202,7 +187,7 @@ static void *accept_thread(void *arg) {
     return NULL;
 }
 
-int http_start(int port, http_handler_t handler) {
+int http_start(int port) {
     if (port == 0) return 0;
 
     int listener = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
@@ -224,16 +209,15 @@ int http_start(int port, http_handler_t handler) {
         return -1;
     }
 
-    acceptor_t *acceptor = malloc(sizeof(*acceptor));
-    if (acceptor == NULL) {
+    int *listener_arg = malloc(sizeof(int));
+    if (listener_arg == NULL) {
         close(listener);
         return -1;
     }
-    acceptor->listener = listener;
-    acceptor->handler = handler;
+    *listener_arg = listener;
     pthread_t thread;
-    if (pthread_create(&thread, NULL, accept_thread, acceptor) != 0) {
-        free(acceptor);
+    if (pthread_create(&thread, NULL, accept_thread, listener_arg) != 0) {
+        free(listener_arg);
         close(listener);
         return -1;
     }
