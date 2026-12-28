@@ -10,28 +10,17 @@ static int profile_serial;
 
 static void fill_profile_form(void) {
     gtk_entry_set_text(GTK_ENTRY(username_entry), app.username);
-    gtk_entry_set_text(GTK_ENTRY(email_entry), app.email);
-    gtk_entry_set_text(GTK_ENTRY(phone_entry), app.phone);
-    gtk_combo_box_set_active_id(GTK_COMBO_BOX(title_combo), app.title);
-    gtk_entry_set_text(GTK_ENTRY(name_entry), app.full_name);
-    birth_picker_set_iso(birth_entry, app.birth_date);
-    gtk_entry_set_text(GTK_ENTRY(id_entry), app.identity_number);
-}
-
-static void remember_profile(const profile_t *profile) {
-    g_strlcpy(app.email, profile->email, sizeof(app.email));
-    g_strlcpy(app.phone, profile->phone, sizeof(app.phone));
-    g_strlcpy(app.title, profile->title, sizeof(app.title));
-    g_strlcpy(app.full_name, profile->full_name, sizeof(app.full_name));
-    g_strlcpy(app.birth_date, profile->birth_date, sizeof(app.birth_date));
-    g_strlcpy(app.identity_number, profile->identity_number, sizeof(app.identity_number));
+    gtk_entry_set_text(GTK_ENTRY(email_entry), app.profile.email);
+    gtk_entry_set_text(GTK_ENTRY(phone_entry), app.profile.phone);
+    gtk_combo_box_set_active_id(GTK_COMBO_BOX(title_combo), app.profile.title);
+    gtk_entry_set_text(GTK_ENTRY(name_entry), app.profile.full_name);
+    birth_picker_set_iso(birth_entry, app.profile.birth_date);
+    gtk_entry_set_text(GTK_ENTRY(id_entry), app.profile.identity_number);
 }
 
 static void profile_loaded(const cc_response_t *response, gpointer data) {
     if (GPOINTER_TO_INT(data) != profile_serial || report_error(response)) return;
-    profile_t profile;
-    profile_from_reply(response, &profile);
-    remember_profile(&profile);
+    profile_from_reply(response, &app.profile);
     fill_profile_form();
 }
 
@@ -52,7 +41,7 @@ static void update_profile_done(const cc_response_t *response, gpointer data) {
     profile_t *draft = data;
     gtk_widget_set_sensitive(save_button, TRUE);
     if (!report_error(response)) {
-        remember_profile(draft);
+        app.profile = *draft;
         show_toast("Đã cập nhật hồ sơ tài khoản", false);
     }
     g_free(draft);

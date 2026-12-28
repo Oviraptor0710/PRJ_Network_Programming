@@ -21,8 +21,7 @@ typedef struct {
     bool is_reconnecting;          // đang chạy cc_reconnect trên luồng phụ
     int running_requests;          // số yêu cầu và lần kết nối đang chạy trên luồng phụ
     char username[64];             // rỗng khi chưa đăng nhập
-    char email[256], phone[32];    // của tài khoản, để điền sẵn khi đặt vé; phone có thể rỗng
-    char title[TITLE_SIZE], full_name[FULL_NAME_SIZE], birth_date[DATE_SIZE], identity_number[IDENTITY_NUMBER_SIZE];
+    profile_t profile;             // của tài khoản, để điền sẵn khi đặt vé; trừ email, trường nào cũng có thể rỗng
 
     // Đăng nhập
     GtkWidget *host_entry, *port_entry, *user_entry, *password_entry;

@@ -90,8 +90,8 @@ static void apply_session(const cc_response_t *response) {
     session_from_reply(response, &session);
     g_strlcpy(app.username, session.username, sizeof(app.username));
     app.is_admin = session.is_admin;
-    g_strlcpy(app.email, session.email, sizeof(app.email));
-    g_strlcpy(app.phone, session.phone, sizeof(app.phone));
+    g_strlcpy(app.profile.email, session.email, sizeof(app.profile.email));
+    g_strlcpy(app.profile.phone, session.phone, sizeof(app.profile.phone));
     gtk_label_set_text(GTK_LABEL(user_label), app.username);
     gtk_widget_set_visible(nav_buttons[3], app.is_admin);   // mục "Quản trị"
 }
@@ -111,12 +111,7 @@ void enter_session(const cc_response_t *login) {
 
 static void leave_session(void) {
     app.username[0] = '\0';
-    app.email[0] = '\0';
-    app.phone[0] = '\0';
-    app.title[0] = '\0';
-    app.full_name[0] = '\0';
-    app.birth_date[0] = '\0';
-    app.identity_number[0] = '\0';
+    memset(&app.profile, 0, sizeof(app.profile));
     app.is_admin = false;
     gtk_revealer_set_reveal_child(GTK_REVEALER(banner), FALSE);
     gtk_widget_set_sensitive(content, TRUE);
