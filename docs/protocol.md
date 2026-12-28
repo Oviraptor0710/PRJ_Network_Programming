@@ -245,7 +245,7 @@ Server **KHÔNG ĐƯỢC** đóng kết nối vì lỗi 2xx, 3xx hay 9xx; client
 | **Lỗi hệ thống** | | |
 | 900 | `INTERNAL_ERROR` | Lỗi không lường trước (chi tiết chỉ ghi vào log server) |
 | 901 | `DATABASE_BUSY` | SQLite bận quá `busy_timeout` |
-| 902 | `GATEWAY_UNAVAILABLE` | Server chưa cấu hình VNPAY hoặc không gọi được; chưa cấu hình SMTP khi `VERIFY_EMAIL`, `FORGOT_PASSWORD` |
+| 902 | `GATEWAY_UNAVAILABLE` | Server chưa cấu hình VNPAY khi `PAY`, hoặc chưa cấu hình SMTP khi `VERIFY_EMAIL`, `FORGOT_PASSWORD` |
 | 903 | `SERVER_FULL` | Đã đủ số client tối đa; server gửi mã này rồi đóng kết nối |
 
 Một lỗi chỉ có một mã. Nếu một yêu cầu sai nhiều chỗ, server báo lỗi đầu tiên theo thứ tự: 3xx (cú pháp, phiên, quyền) → 2xx (nghiệp vụ).
@@ -505,8 +505,8 @@ S: ROW|4|1|OUT|101|12A|1250000
 S: ROW|4|2|OUT|101|12B|1250000
 C: PAY|5|55
 S: RES|5|100|OK|https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_Amount=250000000&vnp_OrderInfo=Thanh%2520toan%2520don%252055&vnp_TxnRef=55-1797300100|1797301000
-S: PUSH|ORDER|55|PAID|301|Đơn 55 đã thanh toán
-S: PUSH|TICKET|K7Q2MX|55|2|302
+S: PUSH|TICKET|K7Q2MX|55|2|301
+S: PUSH|ORDER|55|PAID|301|Đơn 55 (mã đặt chỗ K7Q2MX) đã thanh toán, đã cấp 2 vé
 C: LIST_TICKETS|6|K7Q2MX
 S: RES|6|101|OK|2
 S: ROW|6|7380000000001|Nguyễn Văn An|VJ123|HAN|SGN|1797382800|12A|ECONOMY|ISSUED|1250000
