@@ -72,9 +72,17 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e-hold-expired" edge="1" parent="1" source="hold" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontFamily=Arial;fontSize=15;strokeColor=#B85450;fontColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="expired" value="hết 15 phút mà khách chưa mở link thanh toán">
+        <mxCell id="e-hold-expired" edge="1" parent="1" source="hold" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontFamily=Arial;fontSize=15;strokeColor=#B85450;fontColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="expired" value="hết 15 phút,&lt;br&gt;hoặc khách tự hủy">
           <mxGeometry relative="1" as="geometry">
             <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-pending-expired" edge="1" parent="1" source="pending" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontFamily=Arial;fontSize=15;strokeColor=#B85450;fontColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;labelBackgroundColor=#FFFFFF;exitX=0.12;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="expired" value="khách tự hủy">
+          <mxGeometry relative="1" x="0.4" as="geometry">
+            <mxPoint x="2" y="-14" as="offset" />
+            <Array as="points">
+              <mxPoint x="353" y="372" />
+            </Array>
           </mxGeometry>
         </mxCell>
         <mxCell id="e-ver-expired" edge="1" parent="1" source="verifying" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontFamily=Arial;fontSize=15;strokeColor=#B85450;fontColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;labelBackgroundColor=#FFFFFF;exitX=0.9;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="expired" value="hết hạn thanh toán và VNPAY báo không có giao dịch,&lt;br&gt;hoặc hết thêm 15 phút mà không có kết quả">

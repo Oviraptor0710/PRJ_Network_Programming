@@ -3,7 +3,7 @@
 \newcommand{\truongrong}[1]{[\textit{#1}]}            % trường được để rỗng
 
 \section*{Phụ lục D. Cú pháp các lệnh của giao thức}\addcontentsline{toc}{section}{Phụ lục D. Cú pháp các lệnh của giao thức}
-Phụ lục này liệt kê cú pháp yêu cầu và phản hồi thành công của 30 lệnh đã giới thiệu ở \muc{sec:lenh}.
+Phụ lục này liệt kê cú pháp yêu cầu và phản hồi thành công của 31 lệnh đã giới thiệu ở \muc{sec:lenh}.
 
 \subsection*{Quy ước}
 
@@ -166,7 +166,7 @@ Cả ba lệnh dùng được khi chưa đăng nhập.
 
 \subsection*{Nhóm lệnh đặt vé}
 
-Cả năm lệnh cần đăng nhập và chỉ làm việc với đơn, đặt chỗ của chính người dùng.
+Cả sáu lệnh cần đăng nhập và chỉ làm việc với đơn, đặt chỗ của chính người dùng.
 
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.38\linewidth}>{\centering\arraybackslash}p{0.09\linewidth}>{\raggedright\arraybackslash}p{0.45\linewidth}@{}}
   \caption{Cú pháp nhóm lệnh đặt vé}\label{tab:cu-phap-dat-ve}\\
@@ -185,6 +185,8 @@ Cả năm lệnh cần đăng nhập và chỉ làm việc với đơn, đặt c
   \code{PAY}\vach \truong{request id}\vach \truong{order id} & 3 & \code{100}\vach \code{OK}\vach \truong{link thanh toán}\vach \truong{hạn của link} \\
   \addlinespace
   \code{ORDER}\vach \truong{request id}\vach \truong{order id} & 3 & \code{100}\vach \code{OK}\vach \truong{order id}\vach \truong{loại đơn}\vach \truong{trạng thái đơn}\vach \truong{số tiền}\vach \truong{hạn giữ ghế}\vach \truong{mã đặt chỗ} \\
+  \addlinespace
+  \code{CANCEL\_ORDER}\vach \truong{request id}\vach \truong{order id} & 3 & \code{100}\vach \code{OK} \\
   \addlinespace
   \code{BOOKINGS}\vach \truong{request id} & 2 & \code{101}, mỗi dòng một đặt chỗ: \truong{mã đặt chỗ}\vach \code{ONE\_WAY} hoặc \code{ROUND\_TRIP}\vach \truong{ngày tạo}\vach \truong{sân bay đi}\vach \truong{sân bay đến}\vach \truong{giờ đi chặng đầu}\vach \truong{trạng thái đơn gần nhất}\vach \truongrong{order id chờ trả}\vach \truongrong{số tiền}\vach \truongrong{hạn giữ ghế}\vach \truong{email liên hệ}\vach \truongrong{điện thoại liên hệ}\vach \truong{số lượng vé}\vach \truong{số lượng vé đã hủy} \\
   \addlinespace
@@ -207,7 +209,7 @@ Cả sáu lệnh cần đăng nhập và chỉ làm việc với vé của chín
   \endhead
   \bottomrule
   \endlastfoot
-  \code{LIST\_TICKETS}\vach \truong{request id}\vach \truong{mã đặt chỗ} & 3 & \code{101}, mỗi dòng một vé: \truong{số vé}\vach \truong{họ tên}\vach \truong{số hiệu}\vach \truong{sân bay đi}\vach \truong{sân bay đến}\vach \truong{giờ đi}\vach \truong{số ghế}\vach \truong{hạng}\vach \truong{trạng thái vé}\vach \truong{giá} \\
+  \code{LIST\_TICKETS}\vach \truong{request id}\vach \truong{mã đặt chỗ} & 3 & \code{101}, mỗi dòng một vé: \truong{số vé}\vach \truong{họ tên}\vach \truong{số hiệu}\vach \truong{sân bay đi}\vach \truong{sân bay đến}\vach \truong{giờ đi}\vach \truong{số ghế}\vach \truong{hạng}\vach \truong{trạng thái vé}\vach \truong{giá}\vach \truong{hủy được: 0 hoặc 1} \\
   \addlinespace
   \code{TICKET\_DETAIL}\vach \truong{request id}\vach \truong{số vé} & 3 & \code{100}\vach \code{OK}\vach \truong{số vé}\vach \truong{mã đặt chỗ}\vach \truong{họ tên}\vach \truong{số giấy tờ}\vach \truong{tên hãng}\vach \truong{số hiệu}\vach \truong{sân bay đi}\vach \truong{sân bay đến}\vach \truong{giờ đi}\vach \truong{giờ đến}\vach \truong{số ghế}\vach \truong{hạng}\vach \truong{giá}\vach \truong{trạng thái vé}\vach \truong{giờ cấp} \\
   \addlinespace
@@ -236,7 +238,7 @@ Cả hai lệnh cần đăng nhập.
   \endhead
   \bottomrule
   \endlastfoot
-  \code{NOTIFICATIONS}\vach \truong{request id}\vach \truong{chỉ chưa đọc} & 3 & \code{101}, mỗi dòng một thông báo: \truong{notification id}\vach \truong{loại thông báo}\vach \truong{giờ tạo}\vach \truong{đã đọc}\vach \truong{nội dung} \\
+  \code{NOTIFICATIONS}\vach \truong{request id}\vach \truong{chỉ chưa đọc} & 3 & \code{101}, mỗi dòng một thông báo: \truong{notification id}\vach \truong{loại thông báo}\vach \truong{giờ tạo}\vach \truong{đã đọc}\vach \truong{nội dung}\vach \truong{mã đặt chỗ} \\
   \addlinespace
   \code{MARK\_READ}\vach \truong{request id}\vach \truong{notification id} & 3 & \code{100}\vach \code{OK} \\
 \end{longtable}

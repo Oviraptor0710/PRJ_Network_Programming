@@ -16,7 +16,7 @@
 
 // Mỗi đơn giữ đúng một ghế cùng số thứ tự (đơn n giữ ghế n, dòng hàng n)
 enum { VERIFYING_PAID = 1, PENDING_PAID = 2, EXPIRED_ORDER = 3, OLD_PAID = 4, CHANGE_ORDER = 5, VERIFYING_FAILED = 6,
-       PENDING_EXPIRED = 7, PAID_ORDER = 8, VERIFYING_ROLLBACK = 9 };
+       PENDING_EXPIRED = 7, PAID_ORDER = 8, VERIFYING_ROLLBACK = 9, CHANGE_FAILED = 10, CHANGE_EXPIRED = 11 };
 
 static int failures = 0;
 
@@ -70,7 +70,7 @@ static void add_order(sqlite3 *db, int id, const char *kind, const char *status,
     char sql[2048];
     snprintf(sql, sizeof(sql),
              "INSERT INTO bookings (id, code, user_id, trip_type, contact_email, created_at) "
-             "VALUES (%d, 'BK000%d', 1, 'ONE_WAY', 'a@x.vn', 1);"
+             "VALUES (%d, 'BK%04d', 1, 'ONE_WAY', 'a@x.vn', 1);"
              "INSERT INTO passengers (id, booking_id, full_name) VALUES (%d, %d, 'Khach %d');"
              "INSERT INTO orders (id, booking_id, kind, status, amount, hold_expires_at, created_at, updated_at) "
              "VALUES (%d, %d, '%s', '%s', %d, %ld, 1, 1);"
@@ -122,6 +122,11 @@ static void create_fixture(void) {
     add_order(db, PENDING_EXPIRED, "BOOKING", "PENDING_PAYMENT", "HELD", "NULL");
     add_order(db, PAID_ORDER, "BOOKING", "PAID", "SOLD", "NULL");
     add_order(db, VERIFYING_ROLLBACK, "BOOKING", "VERIFYING", "HELD", "NULL");
+    // Vé 2 (của đơn PAID_ORDER) đang có đơn đổi chờ trả phí
+    run_sql(db, "INSERT INTO tickets (id, ticket_no, order_item_id, seat_id, status, issued_at, updated_at) "
+                "VALUES (2, '2222222222222', 8, 8, 'ISSUED', 1, 1)");
+    add_order(db, CHANGE_FAILED, "CHANGE", "VERIFYING", "HELD", "2");
+    add_order(db, CHANGE_EXPIRED, "CHANGE", "VERIFYING", "HELD", "2");
     sqlite3_close(db);
 }
 
@@ -231,6 +236,18 @@ static void test_close_unpaid(void) {
     check_int("close_unpaid EXPIRED", booking_close_unpaid(db_get(), PENDING_EXPIRED, "EXPIRED", now, &settled), STATUS_OK);
     check_order_and_seat("đơn EXPIRED", PENDING_EXPIRED, "EXPIRED", "AVAILABLE");
     check_true("lời nhắn nói đơn hết hạn", strstr(settled.message, "hết hạn") != NULL);
+    check_true("đơn đặt mới: lời nhắn nói ghế đã được nhả", strstr(settled.message, "ghế đã được nhả") != NULL);
+
+    // Đơn đổi vé không thành: vé cũ không đổi, và lời nhắn phải nói như vậy
+    check_int("close_unpaid FAILED đơn đổi vé", booking_close_unpaid(db_get(), CHANGE_FAILED, "FAILED", now, &settled), STATUS_OK);
+    check_order_and_seat("đơn đổi vé FAILED", CHANGE_FAILED, "FAILED", "AVAILABLE");
+    check_true("đổi vé thất bại: lời nhắn", strstr(settled.message, "Đổi vé sang chuyến") != NULL
+               && strstr(settled.message, "không thành công, vé cũ vẫn giữ nguyên") != NULL
+               && strstr(settled.message, "mã đặt chỗ BK0010") != NULL);
+    check_int("close_unpaid EXPIRED đơn đổi vé", booking_close_unpaid(db_get(), CHANGE_EXPIRED, "EXPIRED", now, &settled), STATUS_OK);
+    check_true("đổi vé hết hạn: lời nhắn", strstr(settled.message, "hết hạn thanh toán, vé cũ vẫn giữ nguyên") != NULL);
+    check_int("đổi vé không thành: vé cũ vẫn ISSUED",
+              query_int("SELECT COUNT(*) FROM tickets WHERE id = 2 AND status = 'ISSUED'"), 1);
 
     check_int("close_unpaid đơn đã PAID bị từ chối", booking_close_unpaid(db_get(), PAID_ORDER, "FAILED", now, &settled),
               STATUS_ORDER_STATE_INVALID);

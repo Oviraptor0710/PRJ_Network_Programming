@@ -47,13 +47,14 @@ Hầu hết các lệnh (trừ đăng ký, đăng nhập, đặt lại mật kh�
 - Khi người dùng xác nhận đặt, server giữ đủ ghế trong **một thao tác nguyên tử** (khóa `booking_mutex` và transaction `BEGIN IMMEDIATE`). Thiếu một ghế thì không giữ ghế nào.
 - Thời gian giữ: **15 phút**. Link thanh toán VNPAY cũng hết hạn sau 15 phút (trường `vnp_ExpireDate`).
 - Mỗi người dùng có tối đa 2 đơn đang chờ thanh toán cùng lúc, để tránh giữ ghế tràn lan.
+- Người dùng được tự hủy đơn chưa trả tiền khi còn hạn giữ ghế: ghế nhả ngay, đơn không còn tính vào giới hạn trên.
 
 ### 3.3. Trạng thái ghế
 
 ```
 AVAILABLE (trống) ──giữ──► HELD (đang giữ) ──thanh toán xong──► SOLD (đã bán)
        ▲                       │                                   │
-       └──────hết hạn──────────┘                                   │
+       └──hết hạn, tự hủy đơn──┘                                   │
        └──────────────hủy vé / đổi sang chuyến khác────────────────┘
 ```
 
@@ -74,7 +75,7 @@ HOLD ──tạo link VNPAY──► PENDING_PAYMENT ──hết 15 phút hoặc
 | `VERIFYING` | Chưa rõ kết quả; luồng nền hỏi VNPAY bằng API `querydr` (query transaction result) mỗi phút |
 | `PAID` | Đã thanh toán, đã cấp vé |
 | `FAILED` | VNPAY báo thất bại; nhả ghế |
-| `EXPIRED` | Quá hạn và VNPAY xác nhận chưa trả tiền; nhả ghế |
+| `EXPIRED` | Quá hạn và VNPAY xác nhận chưa trả tiền, hoặc người dùng tự hủy đơn khi chưa trả tiền; nhả ghế |
 
 Quy tắc:
 
@@ -83,7 +84,9 @@ Quy tắc:
 3. **Kiểm tra IPN:** đúng chữ ký (khóa bí mật `vnp_HashSecret`), đúng mã giao dịch (`vnp_TxnRef`), đúng số tiền. Sai một điều kiện thì từ chối.
 4. **Idempotent (xử lý lặp không gây hại):** IPN cho đơn đã `PAID` thì trả lời "đã xác nhận", không cấp vé lần hai.
 5. **IPN đến sau khi đơn `EXPIRED` hoặc `FAILED`:** vẫn ghi nhận tiền, tạo yêu cầu hoàn 100%, không cấp vé, gửi thông báo cho người dùng (giữ nguyên quy tắc trong plan).
+   Quy tắc này cũng áp dụng khi server biết khoản tiền qua `querydr`.
 6. Chuyển trạng thái chỉ đi một chiều theo sơ đồ. Đơn ở trạng thái kết thúc (`PAID`, `FAILED`, `EXPIRED`) không đổi nữa.
+7. **Người dùng tự hủy đơn:** chỉ khi đơn ở `HOLD` hoặc `PENDING_PAYMENT` và còn hạn giữ ghế; đơn sang `EXPIRED` và nhả ghế ngay. Khác quy tắc 2, ở đây được nhả ghế khi chưa hỏi VNPAY vì chính người dùng yêu cầu và đã được cảnh báo. Link VNPAY vẫn dùng được đến hết hạn, nên với đơn đã có link, luồng nền còn hỏi VNPAY tới 15 phút sau hạn giữ ghế; thấy đã trả tiền thì áp dụng quy tắc 5. Hủy đơn đổi vé không ảnh hưởng vé cũ.
 
 ### 3.5. Cấp vé
 

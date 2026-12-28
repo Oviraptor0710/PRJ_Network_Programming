@@ -163,6 +163,9 @@ void dispatch_command(client_t *client, char *fields[], size_t field_count) {
     else if (strcmp(command, "ORDER") == 0) {
         booking_handle_order(client, &request, fields, field_count);
     }
+    else if (strcmp(command, "CANCEL_ORDER") == 0) {
+        booking_handle_cancel_order(client, &request, fields, field_count);
+    }
     else if (strcmp(command, "NOTIFICATIONS") == 0) {
         notify_handle_list(client, &request, fields, field_count);
     }

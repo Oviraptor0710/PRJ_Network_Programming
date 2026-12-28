@@ -150,6 +150,43 @@ static void test_mark_read(void) {
     check_int("read: tin chưa đọc còn lại", rows[0].notification_id, 3);
 }
 
+// Đặt chỗ AAAAA1 của ME có vé trên chuyến 1 và 2, AAAAA2 của ME cũng trên chuyến 2, BBBBB1 của OTHER_USER trên chuyến 1
+static void test_booking_code(void) {
+    sqlite3 *db = db_get();
+    run_sql(db, "PRAGMA foreign_keys = OFF;"
+                "INSERT INTO bookings (id, code, user_id, trip_type, contact_email, created_at) VALUES "
+                "(1, 'AAAAA1', 1, 'ROUND_TRIP', 'a@x.vn', 1), (2, 'AAAAA2', 1, 'ONE_WAY', 'a@x.vn', 1),"
+                "(3, 'BBBBB1', 2, 'ONE_WAY', 'b@x.vn', 1);"
+                "INSERT INTO orders (id, booking_id, kind, status, amount, hold_expires_at, created_at, updated_at) VALUES "
+                "(1, 1, 'BOOKING', 'PAID', 1, 1, 1, 1), (2, 2, 'BOOKING', 'PAID', 1, 1, 1, 1), (3, 3, 'BOOKING', 'PAID', 1, 1, 1, 1);"
+                "INSERT INTO order_items (id, order_id, passenger_id, flight_id, seat_id, seat_class, fare_price) VALUES "
+                "(1, 1, 1, 1, 1, 'ECONOMY', 1), (2, 1, 1, 2, 2, 'ECONOMY', 1), (3, 2, 2, 2, 3, 'ECONOMY', 1), (4, 3, 3, 1, 4, 'ECONOMY', 1);"
+                "INSERT INTO tickets (id, ticket_no, order_item_id, seat_id, issued_at, updated_at) VALUES "
+                "(1, '7380000000001', 1, 1, 1, 1), (2, '7380000000002', 2, 2, 1, 1), (3, '7380000000003', 3, 3, 1, 1),"
+                "(4, '7380000000004', 4, 4, 1, 1);"
+                "DELETE FROM notifications");
+    int64_t id = 0;
+    check_status("mã: theo vé", notify_create(db, ME, "REFUND", "Vé đã được hoàn", 0, 3, 600, &id), STATUS_OK);
+    check_status("mã: theo chuyến", notify_create(db, ME, "FLIGHT", "Chuyến 1 trễ", 1, 0, 500, &id), STATUS_OK);
+    check_status("mã: hai đặt chỗ", notify_create(db, ME, "FLIGHT", "Chuyến 2 trễ", 2, 0, 400, &id), STATUS_OK);
+    check_status("mã: theo nội dung", notify_create(db, ME, "ORDER", "Đặt chỗ (mã đặt chỗ AAAAA1) đã hết hạn", 0, 0, 300, &id), STATUS_OK);
+    check_status("mã: của người khác", notify_create(db, ME, "ORDER", "Đặt chỗ (mã đặt chỗ BBBBB1) đã hết hạn", 0, 0, 200, &id), STATUS_OK);
+    check_status("mã: không gắn gì", notify_create(db, ME, "ACCOUNT", "Đã đổi mật khẩu", 0, 0, 100, &id), STATUS_OK);
+    run_sql(db, "PRAGMA foreign_keys = ON");
+
+    notification_info_t rows[10];
+    size_t count = 0;
+    check_status("mã: đọc danh sách", notify_list(ME, false, rows, 10, &count), STATUS_OK);
+    check_int("mã: không nhân đôi dòng", (long long)count, 6);
+    if (count != 6) return;
+    check_text("mã: theo vé", rows[0].booking_code, "AAAAA2");
+    check_text("mã: theo chuyến, chỉ tính đặt chỗ của mình", rows[1].booking_code, "AAAAA1");
+    check_text("mã: nhiều đặt chỗ trên chuyến thì để trống", rows[2].booking_code, "");
+    check_text("mã: theo nội dung", rows[3].booking_code, "AAAAA1");
+    check_text("mã: không lộ đặt chỗ của người khác", rows[4].booking_code, "");
+    check_text("mã: không gắn gì", rows[5].booking_code, "");
+}
+
 int main(void) {
     create_fixture();
     if (db_init(TEST_DB_PATH) != 0) {
@@ -158,6 +195,7 @@ int main(void) {
     }
     test_list();
     test_mark_read();
+    test_booking_code();
 
     if (failures == 0) {
         printf("test_notify: tất cả đạt\n");

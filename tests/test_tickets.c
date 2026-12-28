@@ -216,6 +216,12 @@ static void test_listing(void) {
     ticket_info_t tickets[32];
     check_status("LIST_TICKETS", booking_list_tickets(ME, "AAAAAA", tickets, 32, &count), STATUS_OK);
     check_int("LIST_TICKETS số vé", (long long)count, 8);
+    // Vé 1 còn hủy được; vé 2 phổ thông còn 5 giờ; vé 4 của chuyến hãng đã hủy thì không theo hạn 24 giờ
+    for (size_t i = 0; i < count; i++) {
+        if (strcmp(tickets[i].ticket_no, "0000000000001") == 0) check_true("LIST_TICKETS vé 1 hủy được", tickets[i].can_cancel);
+        if (strcmp(tickets[i].ticket_no, "0000000000002") == 0) check_true("LIST_TICKETS vé 2 quá hạn hủy", !tickets[i].can_cancel);
+        if (strcmp(tickets[i].ticket_no, "0000000000004") == 0) check_true("LIST_TICKETS vé 4 hãng hủy nên hủy được", tickets[i].can_cancel);
+    }
     check_status("LIST_TICKETS của người khác", booking_list_tickets(ME, "BBBBBB", tickets, 32, &count), STATUS_TICKET_NOT_FOUND);
     check_status("LIST_TICKETS mã không có", booking_list_tickets(ME, "ZZZZZZ", tickets, 32, &count), STATUS_TICKET_NOT_FOUND);
 

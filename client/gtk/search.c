@@ -279,6 +279,13 @@ void reset_search(void) {
     gtk_widget_show(intro);
 }
 
+void reload_search(void) {
+    if (passenger_count == 0) return;
+    current_leg = OUTBOUND;
+    load_airlines();
+    load_flights();
+}
+
 void set_search_passengers(int count) {
     if (passenger_count == 0 || passenger_count == count) return;
     passenger_count = count;

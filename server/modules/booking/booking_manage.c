@@ -30,7 +30,7 @@ static status_t ticket_status_code(status_t status) {
     return status == STATUS_NOT_FOUND ? STATUS_TICKET_NOT_FOUND : status;
 }
 
-// ---------- BOOKINGS, LIST_TICKETS, TICKET_DETAIL ----------
+// ---------- BOOKINGS, UPDATE_CONTACT, TICKET_DETAIL ----------
 
 status_t booking_list(int64_t user_id, booking_summary_t rows[], size_t max_rows, size_t *row_count) {
     sqlite3 *db = db_get();
@@ -57,15 +57,6 @@ status_t booking_update_contact(int64_t user_id, const char *booking_code, const
     status_t status = booking_repo_update_contact(db, user_id, booking_code, contact_email, contact_phone, &updated);
     if (status != STATUS_OK) return status;
     return updated ? STATUS_OK : STATUS_TICKET_NOT_FOUND;
-}
-
-status_t booking_list_tickets(int64_t user_id, const char *booking_code, ticket_info_t rows[], size_t max_rows,
-                              size_t *row_count) {
-    sqlite3 *db = db_get();
-    if (db == NULL) return STATUS_INTERNAL_ERROR;
-    status_t status = booking_repo_check_booking_owner(db, user_id, booking_code);
-    if (status != STATUS_OK) return ticket_status_code(status);
-    return booking_repo_list_tickets(db, user_id, booking_code, rows, max_rows, row_count);
 }
 
 status_t booking_get_ticket(int64_t user_id, const char *ticket_no, ticket_info_t *ticket) {
@@ -136,6 +127,30 @@ static status_t compute_cancel(const ticket_record_t *ticket, bool is_airline_ch
         quote->fee = is_economy(ticket->seat_class) ? ECONOMY_REFUND_FEE : BUSINESS_REFUND_FEE;
     }
     quote->refund = ticket->price > quote->fee ? ticket->price - quote->fee : 0;
+    return STATUS_OK;
+}
+
+// Nằm ở đây vì cần compute_cancel để biết vé nào còn hủy được
+status_t booking_list_tickets(int64_t user_id, const char *booking_code, ticket_info_t rows[], size_t max_rows,
+                              size_t *row_count) {
+    sqlite3 *db = db_get();
+    if (db == NULL) return STATUS_INTERNAL_ERROR;
+    status_t status = booking_repo_check_booking_owner(db, user_id, booking_code);
+    if (status != STATUS_OK) return ticket_status_code(status);
+    status = booking_repo_list_tickets(db, user_id, booking_code, rows, max_rows, row_count);
+    if (status != STATUS_OK) return status;
+
+    int64_t now = (int64_t)time(NULL);
+    for (size_t i = 0; i < *row_count; i++) {
+        ticket_record_t ticket;
+        bool is_airline_change = false;
+        cancel_quote_t quote;
+        rows[i].can_cancel = false;
+        if (strcmp(rows[i].status, "ISSUED") != 0) continue;
+        status = load_ticket(db, user_id, rows[i].ticket_no, &ticket, &is_airline_change);
+        if (status != STATUS_OK) return status;
+        rows[i].can_cancel = compute_cancel(&ticket, is_airline_change, now, &quote) == STATUS_OK;
+    }
     return STATUS_OK;
 }
 

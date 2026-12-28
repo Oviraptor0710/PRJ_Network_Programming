@@ -39,6 +39,9 @@ void booking_handle_change(client_t *client, const request_t *request, char *fie
 // ORDER|<id>|<order id>
 void booking_handle_order(client_t *client, const request_t *request, char *fields[], size_t field_count);
 
+// CANCEL_ORDER|<id>|<order id>
+void booking_handle_cancel_order(client_t *client, const request_t *request, char *fields[], size_t field_count);
+
 // Chữ tiếng Việt cho mã lỗi về đơn; module payment dùng chung cho lệnh PAY.
 const char *booking_order_error_text(status_t status);
 

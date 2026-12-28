@@ -164,7 +164,15 @@ GtkWidget *ticket_card(const ticket_row_t *ticket) {
     add_ticket_action(foot, "Xem và in vé", "plain", G_CALLBACK(on_detail_clicked), ticket);
     if (is_issued) {
         add_ticket_action(foot, "Đổi chuyến", "plain", G_CALLBACK(on_change_clicked), ticket);
-        add_ticket_action(foot, "Hủy vé", "danger", G_CALLBACK(on_cancel_clicked), ticket);
+        if (ticket->can_cancel) {
+            add_ticket_action(foot, "Hủy vé", "danger", G_CALLBACK(on_cancel_clicked), ticket);
+        }
+        else {
+            GtkWidget *late = text_label("Đã quá hạn hủy vé", "small muted");
+            gtk_widget_set_valign(late, GTK_ALIGN_CENTER);
+            gtk_widget_set_tooltip_text(late, "Vé phổ thông hủy được đến 24 giờ trước giờ bay, vé thương gia đến 3 giờ.");
+            pack(foot, late);
+        }
     }
     return view;
 }

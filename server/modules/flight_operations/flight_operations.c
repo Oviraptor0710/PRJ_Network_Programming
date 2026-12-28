@@ -96,7 +96,7 @@ static status_t change_in_transaction(sqlite3 *db, int64_t flight_id, flight_ope
     for (size_t i = 0; i < *user_count; i++) {
         booking_affected_user_t *user = &(*users)[i];
         if (!is_same_user_as_previous(*users, i)) {
-            status = notify_create(db, user->user_id, "FLIGHT", message, flight_id, now, &user->notification_id);
+            status = notify_create(db, user->user_id, "FLIGHT", message, flight_id, 0, now, &user->notification_id);
             if (status != STATUS_OK) return status;
         }
         status = mailer_queue_email(db, user->email, subject, message, now);

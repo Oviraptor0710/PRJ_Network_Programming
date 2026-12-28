@@ -62,8 +62,9 @@ void notify_handle_list(client_t *client, const request_t *request, char *fields
         int64_to_text(notification->notification_id, notification_id, sizeof(notification_id));
         int64_to_text(notification->created_at, created_at, sizeof(created_at));
         const char *row[] = { "ROW", request->id, notification_id, notification->kind, created_at,
-                              notification->is_read ? "1" : "0", notification->message };
-        list_reply_add(&reply, row, 7);
+                              notification->is_read ? "1" : "0", notification->message,
+                              notification->booking_code };
+        list_reply_add(&reply, row, 8);
     }
     list_reply_send(&reply);
     free(rows);

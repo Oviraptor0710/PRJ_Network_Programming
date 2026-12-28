@@ -111,11 +111,23 @@ status_t booking_mark_paid(sqlite3 *db, int64_t order_id, int64_t now, settled_o
     if (status != STATUS_OK) return status;
     settled->user_id = owner.user_id;
     snprintf(settled->booking_code, sizeof(settled->booking_code), "%s", owner.booking_code);
-    snprintf(settled->message, sizeof(settled->message), "Đơn %lld (mã đặt chỗ %s) đã thanh toán, đã cấp %d vé",
-             (long long)order_id, settled->booking_code, settled->ticket_count);
-    status = notify_create(db, settled->user_id, "TICKET", settled->message, 0, now, &settled->notification_id);
+    snprintf(settled->message, sizeof(settled->message), "Thanh toán thành công, đã cấp %d vé%s (mã đặt chỗ %s)",
+             settled->ticket_count, owner.trip, settled->booking_code);
+    status = notify_create(db, settled->user_id, "TICKET", settled->message, 0, 0, now, &settled->notification_id);
     if (status != STATUS_OK) return status;
     return queue_ticket_email(db, order_id, &owner, now);
+}
+
+void booking_write_unpaid_message(const order_owner_t *owner, bool is_failed, char *message, size_t message_size) {
+    const char *reason = is_failed ? "thanh toán không thành công" : "đã hết hạn thanh toán";
+    if (owner->is_change) {
+        snprintf(message, message_size, "Đổi vé sang chuyến%s (mã đặt chỗ %s) %s, vé cũ vẫn giữ nguyên",
+                 owner->trip, owner->booking_code, reason);
+    }
+    else {
+        snprintf(message, message_size, "Đặt chỗ%s (mã đặt chỗ %s) %s, ghế đã được nhả",
+                 owner->trip, owner->booking_code, reason);
+    }
 }
 
 status_t booking_close_unpaid(sqlite3 *db, int64_t order_id, const char *final_status, int64_t now,
@@ -135,9 +147,6 @@ status_t booking_close_unpaid(sqlite3 *db, int64_t order_id, const char *final_s
     settled->ticket_count = 0;
     settled->user_id = owner.user_id;
     snprintf(settled->booking_code, sizeof(settled->booking_code), "%s", owner.booking_code);
-    snprintf(settled->message, sizeof(settled->message), is_failed
-             ? "Đơn %lld (mã đặt chỗ %s) thanh toán không thành công, ghế đã được nhả"
-             : "Đơn %lld (mã đặt chỗ %s) đã hết hạn thanh toán, ghế đã được nhả",
-             (long long)order_id, settled->booking_code);
-    return notify_create(db, settled->user_id, "ORDER", settled->message, 0, now, &settled->notification_id);
+    booking_write_unpaid_message(&owner, is_failed, settled->message, sizeof(settled->message));
+    return notify_create(db, settled->user_id, "ORDER", settled->message, 0, 0, now, &settled->notification_id);
 }
