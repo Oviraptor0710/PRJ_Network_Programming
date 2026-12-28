@@ -31,7 +31,7 @@ static const redact_rule_t REDACT_RULES[] = {
     { "RESUME",   true,  7 },   // token
     { "PROFILE",  true,  11 },  // số giấy tờ
     { "PAY",      true,  4 },   // link thanh toán VNPAY
-    { "TICKET",   true,  7 }    // số giấy tờ
+    { "TICKET_DETAIL",   true,  7 }    // số giấy tờ
 };
 
 // BOOK|<id>|<hạng>|<email>|<điện thoại>|<flight đi>|<flight về>|<n>| rồi n nhóm 6 trường hành khách.

@@ -112,6 +112,7 @@ typedef struct {
     char ticket_status[TICKET_STATUS_SIZE];
     char seat_class[SEAT_CLASS_SIZE];
     int64_t price;
+    int64_t ordered_at;   // lúc tạo đơn sinh ra vé này
     int64_t depart_at;
     char origin[AIRPORT_CODE_SIZE];
     char destination[AIRPORT_CODE_SIZE];

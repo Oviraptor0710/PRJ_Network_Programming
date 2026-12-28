@@ -59,7 +59,8 @@ status_t flight_repo_insert_event(sqlite3 *db, int64_t flight_id, const char *ki
 // Lỗi: STATUS_INVALID_VALUE nếu đã có chuyến cùng số hiệu ở giờ mới.
 status_t flight_repo_shift(sqlite3 *db, int64_t flight_id, const char *new_status, int64_t delta_seconds);
 
-// Chuyến đang hoặc đã từng bị hủy, đổi lịch, hoặc có lần hoãn từ min_delay_seconds trở lên.
-status_t flight_repo_has_major_change(sqlite3 *db, int64_t flight_id, int64_t min_delay_seconds, bool *result);
+// Chuyến đã hủy, hoặc từ giờ Unix since trở đi có lần đổi lịch hay lần hoãn từ min_delay_seconds trở lên.
+status_t flight_repo_has_major_change(sqlite3 *db, int64_t flight_id, int64_t since, int64_t min_delay_seconds,
+                                      bool *result);
 
 #endif

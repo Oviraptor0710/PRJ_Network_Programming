@@ -1,0 +1,261 @@
+\newcommand{\vach}{\code{|}\allowbreak}      % dấu phân cách trường, cho phép xuống dòng
+\newcommand{\truong}[1]{\textit{#1}}                  % trường bắt buộc
+\newcommand{\truongrong}[1]{[\textit{#1}]}            % trường được để rỗng
+
+\section*{Phụ lục D. Cú pháp các lệnh của giao thức}\addcontentsline{toc}{section}{Phụ lục D. Cú pháp các lệnh của giao thức}
+Phụ lục này liệt kê cú pháp yêu cầu và phản hồi thành công của 30 lệnh đã giới thiệu ở \muc{sec:lenh}.
+
+\subsection*{Quy ước}
+
+\begin{itemize}
+  \item Chữ có độ rộng cố định, như \code{HELLO}, được gửi nguyên văn. Chữ \truong{nghiêng} là trường được thay bằng giá trị thật.
+  \item Trường trong ngoặc vuông, như \truongrong{ngày về}, được để rỗng nhưng vẫn giữ dấu \code{|}. Dấu ngoặc không được gửi đi.
+  \item Cột ``Số trường'' tính cả tên lệnh và request id.
+  \item Cột ``Phản hồi thành công'' bỏ phần đầu \code{RES}\vach\truong{request id}\vach{} vì mọi phản hồi đều có.
+  \item Mã \code{101} là phản hồi nhiều dòng: dòng đầu có dạng \code{101}\vach\code{OK}\vach\truong{số dòng}, theo sau là các dòng dữ liệu bắt đầu bằng \code{ROW}\vach\truong{request id}\vach{}. Bảng chỉ ghi các trường sau phần đầu này.
+  \item Ngày có dạng \code{YYYY-MM-DD}. Giờ, thời điểm và ngày tạo là giờ Unix tính bằng giây. Tiền là số nguyên, đơn vị đồng.
+\end{itemize}
+
+\subsection*{Ý nghĩa các trường dùng chung}
+
+\bang{tab:truong-dung-chung} giải thích các trường xuất hiện ở nhiều lệnh hoặc có tập giá trị cố định. Các trường còn lại có nghĩa đúng như tên gọi.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.24\linewidth}>{\raggedright\arraybackslash}p{0.70\linewidth}@{}}
+  \caption{Các trường dùng chung}\label{tab:truong-dung-chung}\\
+  \toprule
+  \dam{Trường} & \dam{Ý nghĩa} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \dam{Trường} & \dam{Ý nghĩa} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endlastfoot
+  \truong{request id} & Số nguyên từ 1, client tự tăng sau mỗi yêu cầu. Server chép lại vào phản hồi để client khớp phản hồi với yêu cầu \\
+  \addlinespace
+  \truong{user id} & Số định danh tài khoản, server cấp khi đăng ký \\
+  \addlinespace
+  \truong{token} & Chuỗi bí mật 32 ký tự thập lục phân, server cấp khi đăng nhập. Chỉ dùng cho \code{RESUME}, hết hạn sau 24 giờ \\
+  \addlinespace
+  \truong{là quản trị} & \code{1} nếu là tài khoản quản trị, \code{0} nếu không \\
+  \addlinespace
+  \truong{mã 6 chữ số} & Mã server gửi qua email, lấy bằng \code{VERIFY\_EMAIL} hoặc \code{FORGOT\_PASSWORD}. Trong \code{UPDATE\_PROFILE}, trường này bắt buộc khi đổi email \\
+  \addlinespace
+  \truong{mật khẩu} & Tối thiểu 8 ký tự, server băm trước khi lưu và che khi ghi log \\
+  \addlinespace
+  \truong{danh xưng} & \code{MR} hoặc \code{MS} \\
+  \addlinespace
+  \truong{số giấy tờ} & Số căn cước công dân hoặc hộ chiếu, tối đa 20 byte \\
+  \addlinespace
+  \truong{sân bay đi, sân bay đến} & Mã sân bay 3 chữ cái theo IATA, ví dụ \code{HAN} \\
+  \addlinespace
+  \truong{mã hãng} & Mã hãng bay 2 ký tự theo IATA, ví dụ \code{VN}. Để rỗng trong \code{SEARCH} là mọi hãng \\
+  \addlinespace
+  \truong{hạng} & \code{ECONOMY} hoặc \code{BUSINESS} \\
+  \addlinespace
+  \truong{sắp xếp} & \code{PRICE} (mặc định), \code{DURATION} hoặc \code{DEPART} \\
+  \addlinespace
+  \truong{chiều} & \code{OUT} là chiều đi, \code{RET} là chiều về \\
+  \addlinespace
+  \truong{flight id} & Số định danh một chuyến bay cụ thể, client lấy từ kết quả \code{SEARCH}. Khác với số hiệu (ví dụ \code{VN213}) vốn lặp lại hằng ngày \\
+  \addlinespace
+  \truong{mã đặt chỗ} & Mã 6 ký tự của một lần đặt, server sinh khi \code{BOOK} thành công. Một mã có thể gồm nhiều vé \\
+  \addlinespace
+  \truong{order id} & Số định danh một đơn thanh toán, server tạo khi \code{BOOK} hoặc khi đổi vé phải trả thêm tiền \\
+  \addlinespace
+  \truong{loại đơn} & \code{BOOKING} là đặt mới, \code{CHANGE} là đổi vé \\
+  \addlinespace
+  \truong{số vé} & Số 13 chữ số của một vé, ứng với một hành khách trên một chặng. Server cấp sau khi đơn được thanh toán \\
+  \addlinespace
+  \truong{hạn giữ ghế} & Thời điểm đơn hết hạn nếu chưa thanh toán \\
+  \addlinespace
+  \truong{notification id} & Số định danh một thông báo, server cấp \\
+  \addlinespace
+  \truong{chỉ chưa đọc} & \code{1} chỉ lấy thông báo chưa đọc, \code{0} lấy tất cả \\
+  \addlinespace
+  \truong{loại thông báo} & \code{ORDER}, \code{TICKET}, \code{FLIGHT}, \code{REFUND} hoặc \code{ACCOUNT} \\
+  \addlinespace
+  \truong{loại thay đổi} & \code{DELAY} (hoãn), \code{RESCHEDULE} (đổi lịch) hoặc \code{CANCEL} (hủy) \\
+  \addlinespace
+  \truong{giờ đi mới} & Bắt buộc với \code{DELAY} và \code{RESCHEDULE}, để rỗng với \code{CANCEL} \\
+\end{longtable}
+
+\subsection*{Nhóm lệnh kết nối}
+
+\code{HELLO} phải là lệnh đầu tiên của kết nối, \code{PING} dùng được sau \code{HELLO}, \code{QUIT} dùng được ở mọi trạng thái.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.38\linewidth}>{\centering\arraybackslash}p{0.09\linewidth}>{\raggedright\arraybackslash}p{0.45\linewidth}@{}}
+  \caption{Cú pháp nhóm lệnh kết nối}\label{tab:cu-phap-ket-noi}\\
+  \toprule
+  \dam{Yêu cầu} & \dam{Số trường} & \dam{Phản hồi thành công} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \dam{Yêu cầu} & \dam{Số trường} & \dam{Phản hồi thành công} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endlastfoot
+  \code{HELLO}\vach \truong{request id}\vach \truong{phiên bản giao thức}\vach \truong{tên client} & 4 & \code{100}\vach \code{OK}\vach \truong{phiên bản server}\vach \truong{giờ server}\vach \truong{số giây giữ ghế} \\
+  \addlinespace
+  \code{PING}\vach \truong{request id} & 2 & \code{100}\vach \code{PONG}\vach \truong{giờ server} \\
+  \addlinespace
+  \code{QUIT}\vach \truong{request id} & 2 & \code{100}\vach \code{BYE}, sau đó server đóng kết nối \\
+\end{longtable}
+
+\subsection*{Nhóm lệnh tài khoản}
+
+\code{REGISTER}, \code{LOGIN}, \code{RESUME}, \code{FORGOT\_PASSWORD} và \code{RESET\_PASSWORD} chỉ dùng khi chưa đăng nhập. \code{VERIFY\_EMAIL} dùng được cả trước và sau khi đăng nhập. Bốn lệnh còn lại cần đăng nhập.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.38\linewidth}>{\centering\arraybackslash}p{0.09\linewidth}>{\raggedright\arraybackslash}p{0.45\linewidth}@{}}
+  \caption{Cú pháp nhóm lệnh tài khoản}\label{tab:cu-phap-tai-khoan}\\
+  \toprule
+  \dam{Yêu cầu} & \dam{Số trường} & \dam{Phản hồi thành công} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \dam{Yêu cầu} & \dam{Số trường} & \dam{Phản hồi thành công} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endlastfoot
+  \code{VERIFY\_EMAIL}\vach \truong{request id}\vach \truong{email} & 3 & \code{100}\vach \truong{mô tả} \\
+  \addlinespace
+  \code{REGISTER}\vach \truong{request id}\vach \truong{username}\vach \truong{email}\vach \truong{mật khẩu}\vach \truongrong{điện thoại}\vach \truong{mã 6 chữ số} & 7 & \code{100}\vach \code{OK}\vach \truong{user id} \\
+  \addlinespace
+  \code{LOGIN}\vach \truong{request id}\vach \truong{username}\vach \truong{mật khẩu} & 4 & \code{100}\vach \code{OK}\vach \truong{user id}\vach \truong{username}\vach \truong{là quản trị}\vach \truong{token}\vach \truong{email}\vach \truongrong{điện thoại} \\
+  \addlinespace
+  \code{RESUME}\vach \truong{request id}\vach \truong{token} & 3 & Như \code{LOGIN}, kèm token mới \\
+  \addlinespace
+  \code{LOGOUT}\vach \truong{request id} & 2 & \code{100}\vach \code{OK} \\
+  \addlinespace
+  \code{FORGOT\_PASSWORD}\vach \truong{request id}\vach \truong{email} & 3 & \code{100}\vach \truong{mô tả} \\
+  \addlinespace
+  \code{RESET\_PASSWORD}\vach \truong{request id}\vach \truong{email}\vach \truong{mã 6 chữ số}\vach \truong{mật khẩu mới} & 5 & \code{100}\vach \code{OK} \\
+  \addlinespace
+  \code{CHANGE\_PASSWORD}\vach \truong{request id}\vach \truong{mật khẩu cũ}\vach \truong{mật khẩu mới} & 4 & \code{100}\vach \code{OK} \\
+  \addlinespace
+  \code{PROFILE}\vach \truong{request id} & 2 & \code{100}\vach \code{OK}\vach \truong{user id}\vach \truong{username}\vach \truong{email}\vach \truongrong{điện thoại}\vach \truongrong{danh xưng}\vach \truongrong{họ tên}\vach \truongrong{ngày sinh}\vach \truongrong{số giấy tờ} \\
+  \addlinespace
+  \code{UPDATE\_PROFILE}\vach \truong{request id}\vach \truong{email}\vach \truongrong{điện thoại}\vach \truongrong{danh xưng}\vach \truongrong{họ tên}\vach \truongrong{ngày sinh}\vach \truongrong{số giấy tờ}\vach \truongrong{mã 6 chữ số} & 9 & \code{100}\vach \code{OK} \\
+\end{longtable}
+
+\subsection*{Nhóm lệnh tìm kiếm}
+
+Cả ba lệnh dùng được khi chưa đăng nhập.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.38\linewidth}>{\centering\arraybackslash}p{0.09\linewidth}>{\raggedright\arraybackslash}p{0.45\linewidth}@{}}
+  \caption{Cú pháp nhóm lệnh tìm kiếm}\label{tab:cu-phap-tim-kiem}\\
+  \toprule
+  \dam{Yêu cầu} & \dam{Số trường} & \dam{Phản hồi thành công} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \dam{Yêu cầu} & \dam{Số trường} & \dam{Phản hồi thành công} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endlastfoot
+  \code{SEARCH}\vach \truong{request id}\vach \truong{sân bay đi}\vach \truong{sân bay đến}\vach \truong{ngày đi}\vach \truongrong{ngày về}\vach \truong{số khách}\vach \truong{hạng}\vach \truongrong{sắp xếp}\vach \truongrong{mã hãng} & 10 & \code{101}, mỗi dòng một chuyến: \truong{chiều}\vach \truong{flight id}\vach \truong{mã hãng}\vach \truong{tên hãng}\vach \truong{số hiệu}\vach \truong{sân bay đi}\vach \truong{sân bay đến}\vach \truong{giờ đi}\vach \truong{giờ đến}\vach \truong{số phút bay}\vach \truong{hạng}\vach \truong{giá một khách}\vach \truong{số ghế trống}\vach \truong{trạng thái chuyến} \\
+  \addlinespace
+  \code{COMPARE}\vach \truong{request id}\vach \truong{sân bay đi}\vach \truong{sân bay đến}\vach \truong{ngày đi}\vach \truong{số khách}\vach \truong{hạng} & 7 & \code{101}, mỗi dòng một hãng: \truong{mã hãng}\vach \truong{tên hãng}\vach \truong{số chuyến}\vach \truong{giá thấp nhất}\vach \truong{giá trung bình}\vach \truong{số phút bay ngắn nhất}\vach \truong{giờ đi sớm nhất} \\
+  \addlinespace
+  \code{SEATMAP}\vach \truong{request id}\vach \truong{flight id}\vach \truong{hạng} & 4 & \code{101}, mỗi dòng một ghế: \truong{số ghế}\vach \code{FREE} hoặc \code{TAKEN} \\
+\end{longtable}
+
+\subsection*{Nhóm lệnh đặt vé}
+
+Cả năm lệnh cần đăng nhập và chỉ làm việc với đơn, đặt chỗ của chính người dùng.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.38\linewidth}>{\centering\arraybackslash}p{0.09\linewidth}>{\raggedright\arraybackslash}p{0.45\linewidth}@{}}
+  \caption{Cú pháp nhóm lệnh đặt vé}\label{tab:cu-phap-dat-ve}\\
+  \toprule
+  \dam{Yêu cầu} & \dam{Số trường} & \dam{Phản hồi thành công} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \dam{Yêu cầu} & \dam{Số trường} & \dam{Phản hồi thành công} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endlastfoot
+  \code{BOOK}\vach \truong{request id}\vach \truong{hạng}\vach \truong{email liên hệ}\vach \truong{điện thoại liên hệ}\vach \truong{flight id chiều đi}\vach \truongrong{flight id chiều về}\vach \truong{n}, rồi $n$ nhóm: \truong{danh xưng}\vach \truong{họ tên}\vach \truong{ngày sinh}\vach \truong{số giấy tờ}\vach \truongrong{ghế chiều đi}\vach \truongrong{ghế chiều về} & $8+6n$ & \code{101}\vach \code{OK}\vach \truong{số dòng}\vach \truong{mã đặt chỗ}\vach \truong{order id}\vach \truong{tổng tiền}\vach \truong{hạn giữ ghế}, mỗi dòng một ghế: \truong{thứ tự khách}\vach \truong{chiều}\vach \truong{flight id}\vach \truong{số ghế}\vach \truong{giá} \\
+  \addlinespace
+  \code{PAY}\vach \truong{request id}\vach \truong{order id} & 3 & \code{100}\vach \code{OK}\vach \truong{link thanh toán}\vach \truong{hạn của link} \\
+  \addlinespace
+  \code{ORDER}\vach \truong{request id}\vach \truong{order id} & 3 & \code{100}\vach \code{OK}\vach \truong{order id}\vach \truong{loại đơn}\vach \truong{trạng thái đơn}\vach \truong{số tiền}\vach \truong{hạn giữ ghế}\vach \truong{mã đặt chỗ} \\
+  \addlinespace
+  \code{BOOKINGS}\vach \truong{request id} & 2 & \code{101}, mỗi dòng một đặt chỗ: \truong{mã đặt chỗ}\vach \code{ONE\_WAY} hoặc \code{ROUND\_TRIP}\vach \truong{ngày tạo}\vach \truong{sân bay đi}\vach \truong{sân bay đến}\vach \truong{giờ đi chặng đầu}\vach \truong{trạng thái đơn gần nhất}\vach \truongrong{order id chờ trả}\vach \truongrong{số tiền}\vach \truongrong{hạn giữ ghế}\vach \truong{email liên hệ}\vach \truongrong{điện thoại liên hệ}\vach \truong{số lượng vé}\vach \truong{số lượng vé đã hủy} \\
+  \addlinespace
+  \code{UPDATE\_CONTACT}\vach \truong{request id}\vach \truong{mã đặt chỗ}\vach \truong{email liên hệ}\vach \truong{điện thoại liên hệ} & 5 & \code{100}\vach \code{OK} \\
+\end{longtable}
+
+\subsection*{Nhóm lệnh quản lý vé}
+
+Cả sáu lệnh cần đăng nhập và chỉ làm việc với vé của chính người dùng.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.38\linewidth}>{\centering\arraybackslash}p{0.09\linewidth}>{\raggedright\arraybackslash}p{0.45\linewidth}@{}}
+  \caption{Cú pháp nhóm lệnh quản lý vé}\label{tab:cu-phap-quan-ly-ve}\\
+  \toprule
+  \dam{Yêu cầu} & \dam{Số trường} & \dam{Phản hồi thành công} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \dam{Yêu cầu} & \dam{Số trường} & \dam{Phản hồi thành công} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endlastfoot
+  \code{LIST\_TICKETS}\vach \truong{request id}\vach \truong{mã đặt chỗ} & 3 & \code{101}, mỗi dòng một vé: \truong{số vé}\vach \truong{họ tên}\vach \truong{số hiệu}\vach \truong{sân bay đi}\vach \truong{sân bay đến}\vach \truong{giờ đi}\vach \truong{số ghế}\vach \truong{hạng}\vach \truong{trạng thái vé}\vach \truong{giá} \\
+  \addlinespace
+  \code{TICKET\_DETAIL}\vach \truong{request id}\vach \truong{số vé} & 3 & \code{100}\vach \code{OK}\vach \truong{số vé}\vach \truong{mã đặt chỗ}\vach \truong{họ tên}\vach \truong{số giấy tờ}\vach \truong{tên hãng}\vach \truong{số hiệu}\vach \truong{sân bay đi}\vach \truong{sân bay đến}\vach \truong{giờ đi}\vach \truong{giờ đến}\vach \truong{số ghế}\vach \truong{hạng}\vach \truong{giá}\vach \truong{trạng thái vé}\vach \truong{giờ cấp} \\
+  \addlinespace
+  \code{CANCEL\_QUOTE}\vach \truong{request id}\vach \truong{số vé} & 3 & \code{100}\vach \code{OK}\vach \truong{phí hoàn}\vach \truong{số tiền được hoàn} \\
+  \addlinespace
+  \code{CANCEL\_TICKET}\vach \truong{request id}\vach \truong{số vé} & 3 & \code{100}\vach \code{OK}\vach \truong{trạng thái vé mới}\vach \truong{số tiền hoàn} \\
+  \addlinespace
+  \code{CHANGE\_QUOTE}\vach \truong{request id}\vach \truong{số vé}\vach \truong{flight id mới}\vach \truong{hạng mới} & 5 & \code{100}\vach \code{OK}\vach \truong{phí đổi}\vach \truong{chênh lệch}\vach \truong{tổng phải trả} \\
+  \addlinespace
+  \code{CHANGE\_TICKET}\vach \truong{request id}\vach \truong{số vé}\vach \truong{flight id mới}\vach \truong{hạng mới}\vach \truongrong{ghế} & 6 & Không phải trả thêm: \code{100}\vach \code{DONE}\vach \truong{số vé mới}\newline Phải trả thêm: \code{100}\vach \code{PAYMENT\_REQUIRED}\vach \truong{order id}\vach \truong{số tiền}\vach \truong{hạn giữ ghế} \\
+\end{longtable}
+
+\subsection*{Nhóm lệnh thông báo}
+
+Cả hai lệnh cần đăng nhập.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.38\linewidth}>{\centering\arraybackslash}p{0.09\linewidth}>{\raggedright\arraybackslash}p{0.45\linewidth}@{}}
+  \caption{Cú pháp nhóm lệnh thông báo}\label{tab:cu-phap-thong-bao}\\
+  \toprule
+  \dam{Yêu cầu} & \dam{Số trường} & \dam{Phản hồi thành công} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \dam{Yêu cầu} & \dam{Số trường} & \dam{Phản hồi thành công} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endlastfoot
+  \code{NOTIFICATIONS}\vach \truong{request id}\vach \truong{chỉ chưa đọc} & 3 & \code{101}, mỗi dòng một thông báo: \truong{notification id}\vach \truong{loại thông báo}\vach \truong{giờ tạo}\vach \truong{đã đọc}\vach \truong{nội dung} \\
+  \addlinespace
+  \code{MARK\_READ}\vach \truong{request id}\vach \truong{notification id} & 3 & \code{100}\vach \code{OK} \\
+\end{longtable}
+
+\subsection*{Nhóm lệnh điều hành bay}
+
+Lệnh này cần đăng nhập bằng tài khoản quản trị.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.38\linewidth}>{\centering\arraybackslash}p{0.09\linewidth}>{\raggedright\arraybackslash}p{0.45\linewidth}@{}}
+  \caption{Cú pháp nhóm lệnh điều hành bay}\label{tab:cu-phap-dieu-hanh}\\
+  \toprule
+  \dam{Yêu cầu} & \dam{Số trường} & \dam{Phản hồi thành công} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \dam{Yêu cầu} & \dam{Số trường} & \dam{Phản hồi thành công} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endlastfoot
+  \code{SET\_FLIGHT\_STATUS}\vach \truong{request id}\vach \truong{flight id}\vach \truong{loại thay đổi}\vach \truongrong{giờ đi mới}\vach \truong{lý do} & 6 & \code{100}\vach \code{OK}\vach \truong{số lượng vé bị ảnh hưởng} \\
+\end{longtable}

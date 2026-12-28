@@ -78,7 +78,8 @@ status_t flight_seatmap(int64_t flight_id, const char *seat_class, flight_seat_t
 status_t flight_get_bookable(sqlite3 *db, int64_t flight_id, flight_schedule_t *flight) {
     status_t status = flight_get(db, flight_id, flight);
     if (status != STATUS_OK) return status;
-    bool is_open = strcmp(flight->status, "SCHEDULED") == 0 || strcmp(flight->status, "DELAYED") == 0;
+    bool is_open = strcmp(flight->status, "SCHEDULED") == 0 || strcmp(flight->status, "DELAYED") == 0
+                   || strcmp(flight->status, "RESCHEDULED") == 0;
     if (!is_open || flight->depart_at < min_bookable_depart_at()) return STATUS_FLIGHT_NOT_BOOKABLE;
     return STATUS_OK;
 }
@@ -128,6 +129,6 @@ status_t flight_apply_change(sqlite3 *db, const flight_schedule_t *flight, const
     return flight_repo_shift(db, flight->flight_id, new_status, delta);
 }
 
-status_t flight_has_major_change(sqlite3 *db, int64_t flight_id, int64_t min_delay_seconds, bool *result) {
-    return flight_repo_has_major_change(db, flight_id, min_delay_seconds, result);
+status_t flight_has_major_change(sqlite3 *db, int64_t flight_id, int64_t since, int64_t min_delay_seconds, bool *result) {
+    return flight_repo_has_major_change(db, flight_id, since, min_delay_seconds, result);
 }

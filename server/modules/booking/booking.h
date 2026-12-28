@@ -85,7 +85,7 @@ status_t booking_list(int64_t user_id, booking_summary_t rows[], size_t max_rows
 status_t booking_update_contact(int64_t user_id, const char *booking_code, const char *contact_email,
                                 const char *contact_phone);
 
-// Một vé, đủ thông tin để in. TICKETS dùng một phần các trường, TICKET dùng tất cả.
+// Một vé, đủ thông tin để in. LIST_TICKETS dùng một phần các trường, TICKET_DETAIL dùng tất cả.
 typedef struct {
     char ticket_no[TICKET_NUMBER_SIZE];
     char booking_code[BOOKING_CODE_SIZE];

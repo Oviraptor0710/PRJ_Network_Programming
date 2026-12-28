@@ -166,36 +166,36 @@ static void test_tickets(void) {
         "ROW|6|7380000000001|Nguyễn Văn An|VJ123|HAN|SGN|1797382800|12A|ECONOMY|ISSUED|1250000");
     ticket_row_t row;
     ticket_from_row(&response, 0, &row);
-    check_text("TICKETS number", row.number, "7380000000001");
-    check_text("TICKETS passenger", row.passenger, "Nguyễn Văn An");
-    check_text("TICKETS flight number", row.flight_number, "VJ123");
-    check_text("TICKETS from", row.from, "HAN");
-    check_text("TICKETS to", row.to, "SGN");
-    check_number("TICKETS depart", row.depart_at, 1797382800);
-    check_text("TICKETS seat", row.seat, "12A");
-    check_text("TICKETS seat class", row.seat_class, "ECONOMY");
-    check_text("TICKETS status", row.status, "ISSUED");
-    check_text("TICKETS price", row.price, "1250000");
+    check_text("LIST_TICKETS number", row.number, "7380000000001");
+    check_text("LIST_TICKETS passenger", row.passenger, "Nguyễn Văn An");
+    check_text("LIST_TICKETS flight number", row.flight_number, "VJ123");
+    check_text("LIST_TICKETS from", row.from, "HAN");
+    check_text("LIST_TICKETS to", row.to, "SGN");
+    check_number("LIST_TICKETS depart", row.depart_at, 1797382800);
+    check_text("LIST_TICKETS seat", row.seat, "12A");
+    check_text("LIST_TICKETS seat class", row.seat_class, "ECONOMY");
+    check_text("LIST_TICKETS status", row.status, "ISSUED");
+    check_text("LIST_TICKETS price", row.price, "1250000");
     cc_response_free(&response);
 
     response = make_response("RES|5|100|OK|7380000000001|K7Q2MX|Nguyễn Văn An|001204000123|Vietjet Air|VJ123|HAN|SGN|1700000000|"
                              "1700007800|12A|ECONOMY|1250000|ISSUED|1699990000", NULL);
     ticket_detail_t ticket;
     ticket_detail_from_reply(&response, &ticket);
-    check_text("TICKET number", ticket.number, "7380000000001");
-    check_text("TICKET booking code", ticket.booking_code, "K7Q2MX");
-    check_text("TICKET passenger", ticket.passenger, "Nguyễn Văn An");
-    check_text("TICKET identity number", ticket.identity_number, "001204000123");
-    check_text("TICKET airline", ticket.airline_name, "Vietjet Air");
-    check_text("TICKET flight number", ticket.flight_number, "VJ123");
-    check_text("TICKET from", ticket.from, "HAN");
-    check_text("TICKET to", ticket.to, "SGN");
-    check_number("TICKET depart", ticket.depart_at, 1700000000);
-    check_number("TICKET arrive", ticket.arrive_at, 1700007800);
-    check_text("TICKET seat", ticket.seat, "12A");
-    check_text("TICKET seat class", ticket.seat_class, "ECONOMY");
-    check_text("TICKET price", ticket.price, "1250000");
-    check_text("TICKET status", ticket.status, "ISSUED");
+    check_text("TICKET_DETAIL number", ticket.number, "7380000000001");
+    check_text("TICKET_DETAIL booking code", ticket.booking_code, "K7Q2MX");
+    check_text("TICKET_DETAIL passenger", ticket.passenger, "Nguyễn Văn An");
+    check_text("TICKET_DETAIL identity number", ticket.identity_number, "001204000123");
+    check_text("TICKET_DETAIL airline", ticket.airline_name, "Vietjet Air");
+    check_text("TICKET_DETAIL flight number", ticket.flight_number, "VJ123");
+    check_text("TICKET_DETAIL from", ticket.from, "HAN");
+    check_text("TICKET_DETAIL to", ticket.to, "SGN");
+    check_number("TICKET_DETAIL depart", ticket.depart_at, 1700000000);
+    check_number("TICKET_DETAIL arrive", ticket.arrive_at, 1700007800);
+    check_text("TICKET_DETAIL seat", ticket.seat, "12A");
+    check_text("TICKET_DETAIL seat class", ticket.seat_class, "ECONOMY");
+    check_text("TICKET_DETAIL price", ticket.price, "1250000");
+    check_text("TICKET_DETAIL status", ticket.status, "ISSUED");
     cc_response_free(&response);
 }
 
@@ -210,8 +210,8 @@ static void test_cancel_and_change(void) {
     response = make_response("RES|8|100|OK|CANCEL_REQUESTED|900000", NULL);
     cancel_result_t result;
     cancel_result_from_reply(&response, &result);
-    check_true("CANCEL refund pending", result.is_refund_pending);
-    check_text("CANCEL refund", result.refund, "900000");
+    check_true("CANCEL_TICKET refund pending", result.is_refund_pending);
+    check_text("CANCEL_TICKET refund", result.refund, "900000");
     cc_response_free(&response);
 
     response = make_response("RES|9|100|OK|350000|100000|450000", NULL);
@@ -222,12 +222,12 @@ static void test_cancel_and_change(void) {
     check_text("CHANGE_QUOTE total", change_quote.total, "450000");
     cc_response_free(&response);
 
-    response = make_response("RES|10|100|PAYMENT_REQUIRED|56|450000|1797301000", NULL);
+    response = make_response("RES|10|102|PAYMENT_REQUIRED|56|450000|1797301000", NULL);
     const char *order_id = change_order_id(&response);
-    check_text("CHANGE order id", order_id == NULL ? "(NULL)" : order_id, "56");
+    check_text("CHANGE_TICKET order id", order_id == NULL ? "(NULL)" : order_id, "56");
     cc_response_free(&response);
     response = make_response("RES|10|100|DONE|7380000000009", NULL);
-    check_true("CHANGE không phải trả thêm", change_order_id(&response) == NULL);
+    check_true("CHANGE_TICKET không phải trả thêm", change_order_id(&response) == NULL);
     cc_response_free(&response);
 }
 

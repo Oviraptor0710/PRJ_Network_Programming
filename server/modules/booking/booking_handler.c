@@ -6,15 +6,15 @@
 
 // Số trường mong đợi, tính cả tên lệnh và request id (docs/protocol.md)
 enum {
-    BOOKINGS_EXPECTED_FIELD_COUNT     = 2,   // BOOKINGS, id
-    BOOKING_CONTACT_EXPECTED_FIELD_COUNT = 5, // BOOKING_CONTACT, id, mã đặt chỗ, email, điện thoại
-    TICKETS_EXPECTED_FIELD_COUNT      = 3,   // TICKETS, id, mã đặt chỗ
-    TICKET_EXPECTED_FIELD_COUNT       = 3,   // TICKET, id, số vé
-    CANCEL_QUOTE_EXPECTED_FIELD_COUNT = 3,   // CANCEL_QUOTE, id, số vé
-    CANCEL_EXPECTED_FIELD_COUNT       = 3,   // CANCEL, id, số vé
-    CHANGE_QUOTE_EXPECTED_FIELD_COUNT = 5,   // CHANGE_QUOTE, id, số vé, flight id mới, hạng mới
-    CHANGE_EXPECTED_FIELD_COUNT       = 6,   // CHANGE, id, số vé, flight id mới, hạng mới, ghế
-    ORDER_EXPECTED_FIELD_COUNT        = 3    // ORDER, id, order id
+    BOOKINGS_EXPECTED_FIELD_COUNT      = 2,  // BOOKINGS, id
+    UPDATE_CONTACT_EXPECTED_FIELD_COUNT = 5, // UPDATE_CONTACT, id, mã đặt chỗ, email, điện thoại
+    LIST_TICKETS_EXPECTED_FIELD_COUNT  = 3,  // LIST_TICKETS, id, mã đặt chỗ
+    TICKET_DETAIL_EXPECTED_FIELD_COUNT = 3,  // TICKET_DETAIL, id, số vé
+    CANCEL_QUOTE_EXPECTED_FIELD_COUNT  = 3,  // CANCEL_QUOTE, id, số vé
+    CANCEL_TICKET_EXPECTED_FIELD_COUNT = 3,  // CANCEL_TICKET, id, số vé
+    CHANGE_QUOTE_EXPECTED_FIELD_COUNT  = 5,  // CHANGE_QUOTE, id, số vé, flight id mới, hạng mới
+    CHANGE_TICKET_EXPECTED_FIELD_COUNT = 6,  // CHANGE_TICKET, id, số vé, flight id mới, hạng mới, ghế
+    ORDER_EXPECTED_FIELD_COUNT         = 3   // ORDER, id, order id
 };
 
 // BOOK không có số trường cố định: phần đầu 8 trường, rồi n nhóm hành khách (n ở trường 7).
@@ -191,10 +191,10 @@ void booking_handle_bookings(client_t *client, const request_t *request, size_t 
     free(rows);
 }
 
-// BOOKING_CONTACT|<id>|<mã đặt chỗ>|<email liên hệ>|<điện thoại liên hệ>
+// UPDATE_CONTACT|<id>|<mã đặt chỗ>|<email liên hệ>|<điện thoại liên hệ>
 void booking_handle_contact(client_t *client, const request_t *request, char *fields[], size_t field_count) {
     if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
-    if (!check_field_count(client, request, field_count, BOOKING_CONTACT_EXPECTED_FIELD_COUNT)) return;
+    if (!check_field_count(client, request, field_count, UPDATE_CONTACT_EXPECTED_FIELD_COUNT)) return;
     if (!is_code_of_length(fields[2], BOOKING_CODE_SIZE - 1)) {
         send_invalid_value(client, request);
         return;
@@ -208,10 +208,10 @@ void booking_handle_contact(client_t *client, const request_t *request, char *fi
     send_response(client, request, REPLY_OK, "OK", NULL, 0);
 }
 
-// TICKETS|<id>|<mã đặt chỗ>
+// LIST_TICKETS|<id>|<mã đặt chỗ>
 void booking_handle_tickets(client_t *client, const request_t *request, char *fields[], size_t field_count) {
     if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
-    if (!check_field_count(client, request, field_count, TICKETS_EXPECTED_FIELD_COUNT)) return;
+    if (!check_field_count(client, request, field_count, LIST_TICKETS_EXPECTED_FIELD_COUNT)) return;
     if (!is_code_of_length(fields[2], BOOKING_CODE_SIZE - 1)) {
         send_invalid_value(client, request);
         return;
@@ -251,10 +251,10 @@ void booking_handle_tickets(client_t *client, const request_t *request, char *fi
     free(rows);
 }
 
-// TICKET|<id>|<số vé>
+// TICKET_DETAIL|<id>|<số vé>
 void booking_handle_ticket(client_t *client, const request_t *request, char *fields[], size_t field_count) {
     if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
-    if (!check_field_count(client, request, field_count, TICKET_EXPECTED_FIELD_COUNT)) return;
+    if (!check_field_count(client, request, field_count, TICKET_DETAIL_EXPECTED_FIELD_COUNT)) return;
     if (!is_ticket_number(fields[2])) {
         send_invalid_value(client, request);
         return;
@@ -299,10 +299,10 @@ void booking_handle_cancel_quote(client_t *client, const request_t *request, cha
     send_response(client, request, REPLY_OK, "OK", extra, 2);
 }
 
-// CANCEL|<id>|<số vé>
+// CANCEL_TICKET|<id>|<số vé>
 void booking_handle_cancel(client_t *client, const request_t *request, char *fields[], size_t field_count) {
     if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
-    if (!check_field_count(client, request, field_count, CANCEL_EXPECTED_FIELD_COUNT)) return;
+    if (!check_field_count(client, request, field_count, CANCEL_TICKET_EXPECTED_FIELD_COUNT)) return;
     if (!is_ticket_number(fields[2])) {
         send_invalid_value(client, request);
         return;
@@ -320,7 +320,7 @@ void booking_handle_cancel(client_t *client, const request_t *request, char *fie
     send_response(client, request, REPLY_OK, "OK", extra, 2);
 }
 
-// Đọc <flight id mới> và <hạng mới> của CHANGE_QUOTE / CHANGE. Trả false (và đã gửi lỗi) nếu sai.
+// Đọc <flight id mới> và <hạng mới> của CHANGE_QUOTE / CHANGE_TICKET. Trả false (và đã gửi lỗi) nếu sai.
 static bool parse_change_target(client_t *client, const request_t *request, char *fields[], int64_t *new_flight_id) {
     long long flight_id;
     if (!is_ticket_number(fields[2]) || !parse_int_in_range(fields[3], 1, INT64_MAX, &flight_id)
@@ -353,10 +353,10 @@ void booking_handle_change_quote(client_t *client, const request_t *request, cha
     send_response(client, request, REPLY_OK, "OK", extra, 3);
 }
 
-// CHANGE|<id>|<số vé>|<flight id mới>|<hạng mới>|[ghế]
+// CHANGE_TICKET|<id>|<số vé>|<flight id mới>|<hạng mới>|[ghế]
 void booking_handle_change(client_t *client, const request_t *request, char *fields[], size_t field_count) {
     if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
-    if (!check_field_count(client, request, field_count, CHANGE_EXPECTED_FIELD_COUNT)) return;
+    if (!check_field_count(client, request, field_count, CHANGE_TICKET_EXPECTED_FIELD_COUNT)) return;
     int64_t new_flight_id;
     if (!parse_change_target(client, request, fields, &new_flight_id)) return;
     if (strlen(fields[5]) >= SEAT_NUMBER_SIZE) {
@@ -380,7 +380,7 @@ void booking_handle_change(client_t *client, const request_t *request, char *fie
     int64_to_text(result.amount, amount, sizeof(amount));
     int64_to_text(result.hold_expires_at, hold_expires_at, sizeof(hold_expires_at));
     const char *extra[] = { order_id, amount, hold_expires_at };
-    send_response(client, request, REPLY_OK, "PAYMENT_REQUIRED", extra, 3);
+    send_response(client, request, REPLY_PAYMENT_REQUIRED, "PAYMENT_REQUIRED", extra, 3);
 }
 
 // ORDER|<id>|<order id>

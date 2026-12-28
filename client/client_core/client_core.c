@@ -288,8 +288,10 @@ int cc_connect(cc_client_t *client, const char *host, int port, const char *clie
     if (code == 100) {
         int64_t server_time = atoll(cc_field(&response, 1));
         int hold = atoi(cc_field(&response, 2));
+        pthread_mutex_lock(&client->state_mutex);
         client->clock_offset = server_time == 0 ? 0 : server_time - (int64_t)time(NULL);
         if (hold > 0) client->hold_seconds = hold;
+        pthread_mutex_unlock(&client->state_mutex);
     }
     cc_response_free(&response);
     if (code != 100) {
@@ -348,12 +350,18 @@ bool cc_is_connected(const cc_client_t *client) {
     return client->connected;
 }
 
-int cc_hold_seconds(const cc_client_t *client) {
-    return client->hold_seconds;
+int cc_hold_seconds(cc_client_t *client) {
+    pthread_mutex_lock(&client->state_mutex);
+    int hold_seconds = client->hold_seconds;
+    pthread_mutex_unlock(&client->state_mutex);
+    return hold_seconds;
 }
 
-int64_t cc_clock_offset(const cc_client_t *client) {
-    return client->clock_offset;
+int64_t cc_clock_offset(cc_client_t *client) {
+    pthread_mutex_lock(&client->state_mutex);
+    int64_t clock_offset = client->clock_offset;
+    pthread_mutex_unlock(&client->state_mutex);
+    return clock_offset;
 }
 
 static bool send_all(cc_client_t *client, const char *data, size_t size) {

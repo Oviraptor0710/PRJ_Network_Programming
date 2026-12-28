@@ -1,0 +1,48 @@
+\section{Tập lệnh}\label{sec:lenh}
+Giao thức có 30 lệnh, chia theo nhóm chức năng trong \bang{tab:lenh}. Mỗi lệnh có số trường cố định, riêng \code{BOOK} có $8 + 6n$ trường với $n$ là số hành khách (tối đa 9). Server kiểm tra số trường trước khi xử lý và trả mã 302 nếu sai. Cú pháp và ý nghĩa từng trường của mọi lệnh được trình bày ở Phụ lục~D.
+
+\begin{table}[!htb]
+  \centering
+  \caption{30 lệnh của giao thức theo nhóm chức năng}
+  \label{tab:lenh}
+  \begin{tabularx}{\textwidth}{@{}L{2.5cm}L{5.7cm}Y@{}}
+    \toprule
+    \dam{Nhóm} & \dam{Lệnh} & \dam{Chức năng} \\
+    \midrule
+    Kết nối (3) & \code{HELLO}, \code{PING}, \code{QUIT} & Mở phiên giao thức, kiểm tra kết nối, thoát \\
+    \addlinespace
+    Tài khoản (10) & \code{VERIFY\_EMAIL}, \code{REGISTER}, \code{LOGIN}, \code{RESUME}, \code{LOGOUT}, \code{FORGOT\_PASSWORD}, \code{RESET\_PASSWORD}, \code{CHANGE\_PASSWORD}, \code{PROFILE}, \code{UPDATE\_PROFILE} & Xác thực email, đăng ký, đăng nhập, khôi phục phiên sau khi rớt mạng, đăng xuất, lấy lại và đổi mật khẩu, xem và sửa hồ sơ \\
+    \addlinespace
+    Tìm kiếm (3) & \code{SEARCH}, \code{COMPARE}, \code{SEATMAP} & Tìm chuyến theo tiêu chí, so sánh các hãng, xem sơ đồ ghế \\
+    \addlinespace
+    Đặt vé (5) & \code{BOOK}, \code{PAY}, \code{ORDER}, \code{BOOKINGS}, \code{UPDATE\_CONTACT} & Giữ ghế và tạo đơn, lấy link thanh toán, xem đơn, xem danh sách đặt chỗ, sửa email và số điện thoại liên hệ \\
+    \addlinespace
+    Quản lý vé (6) & \code{LIST\_TICKETS}, \code{TICKET\_DETAIL}, \code{CANCEL\_QUOTE}, \code{CANCEL\_TICKET}, \code{CHANGE\_QUOTE}, \code{CHANGE\_TICKET} & Xem danh sách và chi tiết vé, xem trước phí rồi hủy hoặc đổi vé \\
+    \addlinespace
+    Thông báo (2) & \code{NOTIFICATIONS}, \code{MARK\_READ} & Đọc hộp thông báo, đánh dấu đã đọc \\
+    \addlinespace
+    Điều hành bay (1) & \code{SET\_FLIGHT\_STATUS} & Hoãn, đổi lịch hoặc hủy một chuyến bay \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\code{BOOK} là lệnh duy nhất có số trường thay đổi, vì một lần đặt có thể gồm nhiều hành khách. Yêu cầu gồm 8 trường cố định, theo sau là $n$ nhóm, mỗi nhóm 6 trường cho một hành khách (\bang{tab:book}). Trường thứ tám cho biết $n$, nhờ đó server tính được số trường phải có và so với số trường nhận được.
+
+\begin{table}[!htb]
+  \centering
+  \caption{Các trường của lệnh \code{BOOK}}
+  \label{tab:book}
+  \begin{tabularx}{\textwidth}{@{}L{4.2cm}L{2.2cm}Y@{}}
+    \toprule
+    \dam{Phần} & \dam{Số trường} & \dam{Các trường theo thứ tự} \\
+    \midrule
+    Cố định & 8 & Tên lệnh, request id, hạng ghế, email liên hệ, điện thoại liên hệ, flight id chiều đi, flight id chiều về, số hành khách $n$ \\
+    \addlinespace
+    Lặp lại cho mỗi hành khách & $6 \times n$ & Danh xưng, họ tên, ngày sinh, số giấy tờ, ghế chiều đi, ghế chiều về \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Trường để rỗng vẫn được tính và vẫn giữ dấu \code{|}. Ví dụ, vé một chiều để rỗng flight id chiều về và ghế chiều về, còn khách không chọn ghế thì để rỗng trường ghế để server tự chọn. Với 9 hành khách, yêu cầu có $8 + 6 \times 9 = 62$ trường, nằm trong giới hạn 64 trường của một bản tin.
+
+Hai lệnh \code{CANCEL\_QUOTE} và \code{CHANGE\_QUOTE} chỉ tính tiền mà không thay đổi dữ liệu, để giao diện cho người dùng xem phí trước khi xác nhận. Khi nhận \code{CANCEL\_TICKET} hoặc \code{CHANGE\_TICKET}, server tính lại từ đầu và không dùng số tiền do client gửi.

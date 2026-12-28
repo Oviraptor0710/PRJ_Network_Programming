@@ -51,7 +51,7 @@ int main(void) {
                  "RES|6|100|OK|7|hien|a@b.c|0912|MR|An|2000-01-01|***");
     check_redact("RESUME res", "RESUME", true, "RES|3|100|OK|7|hien|0|tok456", "RES|3|100|OK|7|hien|0|***");
     check_redact("PAY res", "PAY", true, "RES|5|100|OK|https://x?a=1|1797301000", "RES|5|100|OK|***|1797301000");
-    check_redact("TICKET res", "TICKET", true, "RES|6|100|OK|738|K7Q2MX|Nguyen|079123456789|VJ123", "RES|6|100|OK|738|K7Q2MX|Nguyen|***|VJ123");
+    check_redact("TICKET_DETAIL res", "TICKET_DETAIL", true, "RES|6|100|OK|738|K7Q2MX|Nguyen|079123456789|VJ123", "RES|6|100|OK|738|K7Q2MX|Nguyen|***|VJ123");
 
     // Phản hồi lỗi không có dữ liệu nhạy cảm, giữ nguyên
     check_redact("LOGIN error", "LOGIN", true, "RES|2|203|Sai tên đăng nhập hoặc mật khẩu", "RES|2|203|Sai tên đăng nhập hoặc mật khẩu");

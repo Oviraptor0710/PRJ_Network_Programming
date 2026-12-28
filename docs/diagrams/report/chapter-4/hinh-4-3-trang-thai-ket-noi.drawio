@@ -1,0 +1,46 @@
+<mxfile host="Electron">
+  <diagram id="hinh-4-3" name="Hình 4.3 Trạng thái của một kết nối">
+    <mxGraphModel dx="1200" dy="860" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="960" pageHeight="420" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="start" parent="1" style="ellipse;html=1;aspect=fixed;fillColor=#111827;strokeColor=#111827;" value="" vertex="1">
+          <mxGeometry height="18" width="18" x="116" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="connected" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;fontFamily=Arial;fontSize=16;fillColor=#DAE8FC;strokeColor=#6C8EBF;strokeWidth=1.5;fontColor=#111827;" value='&lt;b style="font-family:Courier New"&gt;CONNECTED&lt;/b&gt;&lt;br&gt;chưa bắt tay' vertex="1">
+          <mxGeometry height="64" width="170" x="40" y="150" as="geometry" />
+        </mxCell>
+        <mxCell id="ready" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;fontFamily=Arial;fontSize=16;fillColor=#FFF2CC;strokeColor=#D6B656;strokeWidth=1.5;fontColor=#111827;" value='&lt;b style="font-family:Courier New"&gt;READY&lt;/b&gt;&lt;br&gt;chưa đăng nhập' vertex="1">
+          <mxGeometry height="64" width="170" x="385" y="150" as="geometry" />
+        </mxCell>
+        <mxCell id="auth" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;fontFamily=Arial;fontSize=16;fillColor=#D5E8D4;strokeColor=#82B366;strokeWidth=1.5;fontColor=#111827;" value='&lt;b style="font-family:Courier New"&gt;AUTHENTICATED&lt;/b&gt;&lt;br&gt;đã đăng nhập' vertex="1">
+          <mxGeometry height="64" width="170" x="750" y="150" as="geometry" />
+        </mxCell>
+        <mxCell id="closed" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;fontFamily=Arial;fontSize=16;fillColor=#F8CECC;strokeColor=#B85450;strokeWidth=1.5;fontColor=#111827;" value="&lt;b&gt;Kết nối đã đóng&lt;/b&gt;" vertex="1">
+          <mxGeometry height="56" width="170" x="385" y="320" as="geometry" />
+        </mxCell>
+        <mxCell id="e-start" edge="1" parent="1" source="start" target="connected" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontFamily=Arial;fontSize=15;strokeColor=#374151;fontColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="server nhận kết nối TCP">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="0" y="0" as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="e-hello" edge="1" parent="1" source="connected" target="ready" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontFamily=Arial;fontSize=15;strokeColor=#374151;fontColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" value="HELLO đúng&lt;br&gt;phiên bản">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="-4" y="-24" as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="e-login" edge="1" parent="1" source="ready" target="auth" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontFamily=Arial;fontSize=15;strokeColor=#4D8B3A;fontColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.25;exitDx=0;exitDy=0;entryX=0;entryY=0.25;entryDx=0;entryDy=0;" value="LOGIN hoặc RESUME&lt;br&gt;thành công">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="-4" y="-24" as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="e-logout" edge="1" parent="1" source="auth" target="ready" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontFamily=Arial;fontSize=15;strokeColor=#374151;fontColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.75;exitDx=0;exitDy=0;entryX=1;entryY=0.75;entryDx=0;entryDy=0;" value="LOGOUT">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="4" y="16" as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="e-c1" edge="1" parent="1" source="connected" target="closed" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontFamily=Arial;fontSize=15;strokeColor=#B85450;fontColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" value="QUIT hoặc&lt;br&gt;mất kết nối">
+          <mxGeometry relative="1" x="-0.55" as="geometry"><mxPoint x="0" y="0" as="offset" /><Array as="points"><mxPoint x="125" y="348" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="e-c2" edge="1" parent="1" source="ready" target="closed" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontFamily=Arial;fontSize=15;strokeColor=#B85450;fontColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" value="QUIT hoặc&lt;br&gt;mất kết nối">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="0" y="0" as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="e-c3" edge="1" parent="1" source="auth" target="closed" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontFamily=Arial;fontSize=15;strokeColor=#B85450;fontColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" value="QUIT, mất kết nối, hoặc&lt;br&gt;bị server ngắt phiên">
+          <mxGeometry relative="1" x="-0.65" as="geometry"><mxPoint x="0" y="0" as="offset" /><Array as="points"><mxPoint x="835" y="348" /></Array></mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

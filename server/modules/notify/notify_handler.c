@@ -7,8 +7,8 @@
 
 // Số trường mong đợi, tính cả tên lệnh và request id (docs/protocol.md)
 enum {
-    NOTIFICATIONS_EXPECTED_FIELD_COUNT = 3,   // NOTIFICATIONS, id, chỉ chưa đọc
-    NOTIFY_READ_EXPECTED_FIELD_COUNT   = 3    // NOTIFY_READ, id, notification id
+    NOTIFICATIONS_EXPECTED_FIELD_COUNT = 3,  // NOTIFICATIONS, id, chỉ chưa đọc
+    MARK_READ_EXPECTED_FIELD_COUNT     = 3   // MARK_READ, id, notification id
 };
 
 static const char *notification_error_text(status_t status) {
@@ -69,10 +69,10 @@ void notify_handle_list(client_t *client, const request_t *request, char *fields
     free(rows);
 }
 
-// NOTIFY_READ|<id>|<notification id>
+// MARK_READ|<id>|<notification id>
 void notify_handle_read(client_t *client, const request_t *request, char *fields[], size_t field_count) {
     if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
-    if (!check_field_count(client, request, field_count, NOTIFY_READ_EXPECTED_FIELD_COUNT)) return;
+    if (!check_field_count(client, request, field_count, MARK_READ_EXPECTED_FIELD_COUNT)) return;
     long long notification_id;
     if (!parse_int_in_range(fields[2], 1, INT64_MAX, &notification_id)) {
         send_notification_error(client, request, STATUS_INVALID_VALUE);

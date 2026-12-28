@@ -36,7 +36,7 @@ static void cancel_quote_done(const cc_response_t *response, gpointer data) {
             .accept_label = "Hủy vé",
             .is_danger = true,
         };
-        if (confirm(&question)) request_async(cancel_done, NULL, "CANCEL", ticket, NULL);
+        if (confirm(&question)) request_async(cancel_done, NULL, "CANCEL_TICKET", ticket, NULL);
         g_free(title);
     }
     g_free(ticket);
@@ -92,7 +92,7 @@ static void change_quote_done(const cc_response_t *response, gpointer data) {
             .accept_label = "Đổi vé",
         };
         if (confirm(&question)) {
-            request_async(change_done, NULL, "CHANGE", request->ticket, request->flight, request->seat_class, "", NULL);
+            request_async(change_done, NULL, "CHANGE_TICKET", request->ticket, request->flight, request->seat_class, "", NULL);
         }
         g_free(title);
         g_free(hint);

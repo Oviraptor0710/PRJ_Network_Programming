@@ -60,10 +60,11 @@ static void add_flight_row(const flight_t *flight) {
     char *times = g_strdup_printf("%s → %s", depart, arrive);
     pack_fill(card, text_label(times, "h2"));
     g_free(times);
-    if (strcmp(flight->status, "DELAYED") == 0) {
-        GtkWidget *delayed = text_label("Đã dời giờ", "pill wait");
-        gtk_widget_set_valign(delayed, GTK_ALIGN_CENTER);
-        pack(card, delayed);
+    bool is_rescheduled = strcmp(flight->status, "RESCHEDULED") == 0;
+    if (is_rescheduled || strcmp(flight->status, "DELAYED") == 0) {
+        GtkWidget *changed = text_label(is_rescheduled ? "Đã đổi lịch" : "Đã dời giờ", "pill wait");
+        gtk_widget_set_valign(changed, GTK_ALIGN_CENTER);
+        pack(card, changed);
     }
     char *seats = g_strdup_printf("còn %d ghế", flight->free_seats);
     pack(card, text_label(seats, "small muted"));

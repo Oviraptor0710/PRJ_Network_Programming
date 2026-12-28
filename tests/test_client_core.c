@@ -41,7 +41,7 @@ static void test_format(void) {
     check_text("tiền bằng không", out, "0 đ");
 }
 
-// Dựng phản hồi TICKET giả từ một dòng RES
+// Dựng phản hồi TICKET_DETAIL giả từ một dòng RES
 static void make_ticket(cc_response_t *response, const char *name) {
     char line[512];
     snprintf(line, sizeof(line), "RES|5|100|OK|7380000000001|K7Q2MX|%s|001204000123|Vietjet Air|VJ123|HAN|SGN|1700000000|"
