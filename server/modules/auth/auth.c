@@ -125,7 +125,7 @@ static status_t make_password_hash(const char *password, unsigned char salt[SALT
     return STATUS_OK;
 }
 
-// ---------- Gửi mã qua email ----------
+// ---------- Xác thực email ----------
 
 static bool can_send_email(void) {
     return config_smtp_host() != NULL && config_smtp_from() != NULL;
@@ -138,10 +138,38 @@ static status_t queue_code_email(sqlite3 *db, code_purpose_t purpose, const char
     return status;
 }
 
+status_t auth_request_email_verification(const char *email) {
+    if (!auth_is_valid_email(email)) return STATUS_INVALID_VALUE;
+    if (!can_send_email()) return STATUS_GATEWAY_UNAVAILABLE;
+    char email_lower[EMAIL_SIZE];
+    lower_email(email, email_lower);
+
+    sqlite3 *db = db_get();
+    if (db == NULL) return STATUS_INTERNAL_ERROR;
+    int64_t user_id;
+    char username[USERNAME_SIZE];
+    status_t status = auth_repo_find_user_by_email(db, email_lower, &user_id, username);
+    if (status == STATUS_OK) return STATUS_EMAIL_TAKEN;
+    if (status != STATUS_NOT_FOUND) return status;
+
+    char code[EMAIL_CODE_SIZE];
+    bool is_too_soon = false;
+    status = auth_code_create(CODE_FOR_VERIFY_EMAIL, email_lower, code, &is_too_soon);
+    if (status != STATUS_OK || is_too_soon) return status;
+
+    char body[512];
+    snprintf(body, sizeof(body),
+             "Mã xác thực email: %s\n\n"
+             "Mã có hiệu lực trong %d phút. Nhập mã này vào ứng dụng đặt vé để xác nhận email là của bạn.\n"
+             "Nếu bạn không yêu cầu, hãy bỏ qua email này.\n",
+             code, EMAIL_CODE_TTL_SECONDS / 60);
+    return queue_code_email(db, CODE_FOR_VERIFY_EMAIL, email_lower, "Mã xác thực email", body);
+}
+
 // ---------- REGISTER ----------
 
 status_t auth_register(const char *username, const char *email, const char *password,
-                       const char *phone, int64_t *user_id) {
+                       const char *phone, const char *code, int64_t *user_id) {
     if (!is_valid_username(username) || !auth_is_valid_email(email) || !auth_is_valid_phone(phone)) {
         return STATUS_INVALID_VALUE;
     }
@@ -150,6 +178,8 @@ status_t auth_register(const char *username, const char *email, const char *pass
 
     char email_lower[EMAIL_SIZE];
     lower_email(email, email_lower);
+    // Mã chỉ bị hủy khi tạo xong tài khoản: trùng tên đăng nhập thì đổi tên rồi gửi lại cùng mã
+    if (!auth_code_matches(CODE_FOR_VERIFY_EMAIL, email_lower, code)) return STATUS_EMAIL_CODE_INVALID;
 
     unsigned char salt[SALT_BYTES], hash[HASH_BYTES];
     status = make_password_hash(password, salt, hash);
@@ -160,7 +190,9 @@ status_t auth_register(const char *username, const char *email, const char *pass
 
     new_user_t new_user = { .username = username, .email = email_lower, .phone = phone, .hash = hash, .salt = salt,
                             .created_at = (int64_t)time(NULL) };
-    return auth_repo_insert_user(db, &new_user, user_id);
+    status = auth_repo_insert_user(db, &new_user, user_id);
+    if (status == STATUS_OK) auth_code_forget(CODE_FOR_VERIFY_EMAIL, email_lower);
+    return status;
 }
 
 // ---------- LOGIN ----------
@@ -266,8 +298,17 @@ status_t auth_update_profile(int64_t user_id, const auth_profile_update_t *updat
 
     sqlite3 *db = db_get();
     if (db == NULL) return STATUS_INTERNAL_ERROR;
-    status_t status = auth_repo_update_profile(db, user_id, &normalized);
+    auth_profile_t current;
+    status_t status = auth_get_profile(user_id, &current);
+    if (status != STATUS_OK) return status;
+    // Đổi email thì phải chứng minh email mới là của mình; giữ email cũ thì không cần mã
+    bool is_new_email = strcmp(current.email, email_lower) != 0;
+    if (is_new_email && !auth_code_matches(CODE_FOR_VERIFY_EMAIL, email_lower, update->email_code)) {
+        return STATUS_EMAIL_CODE_INVALID;
+    }
+    status = auth_repo_update_profile(db, user_id, &normalized);
     if (status == STATUS_OK) {
+        if (is_new_email) auth_code_forget(CODE_FOR_VERIFY_EMAIL, email_lower);
         session_update_contact(user_id, email_lower, update->phone);
     }
     return status;

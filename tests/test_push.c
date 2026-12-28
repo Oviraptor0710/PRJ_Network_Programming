@@ -6,6 +6,7 @@
 #include "auth.h"
 #include "db.h"
 #include "push.h"
+#include "register_user.h"
 
 // Kiểm thử các tin PUSH (docs/protocol.md mục 8): dòng gửi đi đúng định dạng, người offline không nhận.
 // Người nhận đăng nhập thật qua auth_login trên một cặp socket. Chạy từ thư mục gốc của dự án: make test
@@ -121,8 +122,8 @@ int main(void) {
         return 1;
     }
     int64_t user_id;
-    check_status("đăng ký người online", auth_register("nguoimot", "mot@x.vn", "matkhau123", "", &user_id), STATUS_OK);
-    check_status("đăng ký người offline", auth_register("nguoihai", "hai@x.vn", "matkhau123", "", &user_id), STATUS_OK);
+    check_status("đăng ký người online", register_user("nguoimot", "mot@x.vn", "matkhau123", &user_id), STATUS_OK);
+    check_status("đăng ký người offline", register_user("nguoihai", "hai@x.vn", "matkhau123", &user_id), STATUS_OK);
 
     int pair[2];
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, pair) != 0) {

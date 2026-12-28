@@ -107,7 +107,7 @@ clean:
 	rm -rf build
 
 # Kiểm thử đặt lại mật khẩu trên database thật; chạy từ thư mục gốc dự án
-build/test_auth: tests/test_auth.c tests/fixture.h $(SRC) $(HDR) db/schema.sql
+build/test_auth: tests/test_auth.c tests/register_user.h tests/fixture.h $(SRC) $(HDR) db/schema.sql
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_auth.c $(TEST_SRC) -o build/test_auth $(LDLIBS)
 
@@ -132,12 +132,12 @@ build/test_conn: tests/test_conn.c server/core/conn.c server/core/conn.h server/
 	$(CC) $(CFLAGS) tests/test_conn.c server/core/conn.c server/core/log.c -o build/test_conn
 
 # Kiểm thử các tin PUSH trên socket thật và database tạo từ db/schema.sql; chạy từ thư mục gốc dự án
-build/test_push: tests/test_push.c $(SRC) $(HDR) db/schema.sql
+build/test_push: tests/test_push.c tests/register_user.h $(SRC) $(HDR) db/schema.sql
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_push.c $(TEST_SRC) -o build/test_push $(LDLIBS)
 
 # Kiểm thử ADMIN_FLIGHT (đổi chuyến, thông báo, email, tin PUSH|FLIGHT) trên database thật; chạy từ thư mục gốc dự án
-build/test_admin: tests/test_admin.c $(SRC) $(HDR) db/schema.sql
+build/test_admin: tests/test_admin.c tests/register_user.h $(SRC) $(HDR) db/schema.sql
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_admin.c $(TEST_SRC) -o build/test_admin $(LDLIBS)
 

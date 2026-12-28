@@ -18,6 +18,7 @@ typedef struct {
 
 static const redact_rule_t REDACT_RULES[] = {
     { "REGISTER", false, 4 },   // password
+    { "REGISTER", false, 6 },   // mã gửi qua email
     { "LOGIN",    false, 3 },   // password
     { "CHANGE_PASSWORD", false, 2 },   // mật khẩu cũ
     { "CHANGE_PASSWORD", false, 3 },   // mật khẩu mới
@@ -25,6 +26,7 @@ static const redact_rule_t REDACT_RULES[] = {
     { "RESET_PASSWORD", false, 3 },   // mã gửi qua email
     { "RESET_PASSWORD", false, 4 },   // password
     { "UPDATE_PROFILE", false, 7 },   // số giấy tờ
+    { "UPDATE_PROFILE", false, 8 },   // mã gửi qua email
     { "LOGIN",    true,  7 },   // token
     { "RESUME",   true,  7 },   // token
     { "PROFILE",  true,  11 },  // số giấy tờ
@@ -199,11 +201,11 @@ static bool field_is_number(const char *line, size_t index, long *value) {
 static bool request_shape_is_valid(const char *command, const char *line) {
     size_t expected = 0;
     if (strcasecmp(command, "LOGIN") == 0) expected = 4;
-    else if (strcasecmp(command, "REGISTER") == 0) expected = 6;
+    else if (strcasecmp(command, "REGISTER") == 0) expected = 7;
     else if (strcasecmp(command, "CHANGE_PASSWORD") == 0) expected = 4;
     else if (strcasecmp(command, "RESUME") == 0) expected = 3;
     else if (strcasecmp(command, "RESET_PASSWORD") == 0) expected = 5;
-    else if (strcasecmp(command, "UPDATE_PROFILE") == 0) expected = 8;
+    else if (strcasecmp(command, "UPDATE_PROFILE") == 0) expected = 9;
     else if (strcasecmp(command, "BOOK") != 0) return true;   // lệnh không có bí mật
 
     long number;

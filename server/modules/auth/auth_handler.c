@@ -5,12 +5,13 @@
 
 // Số trường mong đợi, tính cả tên lệnh và request id (docs/protocol.md)
 enum {
-    REGISTER_EXPECTED_FIELD_COUNT = 6,   // REGISTER, id, username, email, password, phone
+    VERIFY_EMAIL_EXPECTED_FIELD_COUNT = 3,   // VERIFY_EMAIL, id, email
+    REGISTER_EXPECTED_FIELD_COUNT = 7,   // REGISTER, id, username, email, password, phone, code
     LOGIN_EXPECTED_FIELD_COUNT    = 4,   // LOGIN, id, username, password
     RESUME_EXPECTED_FIELD_COUNT   = 3,   // RESUME, id, token
     LOGOUT_EXPECTED_FIELD_COUNT   = 2,   // LOGOUT, id
     PROFILE_EXPECTED_FIELD_COUNT  = 2,   // PROFILE, id
-    UPDATE_PROFILE_EXPECTED_FIELD_COUNT  = 8,   // UPDATE_PROFILE, id, email, phone, title, full_name, birth_date, id_number
+    UPDATE_PROFILE_EXPECTED_FIELD_COUNT  = 9,   // UPDATE_PROFILE, id, email, phone, title, full_name, birth_date, id_number, code
     CHANGE_PASSWORD_EXPECTED_FIELD_COUNT = 4,   // CHANGE_PASSWORD, id, old_password, new_password
     FORGOT_PASSWORD_EXPECTED_FIELD_COUNT = 3,   // FORGOT_PASSWORD, id, email
     RESET_PASSWORD_EXPECTED_FIELD_COUNT  = 5    // RESET_PASSWORD, id, email, code, new password
@@ -32,13 +33,26 @@ static const char *account_error_text(status_t status) {
     }
 }
 
-// REGISTER|<id>|<username>|<email>|<password>|[phone]
+// VERIFY_EMAIL|<id>|<email>: trước khi đăng nhập (đăng ký) và sau khi đăng nhập (đổi email)
+void auth_handle_verify_email(client_t *client, const request_t *request, char *fields[], size_t field_count) {
+    if (!check_state(client, request, STATE_READY, STATE_AUTHENTICATED)) return;
+    if (!check_field_count(client, request, field_count, VERIFY_EMAIL_EXPECTED_FIELD_COUNT)) return;
+
+    status_t status = auth_request_email_verification(fields[2]);
+    if (status != STATUS_OK) {
+        send_error(client, request, client_visible_status(status), account_error_text(status));
+        return;
+    }
+    send_response(client, request, REPLY_OK, "Mã xác thực được gửi tới email, mỗi phút chỉ gửi một mã", NULL, 0);
+}
+
+// REGISTER|<id>|<username>|<email>|<password>|[phone]|<mã xác thực email>
 void auth_handle_register(client_t *client, const request_t *request, char *fields[], size_t field_count) {
     if (!check_state(client, request, STATE_READY, STATE_READY)) return;
     if (!check_field_count(client, request, field_count, REGISTER_EXPECTED_FIELD_COUNT)) return;
 
     int64_t user_id;
-    status_t status = auth_register(fields[2], fields[3], fields[4], fields[5], &user_id);
+    status_t status = auth_register(fields[2], fields[3], fields[4], fields[5], fields[6], &user_id);
     if (status != STATUS_OK) {
         // Lỗi nội bộ (OpenSSL, SQLite) không lộ chi tiết: gửi 900
         send_error(client, request, status < 300 || status == STATUS_DATABASE_BUSY ? status : STATUS_INTERNAL_ERROR,
@@ -150,14 +164,15 @@ void auth_handle_profile(client_t *client, const request_t *request, size_t fiel
     send_response(client, request, REPLY_OK, "OK", extra, 8);
 }
 
-// UPDATE_PROFILE|<id>|<email>|[phone]|[danh xưng]|[họ tên]|[ngày sinh]|[số giấy tờ]
+// UPDATE_PROFILE|<id>|<email>|[phone]|[danh xưng]|[họ tên]|[ngày sinh]|[số giấy tờ]|[mã xác thực email mới]
 void auth_handle_update_profile(client_t *client, const request_t *request, char *fields[], size_t field_count) {
     if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
     if (!check_field_count(client, request, field_count, UPDATE_PROFILE_EXPECTED_FIELD_COUNT)) return;
 
     auth_profile_update_t update = {
         .email = fields[2], .phone = fields[3], .title = fields[4],
-        .full_name = fields[5], .birth_date = fields[6], .identity_number = fields[7]
+        .full_name = fields[5], .birth_date = fields[6], .identity_number = fields[7],
+        .email_code = fields[8]
     };
     status_t status = auth_update_profile(client->user_id, &update);
     if (status != STATUS_OK) {

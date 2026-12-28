@@ -88,6 +88,9 @@ void dispatch_command(client_t *client, char *fields[], size_t field_count) {
     else if (strcmp(command, "PING") == 0) {
         handle_ping(client, &request, field_count);
     }
+    else if (strcmp(command, "VERIFY_EMAIL") == 0) {
+        auth_handle_verify_email(client, &request, fields, field_count);
+    }
     else if (strcmp(command, "REGISTER") == 0) {
         auth_handle_register(client, &request, fields, field_count);
     }

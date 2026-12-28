@@ -6,6 +6,7 @@
 #include "admin.h"
 #include "auth.h"
 #include "db.h"
+#include "register_user.h"
 
 // Kiểm thử ADMIN_FLIGHT (docs/protocol.md mục 7.6) và tin PUSH (mục 8) trên database thật tạo từ db/schema.sql.
 // Chạy từ thư mục gốc của dự án: make test
@@ -118,9 +119,9 @@ static void create_fixture(void) {
 // Người dùng thật (qua auth_register) để user_id và email khớp với phiên đăng nhập; vé thêm sau.
 static void create_users_and_tickets(void) {
     int64_t id;
-    check_status("fixture: người 1", auth_register("nguoimot", "mot@x.vn", "matkhau123", "", &id), STATUS_OK);
-    check_status("fixture: người 2", auth_register("nguoihai", "hai@x.vn", "matkhau123", "", &id), STATUS_OK);
-    check_status("fixture: người 3", auth_register("nguoiba", "ba@x.vn", "matkhau123", "", &id), STATUS_OK);
+    check_status("fixture: người 1", register_user("nguoimot", "mot@x.vn", "matkhau123", &id), STATUS_OK);
+    check_status("fixture: người 2", register_user("nguoihai", "hai@x.vn", "matkhau123", &id), STATUS_OK);
+    check_status("fixture: người 3", register_user("nguoiba", "ba@x.vn", "matkhau123", &id), STATUS_OK);
 
     // Email liên hệ khác email tài khoản. Người 1 có thêm đặt chỗ 4 (email liên hệ khác) và 5 (trùng đặt chỗ 1, khác hoa thường)
     const struct { int user; const char *contact_email; } bookings[] = {
