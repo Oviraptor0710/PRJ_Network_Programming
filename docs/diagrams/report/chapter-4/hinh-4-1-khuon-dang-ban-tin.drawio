@@ -1,0 +1,112 @@
+<mxfile host="Electron">
+  <diagram id="hinh-4-1" name="Hình 4.1 Bốn loại dòng của giao thức">
+    <mxGraphModel dx="1200" dy="860" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="820" pageHeight="380" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="yeu-cau-ten" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#111827;" value="Yêu cầu" vertex="1">
+          <mxGeometry x="20" y="20" width="140" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="yeu-cau" parent="1" style="swimlane;startSize=0;html=1;childLayout=stackLayout;horizontal=1;horizontalStack=1;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=none;strokeColor=none;" value="" vertex="1">
+          <mxGeometry x="170" y="20" width="630" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="yeu-cau-1" parent="yeu-cau" style="rounded=0;whiteSpace=wrap;html=1;fontFamily=Courier New;fontSize=16;fillColor=#DAE8FC;strokeColor=#6C8EBF;strokeWidth=1.5;fontColor=#111827;" value="TÊN LỆNH" vertex="1">
+          <mxGeometry x="0" y="0" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="yeu-cau-2" parent="yeu-cau" style="rounded=0;whiteSpace=wrap;html=1;fontFamily=Courier New;fontSize=16;fillColor=#FFF2CC;strokeColor=#D6B656;strokeWidth=1.5;fontColor=#111827;" value="request id" vertex="1">
+          <mxGeometry x="130" y="0" width="140" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="yeu-cau-3" parent="yeu-cau" style="rounded=0;whiteSpace=wrap;html=1;fontFamily=Courier New;fontSize=16;fillColor=#F5F5F5;strokeColor=#666666;strokeWidth=1.5;fontColor=#111827;" value="tham số 1" vertex="1">
+          <mxGeometry x="270" y="0" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="yeu-cau-4" parent="yeu-cau" style="rounded=0;whiteSpace=wrap;html=1;fontFamily=Courier New;fontSize=16;fillColor=#F5F5F5;strokeColor=#666666;strokeWidth=1.5;fontColor=#111827;" value="tham số 2" vertex="1">
+          <mxGeometry x="400" y="0" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="yeu-cau-5" parent="yeu-cau" style="rounded=0;whiteSpace=wrap;html=1;fontFamily=Courier New;fontSize=16;fillColor=#F5F5F5;strokeColor=#666666;strokeWidth=1.5;fontColor=#111827;" value="···" vertex="1">
+          <mxGeometry x="530" y="0" width="50" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="yeu-cau-6" parent="yeu-cau" style="rounded=0;whiteSpace=wrap;html=1;fontFamily=Courier New;fontSize=16;fillColor=#F5F5F5;strokeColor=#666666;strokeWidth=1.5;fontColor=#111827;" value="LF" vertex="1">
+          <mxGeometry x="580" y="0" width="50" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="yeu-cau-vi-du" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Courier New;fontSize=15;fontColor=#374151;spacingLeft=0;" value="SEATMAP|4|87|ECONOMY" vertex="1">
+          <mxGeometry x="170" y="62" width="630" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="phan-hoi-ten" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#111827;" value="Phản hồi" vertex="1">
+          <mxGeometry x="20" y="110" width="140" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="phan-hoi" parent="1" style="swimlane;startSize=0;html=1;childLayout=stackLayout;horizontal=1;horizontalStack=1;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=none;strokeColor=none;" value="" vertex="1">
+          <mxGeometry x="170" y="110" width="560" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="phan-hoi-1" parent="phan-hoi" style="rounded=0;whiteSpace=wrap;html=1;fontFamily=Courier New;fontSize=16;fillColor=#D5E8D4;strokeColor=#82B366;strokeWidth=1.5;fontColor=#111827;" value="RES" vertex="1">
+          <mxGeometry x="0" y="0" width="70" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="phan-hoi-2" parent="phan-hoi" style="rounded=0;whiteSpace=wrap;html=1;fontFamily=Courier New;fontSize=16;fillColor=#FFF2CC;strokeColor=#D6B656;strokeWidth=1.5;fontColor=#111827;" value="request id" vertex="1">
+          <mxGeometry x="70" y="0" width="140" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="phan-hoi-3" parent="phan-hoi" style="rounded=0;whiteSpace=wrap;html=1;fontFamily=Courier New;fontSize=16;fillColor=#F8CECC;strokeColor=#B85450;strokeWidth=1.5;fontColor=#111827;" value="mã" vertex="1">
+          <mxGeometry x="210" y="0" width="60" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="phan-hoi-4" parent="phan-hoi" style="rounded=0;whiteSpace=wrap;html=1;fontFamily=Courier New;fontSize=16;fillColor=#F5F5F5;strokeColor=#666666;strokeWidth=1.5;fontColor=#111827;" value="mô tả" vertex="1">
+          <mxGeometry x="270" y="0" width="90" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="phan-hoi-5" parent="phan-hoi" style="rounded=0;whiteSpace=wrap;html=1;fontFamily=Courier New;fontSize=16;fillColor=#F5F5F5;strokeColor=#666666;strokeWidth=1.5;fontColor=#111827;" value="dữ liệu ···" vertex="1">
+          <mxGeometry x="360" y="0" width="150" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="phan-hoi-6" parent="phan-hoi" style="rounded=0;whiteSpace=wrap;html=1;fontFamily=Courier New;fontSize=16;fillColor=#F5F5F5;strokeColor=#666666;strokeWidth=1.5;fontColor=#111827;" value="LF" vertex="1">
+          <mxGeometry x="510" y="0" width="50" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="phan-hoi-vi-du" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Courier New;fontSize=15;fontColor=#374151;spacingLeft=0;" value="RES|4|101|OK|36" vertex="1">
+          <mxGeometry x="170" y="152" width="630" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="dong-du-lieu-ten" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#111827;" value="Dòng dữ liệu" vertex="1">
+          <mxGeometry x="20" y="200" width="140" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="dong-du-lieu" parent="1" style="swimlane;startSize=0;html=1;childLayout=stackLayout;horizontal=1;horizontalStack=1;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=none;strokeColor=none;" value="" vertex="1">
+          <mxGeometry x="170" y="200" width="490" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="dong-du-lieu-1" parent="dong-du-lieu" style="rounded=0;whiteSpace=wrap;html=1;fontFamily=Courier New;fontSize=16;fillColor=#D5E8D4;strokeColor=#82B366;strokeWidth=1.5;fontColor=#111827;" value="ROW" vertex="1">
+          <mxGeometry x="0" y="0" width="70" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="dong-du-lieu-2" parent="dong-du-lieu" style="rounded=0;whiteSpace=wrap;html=1;fontFamily=Courier New;fontSize=16;fillColor=#FFF2CC;strokeColor=#D6B656;strokeWidth=1.5;fontColor=#111827;" value="request id" vertex="1">
+          <mxGeometry x="70" y="0" width="140" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="dong-du-lieu-3" parent="dong-du-lieu" style="rounded=0;whiteSpace=wrap;html=1;fontFamily=Courier New;fontSize=16;fillColor=#F5F5F5;strokeColor=#666666;strokeWidth=1.5;fontColor=#111827;" value="cột 1" vertex="1">
+          <mxGeometry x="210" y="0" width="90" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="dong-du-lieu-4" parent="dong-du-lieu" style="rounded=0;whiteSpace=wrap;html=1;fontFamily=Courier New;fontSize=16;fillColor=#F5F5F5;strokeColor=#666666;strokeWidth=1.5;fontColor=#111827;" value="cột 2" vertex="1">
+          <mxGeometry x="300" y="0" width="90" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="dong-du-lieu-5" parent="dong-du-lieu" style="rounded=0;whiteSpace=wrap;html=1;fontFamily=Courier New;fontSize=16;fillColor=#F5F5F5;strokeColor=#666666;strokeWidth=1.5;fontColor=#111827;" value="···" vertex="1">
+          <mxGeometry x="390" y="0" width="50" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="dong-du-lieu-6" parent="dong-du-lieu" style="rounded=0;whiteSpace=wrap;html=1;fontFamily=Courier New;fontSize=16;fillColor=#F5F5F5;strokeColor=#666666;strokeWidth=1.5;fontColor=#111827;" value="LF" vertex="1">
+          <mxGeometry x="440" y="0" width="50" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="dong-du-lieu-vi-du" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Courier New;fontSize=15;fontColor=#374151;spacingLeft=0;" value="ROW|4|12A|FREE" vertex="1">
+          <mxGeometry x="170" y="242" width="630" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="tin-day-ten" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#111827;" value="Tin đẩy" vertex="1">
+          <mxGeometry x="20" y="290" width="140" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="tin-day" parent="1" style="swimlane;startSize=0;html=1;childLayout=stackLayout;horizontal=1;horizontalStack=1;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=none;strokeColor=none;" value="" vertex="1">
+          <mxGeometry x="170" y="290" width="390" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="tin-day-1" parent="tin-day" style="rounded=0;whiteSpace=wrap;html=1;fontFamily=Courier New;fontSize=16;fillColor=#FFF2CC;strokeColor=#D6B656;strokeWidth=1.5;fontColor=#111827;" value="PUSH" vertex="1">
+          <mxGeometry x="0" y="0" width="70" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="tin-day-2" parent="tin-day" style="rounded=0;whiteSpace=wrap;html=1;fontFamily=Courier New;fontSize=16;fillColor=#DAE8FC;strokeColor=#6C8EBF;strokeWidth=1.5;fontColor=#111827;" value="loại tin" vertex="1">
+          <mxGeometry x="70" y="0" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="tin-day-3" parent="tin-day" style="rounded=0;whiteSpace=wrap;html=1;fontFamily=Courier New;fontSize=16;fillColor=#F5F5F5;strokeColor=#666666;strokeWidth=1.5;fontColor=#111827;" value="dữ liệu ···" vertex="1">
+          <mxGeometry x="190" y="0" width="150" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="tin-day-4" parent="tin-day" style="rounded=0;whiteSpace=wrap;html=1;fontFamily=Courier New;fontSize=16;fillColor=#F5F5F5;strokeColor=#666666;strokeWidth=1.5;fontColor=#111827;" value="LF" vertex="1">
+          <mxGeometry x="340" y="0" width="50" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="tin-day-vi-du" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontFamily=Courier New;fontSize=15;fontColor=#374151;spacingLeft=0;" value="PUSH|ORDER|55|PAID|12|Đơn 55 đã thanh toán" vertex="1">
+          <mxGeometry x="170" y="332" width="630" height="26" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
