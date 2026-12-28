@@ -67,10 +67,10 @@ static status_t check_new_password(const char *password) {
 
 #define VIETNAM_UTC_OFFSET_SECONDS (7 * 3600)
 
-// Rỗng, hoặc chữ số có thể bắt đầu bằng '+'
+// Rỗng, hoặc chữ số có thể bắt đầu bằng '+' (chỉ có dấu '+' thì không phải số điện thoại)
 bool auth_is_valid_phone(const char *phone) {
     size_t len = strlen(phone);
-    if (len > (PHONE_NUMBER_SIZE - 1)) return false;
+    if (len > (PHONE_NUMBER_SIZE - 1) || strcmp(phone, "+") == 0) return false;
     for (size_t i = 0; i < len; i++) {
         if (!isdigit((unsigned char)phone[i]) && !(i == 0 && phone[i] == '+')) return false;
     }

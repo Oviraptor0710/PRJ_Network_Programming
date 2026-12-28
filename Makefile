@@ -25,6 +25,10 @@ build/server_load: $(SRC) $(HDR)
 load:
 	python3 tests/load_test.py $(ARGS)
 
+# Chạy mọi test đơn vị, đo độ phủ và lưu báo cáo vào build/unit_test/ (docs/unit-test-plan.md)
+coverage:
+	python3 tests/unit_report.py
+
 tsan: $(SRC) $(HDR)
 	mkdir -p build
 	$(CC) $(CFLAGS) -fsanitize=thread $(SRC) -o build/server_tsan $(LDLIBS)
@@ -61,7 +65,7 @@ integration:
 	bash tests/integration.sh
 	bash tests/integration.sh --tsan
 
-.PHONY: db sample-data run test tsan clean client gtk integration load
+.PHONY: db sample-data run test tsan clean client gtk integration load coverage
 gtk: build/client_gtk
 client: build/client
 
@@ -79,25 +83,10 @@ db:
 	sqlite3 build/flight.db < db/schema.sql
 	sqlite3 build/flight.db < db/seed.sql
 
-test: build/test_log build/test_auth build/test_tickets build/test_payment build/test_notify build/test_conn build/test_push build/test_flight_operations build/test_expire build/test_tls build/test_https build/test_settle build/test_query build/test_ipn build/test_refund build/test_mailer build/test_client_core build/test_reply
-	./build/test_log
-	./build/test_auth
-	./build/test_tickets
-	./build/test_payment
-	./build/test_notify
-	./build/test_conn
-	./build/test_push
-	./build/test_flight_operations
-	./build/test_expire
-	./build/test_tls
-	./build/test_https
-	./build/test_settle
-	./build/test_query
-	./build/test_ipn
-	./build/test_refund
-	./build/test_mailer
-	./build/test_client_core
-	./build/test_reply
+# Chạy hết mọi test đơn vị rồi mới tổng kết test nào sai
+TESTS = build/test_log build/test_framer build/test_codec build/test_flight build/test_booking build/test_cancel build/test_auth build/test_tickets build/test_payment build/test_notify build/test_conn build/test_push build/test_flight_operations build/test_expire build/test_tls build/test_https build/test_settle build/test_query build/test_ipn build/test_refund build/test_mailer build/test_client_core build/test_reply
+test: $(TESTS)
+	@bash tests/run_all.sh $(TESTS)
 
 build/test_log: tests/test_log.c server/core/log.c server/core/log.h common/size_limits.h
 	mkdir -p build
@@ -106,8 +95,22 @@ build/test_log: tests/test_log.c server/core/log.c server/core/log.h common/size
 clean:
 	rm -rf build
 
+# Kiểm thử tách dòng và mã hóa trường theo giá trị biên; hàm thuần, không cần database
+build/test_framer: tests/test_framer.c tests/cases.h common/framer.c common/framer.h common/size_limits.h
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_framer.c common/framer.c -o build/test_framer
+
+build/test_codec: tests/test_codec.c tests/cases.h common/codec.c common/codec.h common/size_limits.h
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/test_codec.c common/codec.c -o build/test_codec
+
+# Kiểm thử ngày, chuyến còn bán, đặt vé và hủy vé theo giá trị biên trên database thật; chạy từ thư mục gốc dự án
+build/test_flight build/test_booking build/test_cancel: build/%: tests/%.c tests/cases.h tests/fixture.h $(SRC) $(HDR) db/schema.sql
+	mkdir -p build
+	$(CC) $(CFLAGS) $< $(TEST_SRC) -o $@ $(LDLIBS)
+
 # Kiểm thử đặt lại mật khẩu trên database thật; chạy từ thư mục gốc dự án
-build/test_auth: tests/test_auth.c tests/register_user.h tests/fixture.h $(SRC) $(HDR) db/schema.sql
+build/test_auth: tests/test_auth.c tests/register_user.h tests/cases.h tests/fixture.h $(SRC) $(HDR) db/schema.sql
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_auth.c $(TEST_SRC) -o build/test_auth $(LDLIBS)
 

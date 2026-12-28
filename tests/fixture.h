@@ -18,14 +18,14 @@
 
 static int failures = 0;
 
-static void check_true(const char *name, bool condition) {
+__attribute__((unused)) static void check_true(const char *name, bool condition) {
     if (!condition) {
         printf("FAIL %s\n", name);
         failures++;
     }
 }
 
-static void check_int(const char *name, long long actual, long long expected) {
+__attribute__((unused)) static void check_int(const char *name, long long actual, long long expected) {
     if (actual != expected) {
         printf("FAIL %s: nhận %lld, cần %lld\n", name, actual, expected);
         failures++;
@@ -47,7 +47,7 @@ static void run_sql(sqlite3 *db, const char *sql) {
     }
 }
 
-static long long query_int(const char *sql) {
+__attribute__((unused)) static long long query_int(const char *sql) {
     sqlite3_stmt *stmt = NULL;
     sqlite3_prepare_v2(db_get(), sql, -1, &stmt, NULL);
     sqlite3_step(stmt);
