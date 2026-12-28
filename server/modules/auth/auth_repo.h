@@ -24,7 +24,7 @@ typedef struct {
 status_t auth_repo_insert_user(sqlite3 *db, const new_user_t *user, int64_t *user_id);
 
 // Đọc người dùng theo tên (không điền user->token). Lỗi: STATUS_NOT_FOUND.
-status_t auth_repo_find_user(sqlite3 *db, const char *username, auth_user_t *user,
+status_t auth_repo_find_user(sqlite3 *db, const char *username, session_user_t *user,
                              unsigned char hash[HASH_BYTES], unsigned char salt[SALT_BYTES]);
 
 // email đã đổi sang chữ thường. Lỗi: STATUS_NOT_FOUND.

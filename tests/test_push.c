@@ -131,7 +131,7 @@ int main(void) {
     }
     conn_t conn;
     conn_init(&conn, pair[0]);
-    auth_user_t user;
+    session_user_t user;
     check_status("đăng nhập", auth_login("nguoimot", "matkhau123", &conn, &user), STATUS_OK);
 
     test_push_lines(pair[1]);

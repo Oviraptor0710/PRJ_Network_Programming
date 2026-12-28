@@ -36,7 +36,7 @@ status_t auth_repo_insert_user(sqlite3 *db, const new_user_t *user, int64_t *use
     return status;
 }
 
-status_t auth_repo_find_user(sqlite3 *db, const char *username, auth_user_t *user,
+status_t auth_repo_find_user(sqlite3 *db, const char *username, session_user_t *user,
                              unsigned char hash[HASH_BYTES], unsigned char salt[SALT_BYTES]) {
     sqlite3_stmt *stmt = NULL;
     status_t status = db_prepare(db,

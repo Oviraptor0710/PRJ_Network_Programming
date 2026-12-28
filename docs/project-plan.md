@@ -50,7 +50,7 @@ bảng online user_id → kết nối (online_mutex) · khóa nghiệp vụ gh�
 
 ### Cấu trúc module
 
-Server là modular monolith: một module nền tảng `core/` (mạng, ghép bản tin, log, database, mật mã, cấu hình, luồng nền; việc chọn handler theo tên lệnh dùng `if / else if` ở `server/dispatch.c`) và các module tính năng `auth`, `flight`, `booking`, `payment`, `notify`, `mailer`, mỗi module gồm handler → nghiệp vụ → repo, mỗi tầng là file riêng. Module tính năng gọi `core`, `core` không gọi ngược; không có vòng phụ thuộc giữa các module. Chi tiết, sơ đồ và phân công theo module: [architecture.md](architecture.md).
+Server là modular monolith: một module nền tảng `core/` (mạng, ghép bản tin, log, database, mật mã, cấu hình, luồng nền; việc chọn handler theo tên lệnh dùng `if / else if` ở `server/dispatch.c`) và các module tính năng `auth`, `session`, `flight`, `booking`, `payment`, `notify`, `mailer`, mỗi module gồm handler → nghiệp vụ → repo, mỗi tầng là file riêng. Module tính năng gọi `core`, `core` không gọi ngược; không có vòng phụ thuộc giữa các module. Chi tiết, sơ đồ và phân công theo module: [architecture.md](architecture.md).
 
 ### Lý do chọn pthread và các mô hình đã cân nhắc
 

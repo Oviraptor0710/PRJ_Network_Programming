@@ -4,12 +4,12 @@
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include "dispatch.h"
-#include "auth.h"
 #include "codec.h"
 #include "conn.h"
 #include "framer.h"
 #include "log.h"
 #include "net.h"
+#include "session.h"
 #include "size_limits.h"
 #include "status.h"
 
@@ -97,8 +97,8 @@ void handle_client(int client_socket) {
     }
     // Phải gỡ phiên trước khi net.c đóng socket, kẻo fd bị tái dùng mà phiên cũ còn trỏ vào nó
     if (client.state == STATE_AUTHENTICATED) {
-        auth_detach(client.user_id, &client.conn);
+        session_detach(client.user_id, &client.conn);
     }
-    conn_destroy(&client.conn);   // sau auth_detach: từ đây không luồng nào còn giữ con trỏ tới conn
+    conn_destroy(&client.conn);   // sau session_detach: từ đây không luồng nào còn giữ con trỏ tới conn
     log_info("fd=%d %s CLOSE", client_socket, client.peer);
 }

@@ -3,7 +3,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
-#include <sys/socket.h>
 #include <openssl/crypto.h>
 #include <openssl/evp.h>
 #include <openssl/rand.h>
@@ -13,32 +12,15 @@
 #include "db.h"
 #include "log.h"
 #include "mailer.h"
+#include "session.h"
 
 #define PBKDF2_ITERATIONS 100000
-
-#define SESSION_TTL_SECONDS (24 * 60 * 60)   // docs/protocol.md mục 5.2: token hết hạn sau 24 giờ
 
 // Mã đặt lại mật khẩu (docs/business-rules.md mục 1)
 #define RESET_CODE_TTL_SECONDS (10 * 60)
 #define RESET_CODE_COOLDOWN_SECONDS 60       // giữa hai lần gửi mã cho cùng một tài khoản
 #define MAX_RESET_ATTEMPTS 5
 #define MAX_RESET_CODES 256                  // số tài khoản có mã cùng lúc; đầy thì bỏ mã cũ nhất
-
-// Phiên của một tài khoản. Khi kết nối rớt, phiên được giữ lại (conn = NULL) để client RESUME.
-typedef struct {
-    bool in_use;
-    int64_t user_id;
-    char username[USERNAME_SIZE];   // chép từ lúc đăng nhập để RESUME không phải đọc lại database
-    bool is_admin;
-    char email[EMAIL_SIZE];
-    char phone[PHONE_NUMBER_SIZE];
-    conn_t *conn;                   // NULL: kết nối đã rớt, phiên chỉ còn chờ RESUME
-    time_t expires_at;              // giờ Unix; quá mốc này thì token không dùng được nữa
-    char token[TOKEN_HEX_SIZE];
-} session_t;
-
-static session_t sessions[MAX_CLIENTS];
-static pthread_mutex_t sessions_lock = PTHREAD_MUTEX_INITIALIZER;
 
 // Mã chỉ nằm trong bộ nhớ như phiên đăng nhập: khởi động lại server thì phải xin mã mới
 typedef struct {
@@ -160,15 +142,6 @@ static status_t make_password_hash(const char *password, unsigned char salt[SALT
     return STATUS_OK;
 }
 
-static bool make_token(char *out) {
-    unsigned char bytes[TOKEN_HEX_SIZE / 2];
-    if (RAND_bytes(bytes, sizeof(bytes)) != 1) return false;
-    for (size_t i = 0; i < sizeof(bytes); i++) {
-        snprintf(out + i * 2, 3, "%02x", bytes[i]);
-    }
-    return true;
-}
-
 // ---------- REGISTER ----------
 
 status_t auth_register(const char *username, const char *email, const char *password,
@@ -196,70 +169,7 @@ status_t auth_register(const char *username, const char *email, const char *pass
 
 // ---------- LOGIN ----------
 
-static const char KICKED_BY_LOGIN[] = "PUSH|SESSION|KICKED|Tai khoan dang nhap o noi khac\n";
-static const char KICKED_BY_RESET[] = "PUSH|SESSION|KICKED|Mat khau vua duoc dat lai\n";
-
-// Gọi khi đang giữ sessions_lock: ngắt kết nối cũ của cùng tài khoản. line là tin PUSH nói lý do.
-static void kick_session(session_t *old_session, const char *line) {
-    if (old_session->conn == NULL) return;   // đang chờ RESUME, không có kết nối để ngắt
-    // Không chặn nếu máy kia chậm; shutdown làm recv của luồng cũ trả 0 nên luồng đó tự dọn dẹp
-    conn_try_send(old_session->conn, line, strlen(line));
-    shutdown(old_session->conn->socket, SHUT_RDWR);
-    log_info("fd=%d KICKED user_id=%lld", old_session->conn->socket, (long long)old_session->user_id);
-}
-
-// Gọi khi đang giữ sessions_lock.
-static void fill_session(session_t *session, const auth_user_t *user, conn_t *conn, time_t now) {
-    session->in_use = true;
-    session->user_id = user->user_id;
-    snprintf(session->username, sizeof(session->username), "%s", user->username);
-    session->is_admin = user->is_admin;
-    snprintf(session->email, sizeof(session->email), "%s", user->email);
-    snprintf(session->phone, sizeof(session->phone), "%s", user->phone);
-    session->conn = conn;
-    session->expires_at = now + SESSION_TTL_SECONDS;
-    snprintf(session->token, sizeof(session->token), "%s", user->token);
-}
-
-// Ghi nhận phiên mới (sinh token ghi vào user->token); nếu tài khoản đang có phiên ở kết nối khác
-// thì ngắt kết nối đó, nếu đang có phiên chờ RESUME thì bỏ phiên đó.
-static status_t open_session(auth_user_t *user, conn_t *conn) {
-    if (!make_token(user->token)) return STATUS_INTERNAL_ERROR;
-
-    time_t now = time(NULL);
-    status_t status = STATUS_OK;
-    session_t *free_slot = NULL;
-    session_t *oldest_waiting = NULL;   // phiên chờ RESUME sắp hết hạn nhất, nhường chỗ khi bảng đầy
-    pthread_mutex_lock(&sessions_lock);
-    for (int i = 0; i < MAX_CLIENTS; i++) {
-        session_t *session = &sessions[i];
-        if (session->in_use && session->conn == NULL && session->expires_at <= now) {
-            session->in_use = false;   // phiên chờ RESUME đã hết hạn
-        }
-        if (!session->in_use) {
-            if (free_slot == NULL) free_slot = session;
-        }
-        else if (session->user_id == user->user_id) {
-            if (session->conn != conn) kick_session(session, KICKED_BY_LOGIN);
-            session->in_use = false;
-            if (free_slot == NULL) free_slot = session;
-        }
-        else if (session->conn == NULL && (oldest_waiting == NULL || session->expires_at < oldest_waiting->expires_at)) {
-            oldest_waiting = session;
-        }
-    }
-    if (free_slot == NULL) free_slot = oldest_waiting;
-    if (free_slot == NULL) {
-        status = STATUS_INTERNAL_ERROR;
-    }
-    else {
-        fill_session(free_slot, user, conn, now);
-    }
-    pthread_mutex_unlock(&sessions_lock);
-    return status;
-}
-
-status_t auth_login(const char *username, const char *password, conn_t *conn, auth_user_t *user) {
+status_t auth_login(const char *username, const char *password, conn_t *conn, session_user_t *user) {
     if (!is_valid_username(username) || strlen(password) > (PASSWORD_SIZE - 1)) {
         return STATUS_BAD_CREDENTIALS;
     }
@@ -279,51 +189,7 @@ status_t auth_login(const char *username, const char *password, conn_t *conn, au
     if (!hash_password(password, salt, given_hash)) return STATUS_INTERNAL_ERROR;
     if (CRYPTO_memcmp(given_hash, stored_hash, HASH_BYTES) != 0) return STATUS_BAD_CREDENTIALS;
 
-    return open_session(user, conn);
-}
-
-// ---------- RESUME ----------
-
-status_t auth_resume(const char *token, conn_t *conn, auth_user_t *user) {
-    // Token sai độ dài chắc chắn không khớp; cũng giữ cho CRYPTO_memcmp bên dưới không đọc quá buffer
-    if (strlen(token) != TOKEN_HEX_SIZE - 1) return STATUS_SESSION_INVALID;
-
-    char new_token[TOKEN_HEX_SIZE];
-    if (!make_token(new_token)) return STATUS_INTERNAL_ERROR;
-
-    time_t now = time(NULL);
-    status_t status = STATUS_OK;
-    pthread_mutex_lock(&sessions_lock);
-    // Duyệt hết, không dừng sớm, để thời gian không tiết lộ token khớp ở ô nào
-    session_t *found = NULL;
-    for (int i = 0; i < MAX_CLIENTS; i++) {
-        if (sessions[i].in_use && CRYPTO_memcmp(sessions[i].token, token, TOKEN_HEX_SIZE - 1) == 0) {
-            found = &sessions[i];
-        }
-    }
-    if (found == NULL) {
-        status = STATUS_SESSION_INVALID;
-    }
-    else if (found->expires_at <= now) {
-        if (found->conn == NULL) found->in_use = false;   // phiên chờ đã hết hạn thì dọn luôn
-        status = STATUS_SESSION_INVALID;
-    }
-    else {
-        // Kết nối cũ có thể chưa biết mình đã rớt: ngắt nó, rồi chuyển phiên sang kết nối này
-        if (found->conn != conn) kick_session(found, KICKED_BY_LOGIN);
-        found->conn = conn;
-        found->expires_at = now + SESSION_TTL_SECONDS;
-        snprintf(found->token, sizeof(found->token), "%s", new_token);   // token cũ hết hiệu lực
-
-        user->user_id = found->user_id;
-        snprintf(user->username, sizeof(user->username), "%s", found->username);
-        user->is_admin = found->is_admin;
-        snprintf(user->email, sizeof(user->email), "%s", found->email);
-        snprintf(user->phone, sizeof(user->phone), "%s", found->phone);
-        snprintf(user->token, sizeof(user->token), "%s", new_token);
-    }
-    pthread_mutex_unlock(&sessions_lock);
-    return status;
+    return session_open(user, conn);
 }
 
 // ---------- Đặt lại mật khẩu ----------
@@ -418,18 +284,6 @@ status_t auth_request_password_reset(const char *email) {
     return status;
 }
 
-// Hủy phiên (cả phiên chờ RESUME) để người đang dùng mật khẩu cũ phải đăng nhập lại
-static void close_user_session(int64_t user_id) {
-    pthread_mutex_lock(&sessions_lock);
-    for (int i = 0; i < MAX_CLIENTS; i++) {
-        if (sessions[i].in_use && sessions[i].user_id == user_id) {
-            kick_session(&sessions[i], KICKED_BY_RESET);
-            sessions[i].in_use = false;
-        }
-    }
-    pthread_mutex_unlock(&sessions_lock);
-}
-
 status_t auth_reset_password(const char *email, const char *code, const char *new_password) {
     if (!auth_is_valid_email(email)) return STATUS_INVALID_VALUE;
     // Kiểm mật khẩu trước mã, để mật khẩu yếu không làm mất một lần nhập mã
@@ -453,7 +307,8 @@ status_t auth_reset_password(const char *email, const char *code, const char *ne
     if (status != STATUS_OK) return status;   // mã vẫn còn dùng được để thử lại
 
     forget_reset_code(user_id);
-    close_user_session(user_id);
+    // Người đang dùng mật khẩu cũ phải đăng nhập lại
+    session_kick_user(user_id, "Mat khau vua duoc dat lai");
     log_info("auth: đặt lại mật khẩu user_id=%lld", (long long)user_id);
     return STATUS_OK;
 }
@@ -465,17 +320,6 @@ status_t auth_get_profile(int64_t user_id, auth_profile_t *profile) {
     if (db == NULL) return STATUS_INTERNAL_ERROR;
     status_t status = auth_repo_find_profile(db, user_id, profile);
     return status == STATUS_NOT_FOUND ? STATUS_INTERNAL_ERROR : status;
-}
-
-static void update_session_contact(int64_t user_id, const char *email, const char *phone) {
-    pthread_mutex_lock(&sessions_lock);
-    for (int i = 0; i < MAX_CLIENTS; i++) {
-        if (sessions[i].in_use && sessions[i].user_id == user_id) {
-            snprintf(sessions[i].email, sizeof(sessions[i].email), "%s", email);
-            snprintf(sessions[i].phone, sizeof(sessions[i].phone), "%s", phone);
-        }
-    }
-    pthread_mutex_unlock(&sessions_lock);
 }
 
 status_t auth_update_profile(int64_t user_id, const auth_profile_update_t *update) {
@@ -490,7 +334,7 @@ status_t auth_update_profile(int64_t user_id, const auth_profile_update_t *updat
     if (db == NULL) return STATUS_INTERNAL_ERROR;
     status_t status = auth_repo_update_profile(db, user_id, &normalized);
     if (status == STATUS_OK) {
-        update_session_contact(user_id, email_lower, update->phone);
+        session_update_contact(user_id, email_lower, update->phone);
     }
     return status;
 }
@@ -530,42 +374,4 @@ status_t auth_change_password(int64_t user_id, const char *old_password, const c
         log_info("auth: đổi mật khẩu user_id=%lld", (long long)user_id);
     }
     return status;
-}
-
-// ---------- Kết thúc phiên và gửi tin ----------
-
-void auth_logout(int64_t user_id, const conn_t *conn) {
-    pthread_mutex_lock(&sessions_lock);
-    for (int i = 0; i < MAX_CLIENTS; i++) {
-        if (sessions[i].in_use && sessions[i].user_id == user_id && sessions[i].conn == conn) {
-            sessions[i].in_use = false;
-            break;
-        }
-    }
-    pthread_mutex_unlock(&sessions_lock);
-}
-
-void auth_detach(int64_t user_id, const conn_t *conn) {
-    pthread_mutex_lock(&sessions_lock);
-    for (int i = 0; i < MAX_CLIENTS; i++) {
-        if (sessions[i].in_use && sessions[i].user_id == user_id && sessions[i].conn == conn) {
-            sessions[i].conn = NULL;   // giữ phiên và token để client RESUME
-            break;
-        }
-    }
-    pthread_mutex_unlock(&sessions_lock);
-}
-
-bool auth_send_line(int64_t user_id, const char *line, size_t length) {
-    bool sent = false;
-    pthread_mutex_lock(&sessions_lock);
-    for (int i = 0; i < MAX_CLIENTS; i++) {
-        if (sessions[i].in_use && sessions[i].user_id == user_id && sessions[i].conn != NULL) {
-            // Giữ sessions_lock trong lúc gửi để luồng của client không hủy conn giữa chừng
-            sent = conn_try_send(sessions[i].conn, line, length);
-            break;
-        }
-    }
-    pthread_mutex_unlock(&sessions_lock);
-    return sent;
 }

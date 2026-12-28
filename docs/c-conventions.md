@@ -141,7 +141,7 @@ Mỗi vùng nhớ cấp phát động có **đúng một chủ sở hữu** tạ
 Luồng là chỗ dễ sai quyền sở hữu nhất (lỗi `&client_socket` mà STYLE.md mục 5.3 đã ghi lại).
 
 - **Đối số cho luồng mới:** cấp phát riêng (`malloc`), **luồng nhận sở hữu** và giải phóng khi kết thúc. Luồng gọi `pthread_create` không đụng vào nữa. Nếu `pthread_create` thất bại, luồng gọi tự giải phóng.
-- **Struct kết nối (`conn_t`, `server/core/conn.h`)** nằm trong stack của luồng client. Bảng phiên chỉ **mượn** con trỏ tới nó, và luồng khác (IPN, luồng nền, quản trị viên) chỉ được dùng con trỏ đó khi đang giữ `sessions_lock`. Luồng client **PHẢI** gỡ con trỏ bằng `auth_detach` hoặc `auth_logout` trước khi gọi `conn_destroy`. Nhờ quy tắc này nên không cần bộ đếm tham chiếu.
+- **Struct kết nối (`conn_t`, `server/core/conn.h`)** nằm trong stack của luồng client. Bảng phiên chỉ **mượn** con trỏ tới nó, và luồng khác (IPN, luồng nền, quản trị viên) chỉ được dùng con trỏ đó khi đang giữ `sessions_lock`. Luồng client **PHẢI** gỡ con trỏ bằng `session_detach` hoặc `session_close` trước khi gọi `conn_destroy`. Nhờ quy tắc này nên không cần bộ đếm tham chiếu.
 - **Không chia sẻ** buffer trên stack của luồng này cho luồng khác.
 
 ### 2.3. Ví dụ đúng và sai

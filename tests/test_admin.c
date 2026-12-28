@@ -284,7 +284,7 @@ int main(void) {
     }
     conn_t conn;
     conn_init(&conn, pair[0]);
-    auth_user_t user;
+    session_user_t user;
     check_status("đăng nhập người 1", auth_login("nguoimot", "matkhau123", &conn, &user), STATUS_OK);
 
     test_delay_with_online_user(pair[1]);
