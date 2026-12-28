@@ -79,8 +79,8 @@ bool cc_is_connected(const cc_client_t *client);
 
 // Số giây giữ ghế server báo trong HELLO (mặc định 900 nếu chưa kết nối), và độ lệch đồng hồ
 // (giờ server - giờ máy) để hiện đếm ngược cho đúng.
-int cc_hold_seconds(const cc_client_t *client);
-int64_t cc_clock_offset(const cc_client_t *client);
+int cc_hold_seconds(cc_client_t *client);
+int64_t cc_clock_offset(cc_client_t *client);
 
 // Đóng kết nối và dừng luồng nhận. Gọi nhiều lần được.
 void cc_close(cc_client_t *client);
