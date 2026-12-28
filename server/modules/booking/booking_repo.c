@@ -444,7 +444,7 @@ status_t booking_repo_get_ticket_record(sqlite3 *db, int64_t user_id, const char
     sqlite3_stmt *stmt = NULL;
     status_t status = db_prepare(db,
         "SELECT t.id, t.order_item_id, t.seat_id, oi.passenger_id, b.id, oi.flight_id, t.status, oi.seat_class, "
-               "oi.fare_price, f.depart_at, f.origin, f.destination "
+               "oi.fare_price, f.depart_at, f.origin, f.destination, o.created_at "
         "FROM tickets t "
         "JOIN order_items oi ON oi.id = t.order_item_id "
         "JOIN orders o ON o.id = oi.order_id "
@@ -469,6 +469,7 @@ status_t booking_repo_get_ticket_record(sqlite3 *db, int64_t user_id, const char
         ticket->depart_at = sqlite3_column_int64(stmt, 9);
         db_copy_text(stmt, 10, ticket->origin, sizeof(ticket->origin));
         db_copy_text(stmt, 11, ticket->destination, sizeof(ticket->destination));
+        ticket->ordered_at = sqlite3_column_int64(stmt, 12);
     }
     else {
         status = rc == SQLITE_DONE ? STATUS_NOT_FOUND : db_step_failed(db, rc, "booking: get_ticket_record");

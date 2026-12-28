@@ -417,14 +417,14 @@ Tất cả lệnh ở mục 7.4 cần phiên AUTHENTICATED và chỉ làm việc
 - **`UPDATE_CONTACT`**: cập nhật `email liên hệ` và `điện thoại liên hệ` của một đặt chỗ đã tạo. Cả hai trường đều **bắt buộc**, kiểm tra cùng quy tắc với lệnh `BOOK` (`email` đúng dạng; `điện thoại` 8–20 ký tự, chữ số, có thể bắt đầu bằng `+`). Chỉ chủ sở hữu đặt chỗ mới sửa được; mã đặt chỗ không tồn tại hoặc của người khác nhận `240`, sai định dạng nhận `200`. Thay đổi áp dụng cho các email vé và thông báo gửi về sau cho đặt chỗ đó.
 - **`LIST_TICKETS`**: danh sách vé thuộc một đặt chỗ, mỗi dòng một vé (một hành khách trên một chặng; khứ hồi có hai vé cho mỗi người). Đây là dạng tóm tắt để hiện danh sách.
 - **`TICKET_DETAIL`**: chi tiết một vé, đủ để in vé điện tử. `giờ cấp` là lúc đơn được thanh toán xong và vé chuyển sang `ISSUED`. Lỗi: `240`.
-- **`CANCEL_QUOTE`**: hỏi trước "nếu hủy vé này thì sao" mà **không** đổi gì. Trả `phí hoàn` (0 khi hãng hủy hoặc trễ chuyến) và `số tiền được hoàn` = giá vé − phí, tối thiểu 0. Client nên hiện cho người dùng xác nhận trước khi gửi `CANCEL_TICKET`. Lỗi: `240`, `241` (quá hạn hủy, hoặc vé phổ thông còn dưới 24 giờ), `245` (vé không còn `ISSUED`).
+- **`CANCEL_QUOTE`**: hỏi trước "nếu hủy vé này thì sao" mà **không** đổi gì. Trả `phí hoàn` (0 khi hãng hủy, đổi lịch hoặc hoãn từ 3 giờ sau khi khách đặt vé) và `số tiền được hoàn` = giá vé − phí, tối thiểu 0. Client nên hiện cho người dùng xác nhận trước khi gửi `CANCEL_TICKET`. Lỗi: `240`, `241` (quá hạn hủy, hoặc vé phổ thông còn dưới 24 giờ), `245` (vé không còn `ISSUED`).
 - **`CANCEL_TICKET`**: hủy vé thật, với con số đúng như `CANCEL_QUOTE` tại thời điểm gọi (có thể khác nếu đã qua mốc 24 giờ). Ghế được nhả ngay. `trạng thái vé mới` là `CANCEL_REQUESTED` khi cần hoàn tiền qua VNPAY, hoặc `REFUNDED` khi số tiền hoàn bằng 0. Kết quả hoàn tiền thật đến sau bằng `PUSH|REFUND`. Lỗi như `CANCEL_QUOTE`, thêm `225` khi vé đang có một đơn đổi chờ thanh toán.
 - **`CHANGE_QUOTE`**: hỏi trước việc đổi sang chuyến `flight id mới` và `hạng mới`, không đổi gì. `phí đổi` là phí cố định theo hạng; `chênh lệch` là max(0, giá mới − giá cũ), không bao giờ âm vì giá thấp hơn không được hoàn; `tổng phải trả` = phí đổi + chênh lệch. Lỗi: `243` khác tuyến, `244` hạng thấp hơn, `242` quá hạn đổi, `220`/`221` hết ghế, `211` chuyến mới không đặt được, `210` không có chuyến mới, `200` đổi sang đúng chuyến và hạng đang có.
 - **`CHANGE_TICKET`**: đổi vé thật. `ghế` rỗng thì server chọn ghế trống đầu tiên. Khi tổng phải trả bằng 0 thì đổi ngay (`DONE`, vé cũ thành `EXCHANGED`, vé mới `ISSUED`). Khi lớn hơn 0 thì server giữ ghế mới và tạo đơn `CHANGE` (`PAYMENT_REQUIRED`); client gọi `PAY` với `order id` đó. Nếu đơn hết hạn hoặc thất bại thì vé cũ giữ nguyên. Lỗi thêm: `220` ghế chọn đã có người giữ, `222` đã có 2 đơn chờ thanh toán, `225` vé đã có một đơn đổi chờ thanh toán.
 
 Hủy vé có thể kéo theo gọi API hoàn tiền của VNPAY, việc này chậm. Server trả lời `CANCEL_TICKET` **ngay sau khi** ghi trạng thái `CANCEL_REQUESTED` vào database; luồng nền gọi VNPAY sau đó (mỗi 5 giây một lượt), kết quả hoàn tiền đến sau bằng `PUSH|REFUND`.
 
-Trường hợp hãng hủy hoặc đổi lịch chuyến, `CANCEL_QUOTE`/`CHANGE_QUOTE` tự trả phí 0 theo business-rules; client không cần lệnh riêng.
+Trường hợp hãng hủy, đổi lịch hoặc hoãn chuyến từ 3 giờ trở lên sau khi khách đặt vé, `CANCEL_QUOTE`/`CHANGE_QUOTE` tự trả phí 0 theo [business-rules.md](business-rules.md) mục 5; client không cần lệnh riêng.
 
 ### 7.5. Thông báo
 
@@ -448,7 +448,7 @@ Sau khi đăng nhập, client **NÊN** gọi `NOTIFICATIONS|<id>|1` để nhận
 RES|<id>|100|OK|<số vé bị ảnh hưởng>
 ```
 
-Server ghi `flight_events`, cập nhật chuyến, rồi gửi `PUSH|FLIGHT` cho mọi người có vé đang online, lưu thông báo và email cho tất cả (kể cả người offline).
+Server ghi `flight_events`, cập nhật chuyến, rồi gửi `PUSH|FLIGHT` cho mọi người có vé đang online, lưu thông báo và email cho tất cả (kể cả người offline). Chuyến bị `DELAY` hoặc `RESCHEDULE` vẫn được bán theo giờ mới, vẫn có trong `SEARCH` và `COMPARE`.
 
 - `giờ đi mới` là thời điểm (giờ Unix, mục 9). `DELAY`: phải sau giờ đi cũ. `RESCHEDULE`: phải khác giờ đi cũ và ở tương lai. Giờ đến dời cùng khoảng với giờ đi.
 - `<lý do>` bắt buộc, tối đa 255 byte. Mỗi người có vé nhận **một** thông báo cho chuyến, dù có nhiều vé. Email gửi tới `email liên hệ` của đặt chỗ; các đặt chỗ có email khác nhau thì mỗi email nhận một thư. Chỉ tính vé `ISSUED`.

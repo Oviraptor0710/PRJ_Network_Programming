@@ -63,7 +63,7 @@ CREATE TABLE flight_fares (
     PRIMARY KEY (flight_id, seat_class)
 );
 
--- Lịch sử thay đổi do hãng (trễ, đổi lịch, hủy) để tạo thông báo.
+-- Lịch sử thay đổi do hãng (trễ, đổi lịch, hủy) để xét quyền hoàn 100% của từng vé.
 CREATE TABLE flight_events (
     id            INTEGER PRIMARY KEY,
     flight_id     INTEGER NOT NULL REFERENCES flights(id),

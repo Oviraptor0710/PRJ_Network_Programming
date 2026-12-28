@@ -45,7 +45,7 @@ erDiagram
 | Chuyến bay | `airlines`, `airports` | Danh mục hãng, sân bay | flight |
 | | `flights` | Chuyến bay và trạng thái (đúng lịch, trễ, hủy...) | flight |
 | | `flight_fares` | Giá theo hạng ghế | flight |
-| | `flight_events` | Lịch sử trễ/đổi lịch/hủy, dùng để tạo thông báo | flight |
+| | `flight_events` | Lịch sử trễ/đổi lịch/hủy, dùng để xét quyền hoàn 100% | flight |
 | | `seats` | Sơ đồ ghế, trạng thái trống/giữ/đã bán | flight |
 | Đặt vé | `bookings` | Một lần đặt, có mã đặt chỗ 6 ký tự | booking |
 | | `passengers` | Hành khách trong lần đặt | booking |
@@ -99,7 +99,7 @@ Hồ sơ trong `users` chỉ dùng để hiển thị và điền sẵn cho các
 | `flight_no` | Số hiệu **chuyến bay**, ví dụ `VN213`: mã của một dịch vụ bay (hãng + tuyến + khung giờ), lặp lại mỗi ngày. **Không phải** số hiệu máy bay (số đăng ký như `VN-A123`); project không lưu máy bay | Dữ liệu mẫu; cặp (`flight_no`, `depart_at`) duy nhất |
 | `origin`, `destination` | Sân bay đi và đến | Khóa ngoại tới `airports.code`; phải khác nhau |
 | `depart_at`, `arrive_at` | Giờ đi và giờ đến | Giờ đến phải sau giờ đi. `SET_FLIGHT_STATUS` sửa `depart_at` khi trễ hoặc đổi lịch |
-| `status` | `SCHEDULED` (đúng lịch), `DELAYED` (trễ), `RESCHEDULED` (đổi lịch), `CANCELLED` (hủy), `DEPARTED` (đã bay) | Mặc định `SCHEDULED`; đổi qua `SET_FLIGHT_STATUS` hoặc luồng nền khi đã bay |
+| `status` | `SCHEDULED` (đúng lịch), `DELAYED` (trễ), `RESCHEDULED` (đổi lịch), `CANCELLED` (hủy), `DEPARTED` (đã bay) | Mặc định `SCHEDULED`; đổi qua `SET_FLIGHT_STATUS`. Ba trạng thái đầu đều được bán. `DEPARTED` là giá trị dự phòng, chưa có chỗ nào ghi: server nhận biết chuyến đã bay bằng `depart_at` |
 
 **`flight_fares`**: giá theo hạng. Khóa chính là cặp (`flight_id`, `seat_class`), nên mỗi chuyến có tối đa một giá cho mỗi hạng.
 
@@ -109,7 +109,7 @@ Hồ sơ trong `users` chỉ dùng để hiển thị và điền sẵn cho các
 | `seat_class` | `ECONOMY` (phổ thông) hoặc `BUSINESS` (thương gia) |
 | `price` | Giá một khách một chặng, lớn hơn 0; dữ liệu mẫu |
 
-**`flight_events`**: nhật ký thay đổi do hãng, dùng để sinh thông báo
+**`flight_events`**: nhật ký thay đổi do hãng, dùng để xét quyền hoàn 100% hoặc đổi miễn phí của từng vé
 
 | Cột | Ý nghĩa | Nguồn |
 |---|---|---|
@@ -118,7 +118,7 @@ Hồ sơ trong `users` chỉ dùng để hiển thị và điền sẵn cho các
 | `old_depart_at` | Giờ đi trước khi đổi | Server chép từ `flights.depart_at` |
 | `new_depart_at` | Giờ đi mới; `NULL` khi hủy chuyến | Từ `SET_FLIGHT_STATUS` |
 | `reason` | Lý do, có thể `NULL` | Quản trị viên nhập |
-| `created_at` | Lúc ghi nhận | Server |
+| `created_at` | Lúc ghi nhận; so với `orders.created_at` để biết vé đặt trước hay sau lần đổi | Server |
 
 **`seats`**: từng ghế của từng chuyến. Đây là **nơi duy nhất** quyết định ghế còn trống hay không.
 
@@ -283,7 +283,7 @@ JOIN flight_fares ff ON ff.flight_id = f.id AND ff.seat_class = :class
 WHERE f.origin = :from AND f.destination = :to
   AND f.depart_at BETWEEN :day_start AND :day_end
   AND f.depart_at >= :now + 3 * 3600
-  AND f.status IN ('SCHEDULED', 'DELAYED')
+  AND f.status IN ('SCHEDULED', 'DELAYED', 'RESCHEDULED')
   AND free_seats >= :passengers
 ORDER BY ff.price;
 ```

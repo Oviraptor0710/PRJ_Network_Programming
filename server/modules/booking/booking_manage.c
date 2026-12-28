@@ -81,13 +81,13 @@ status_t booking_list_affected_users(sqlite3 *db, int64_t flight_id, booking_aff
 
 // ---------- Quy tắc chung của hủy và đổi ----------
 
-// Đọc vé của user_id. *is_airline_change: hãng hủy chuyến, đổi lịch hoặc trễ từ 3 giờ (business-rules.md mục 5),
-// khi đó không phí, không hạn chót 24 giờ. Không phải vé của người này thì STATUS_TICKET_NOT_FOUND.
+// Đọc vé của user_id. *is_airline_change: sau khi khách đặt, hãng hủy chuyến, đổi lịch hoặc trễ từ 3 giờ
+// (business-rules.md mục 5), khi đó không phí, không hạn chót 24 giờ. Không phải vé của người này thì STATUS_TICKET_NOT_FOUND.
 static status_t load_ticket(sqlite3 *db, int64_t user_id, const char *ticket_no, ticket_record_t *ticket,
                             bool *is_airline_change) {
     status_t status = booking_repo_get_ticket_record(db, user_id, ticket_no, ticket);
     if (status != STATUS_OK) return ticket_status_code(status);
-    return flight_has_major_change(db, ticket->flight_id, LONG_DELAY_SECONDS, is_airline_change);
+    return flight_has_major_change(db, ticket->flight_id, ticket->ordered_at, LONG_DELAY_SECONDS, is_airline_change);
 }
 
 static bool is_economy(const char *seat_class) {

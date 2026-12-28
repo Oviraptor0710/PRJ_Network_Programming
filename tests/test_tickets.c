@@ -6,6 +6,7 @@
 #include <sqlite3.h>
 #include "booking.h"
 #include "db.h"
+#include "flight.h"
 
 // Kiểm thử các lệnh quản lý vé (docs/protocol.md mục 7.4) trên một database thật tạo từ db/schema.sql.
 // Chạy từ thư mục gốc của dự án: make test_tickets
@@ -432,6 +433,61 @@ static void test_update_contact(void) {
     check_text("BOOKINGS contact_phone mới", bookings[0].contact_phone, "+84987654321");
 }
 
+// Chuyến hãng đã đổi giờ vẫn bán; quyền hoàn 100% chỉ cho vé đặt trước lần đổi (business-rules.md mục 5).
+// Trong mỗi trường hợp, vé 1 đặt lúc 1000, vé 2 đặt lúc 3000, hãng đổi giờ lúc 2000.
+static void test_buy_after_airline_change(void) {
+    enum { FEE = 500000, NEW_DELAY = 4 * HOUR };
+    const struct { const char *flight_no; const char *status; const char *early_ticket; const char *late_ticket; } cases[] = {
+        { "VN106", "RESCHEDULED", "0000000000011", "0000000000012" },
+        { "VN107", "DELAYED", "0000000000013", "0000000000014" },
+    };
+    sqlite3 *db = db_get();
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        int flight_id = add_flight(db, cases[i].flight_no, "SGN", 60 - (long)i, cases[i].status, 1000000, 3000000);
+        flight_schedule_t flight;
+        check_status("vẫn bán chuyến đã đổi giờ", flight_get_bookable(db, flight_id, &flight), STATUS_OK);
+
+        flight_info_t found[8];
+        size_t count = 0;
+        check_status("SEARCH", flight_search("HAN", "SGN", flight.depart_at, 1, "ECONOMY", FLIGHT_SORT_DEPART, "", found, 8, &count),
+                     STATUS_OK);
+        check_true("SEARCH có chuyến đã đổi giờ", count > 0 && found[0].flight_id == flight_id);
+        check_text("SEARCH trả trạng thái chuyến", count > 0 ? found[0].status : "", cases[i].status);
+        flight_compare_row_t compared[8];
+        check_status("COMPARE", flight_compare("HAN", "SGN", flight.depart_at, 1, "ECONOMY", compared, 8, &count), STATUS_OK);
+        check_true("COMPARE tính chuyến đã đổi giờ", count == 1 && compared[0].earliest_depart_at == flight.depart_at);
+
+        run_sql_format(db, "INSERT INTO flight_events (flight_id, kind, old_depart_at, new_depart_at, created_at) "
+                           "VALUES (%d, '%s', 100000, %d, 2000)", flight_id, cases[i].status, 100000 + NEW_DELAY);
+        const struct { const char *ticket_no; const char *seat_no; int ordered_at; } tickets[] = {
+            { cases[i].early_ticket, "1A", 1000 }, { cases[i].late_ticket, "1B", 3000 },
+        };
+        for (size_t j = 0; j < 2; j++) {
+            run_sql_format(db, "INSERT INTO orders (booking_id, kind, status, amount, hold_expires_at, created_at, updated_at) "
+                               "VALUES (1, 'BOOKING', 'PAID', 1000000, 1, %d, 1)", tickets[j].ordered_at);
+            add_ticket(db, (int)sqlite3_last_insert_rowid(db), 1, flight_id, tickets[j].seat_no, "ECONOMY", 1000000,
+                       tickets[j].ticket_no);
+        }
+
+        cancel_quote_t cancel;
+        change_quote_t change;
+        check_status("đặt trước: hủy", booking_cancel_quote(ME, cases[i].early_ticket, &cancel), STATUS_OK);
+        check_int("đặt trước: hoàn 100%", cancel.fee, 0);
+        check_status("đặt trước: đổi", booking_change_quote(ME, cases[i].early_ticket, third_flight, "ECONOMY", &change), STATUS_OK);
+        check_int("đặt trước: đổi miễn phí", change.total, 0);
+        check_status("đặt sau: hủy", booking_cancel_quote(ME, cases[i].late_ticket, &cancel), STATUS_OK);
+        check_int("đặt sau: mất phí như vé thường", cancel.fee, FEE);
+        check_status("đặt sau: đổi", booking_change_quote(ME, cases[i].late_ticket, third_flight, "ECONOMY", &change), STATUS_OK);
+        check_int("đặt sau: phí đổi và chênh lệch", change.total, 350000 + 200000);
+
+        // Hãng đổi giờ lần nữa sau khi vé 2 được đặt
+        run_sql_format(db, "INSERT INTO flight_events (flight_id, kind, old_depart_at, new_depart_at, created_at) "
+                           "VALUES (%d, 'RESCHEDULED', 100000, 90000, 4000)", flight_id);
+        check_status("đổi lần nữa: hủy", booking_cancel_quote(ME, cases[i].late_ticket, &cancel), STATUS_OK);
+        check_int("đổi lần nữa: hoàn 100%", cancel.fee, 0);
+    }
+}
+
 int main(void) {
     create_fixture();
     if (db_init(TEST_DB_PATH) != 0) {
@@ -445,6 +501,7 @@ int main(void) {
     test_cancel();
     test_change();
     test_airline_change();
+    test_buy_after_airline_change();
 
     if (failures == 0) {
         printf("test_tickets: tất cả đạt\n");
