@@ -65,7 +65,7 @@ integration:
 	bash tests/integration.sh
 	bash tests/integration.sh --tsan
 
-.PHONY: db sample-data run test tsan clean client gtk integration load coverage
+.PHONY: db sample-data demo-data run test tsan clean client gtk integration load coverage
 gtk: build/client_gtk
 client: build/client
 
@@ -82,6 +82,10 @@ db:
 	rm -f build/flight.db build/flight.db-wal build/flight.db-shm
 	sqlite3 build/flight.db < db/schema.sql
 	sqlite3 build/flight.db < db/seed.sql
+
+# Thêm người dùng mẫu và lịch sử đặt vé vào build/flight.db (không xóa gì, tự sao lưu trước); tắt server trước khi chạy
+demo-data:
+	python3 scripts/sample_data/make_demo_users.py $(ARGS)
 
 # Chạy hết mọi test đơn vị rồi mới tổng kết test nào sai
 TESTS = build/test_log build/test_framer build/test_codec build/test_flight build/test_booking build/test_cancel build/test_auth build/test_tickets build/test_payment build/test_notify build/test_conn build/test_push build/test_flight_operations build/test_expire build/test_tls build/test_https build/test_settle build/test_query build/test_ipn build/test_refund build/test_mailer build/test_client_core build/test_reply

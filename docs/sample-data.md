@@ -115,7 +115,17 @@ Mọi hãng dùng chung sơ đồ này cho đơn giản. Thực tế Vietjet kh�
 
 ## 7. Tài khoản để demo
 
-`make db` không tạo sẵn tài khoản nào. Đăng ký bằng client, ví dụ `demo1`, `demo2` để demo hai client tranh cùng một ghế. Tài khoản quản trị: đăng ký rồi đặt `is_admin = 1` trong database (lệnh ở README).
+`make db` không tạo sẵn tài khoản nào. Có hai cách có tài khoản.
+
+**Người dùng mẫu:** `make demo-data` thêm khoảng 1.200 người dùng và 75 ngày lịch sử đặt vé vào `build/flight.db`. Đây là dữ liệu **mô phỏng**, do `make_demo_users.py` sinh theo đúng quy tắc, phí và câu thông báo của server, không phải người dùng thật.
+
+- Chỉ thêm, không sửa tài khoản và vé đã có. Script tự sao lưu database trước, và từ chối chạy lần thứ hai.
+- Tắt server trước khi chạy. `make db` xóa hết, nên phải chạy `make demo-data` lại sau đó.
+- Đăng nhập bằng `ngocanh95`, mật khẩu `Demo@2026` (mọi tài khoản mẫu dùng chung). Tài khoản này có đủ vé đã bay, sắp bay, đã đổi, đã hoàn, đơn thất bại, hết hạn, tự hủy, và một chuyến vừa bị hãng đổi giờ.
+- Email có đuôi `.example` (đuôi dành riêng, không tới ai), vì server gửi email cho khách khi hoãn chuyến. Muốn nhận thư của `ngocanh95`: `make demo-data ARGS="--main-email ten@gmail.com"`.
+- Giao dịch VNPAY của vé mẫu không có thật, nên hủy vé mẫu thì VNPAY không hoàn được tiền. Demo hoàn tiền bằng vé vừa trả qua sandbox.
+
+**Tự đăng ký:** đăng ký bằng client, ví dụ `demo1`, `demo2` để demo hai client tranh cùng một ghế. Tài khoản quản trị: đăng ký rồi đặt `is_admin = 1` trong database (lệnh ở README).
 
 ## 8. Cách script hoạt động
 
