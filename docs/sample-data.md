@@ -1,59 +1,54 @@
 # Dữ liệu chuyến bay mẫu
 
-Đề tài không yêu cầu gọi API đặt chỗ thật của hãng (plan mục 1). Dữ liệu mẫu cần **giống thật** để demo thuyết phục, và **luôn còn hạn** vào ngày demo. Tài liệu này ghi dữ liệu lấy từ đâu, phần nào phải tự sinh, và sinh theo công thức gì. Toàn bộ dữ liệu do [db/seed.sql](../db/seed.sql) sinh ra khi chạy `make db`.
+Đề tài không yêu cầu gọi API đặt chỗ thật của hãng (plan mục 1). Dữ liệu mẫu cần **giống thật** để demo thuyết phục, và **còn hạn** vào ngày demo. Tài liệu này ghi dữ liệu lấy từ đâu, phần nào phải tự sinh, và sinh theo công thức gì.
 
-## 1. Có nguồn nào không?
+## 1. Nguồn và quy trình
 
-| Loại dữ liệu | Có nguồn công khai? | Nguồn chọn | Giấy phép |
-|---|---|---|---|
-| Sân bay (tên, thành phố, mã IATA, tọa độ) | **Có**, nhưng chỉ cần 10 dòng | Tự ghi tay mã, tên, thành phố; đối chiếu được với [OurAirports](https://github.com/davidmegginson/ourairports-data) | Phạm vi công cộng (public domain), dùng tự do |
-| Hãng bay (tên, mã IATA) | Có, nhưng chỉ cần 3 dòng | Tự ghi tay; đây là sự kiện công khai, không cần nguồn có giấy phép | — |
-| Đường bay | Có nhưng **cũ** | [OpenFlights](https://openflights.org/data) có `routes.dat`, nhưng là ảnh chụp khoảng năm 2014 và không còn được duy trì | Open Database License (ODbL): phải ghi nguồn |
-| **Lịch bay** (giờ cất cánh từng ngày) | **Không có nguồn miễn phí dùng được** | — | Các API như Aviationstack, Aviation Edge, Cirium, OAG chủ yếu thu phí cho lịch tương lai, hoặc giới hạn mục đích dùng |
-| **Giá vé** | **Không có** (giá thay đổi theo từng lúc, các hãng không công bố dữ liệu) | Tự sinh, nhưng **chặn trên bằng giá trần của Nhà nước** (mục 4) | — |
+| Dữ liệu | Nguồn | Thật hay tự sinh |
+|---|---|---|
+| Mã, tọa độ sân bay | [OurAirports](https://ourairports.com/data/), phạm vi công cộng (public domain) | Thật |
+| Tên tiếng Việt, thành phố | Ghi tay trong `data/airport_names.csv`, vì tên ở OurAirports không dấu | Thật |
+| Hãng nào bay tuyến nào | Bảng điểm đến của 22 trang sân bay trên Wikipedia tiếng Anh (CC BY-SA 4.0), lấy ngày 27/12/2026 | Thật, theo mức chính xác của Wikipedia |
+| Giờ bay, số hiệu chuyến | `make_schedule.py` | **Tự sinh**: không có nguồn miễn phí đủ dùng |
+| Giá vé | Công thức ở mục 4 | **Tự sinh**, chặn trên bằng giá trần của Nhà nước |
+| Ghế | Sơ đồ ở mục 6 | **Tự sinh** |
 
-Kết luận: dùng **sân bay thật** (ghi sẵn trong `db/seed.sql`), chọn **đường bay thật đang phổ biến**, còn **lịch bay và giá** sinh bằng script theo công thức có căn cứ. Đây cũng là cách các đồ án và hệ thống demo thường làm.
+```
+fetch_sources.py → data/raw/ → extract_routes.py → data/airports.csv, routes.csv
+                                                 → make_schedule.py → data/schedule.csv
+                                                 → build_seed.py → db/seed.sql → make db
+```
 
-Không dùng API lịch bay trả phí vì: cần đăng ký, có giới hạn số lần gọi, có thể không cho dùng ngoài mục đích thử nghiệm, và demo sẽ phụ thuộc vào mạng. Dữ liệu sinh ra thì chạy được offline và lặp lại được.
+Các script nằm trong `scripts/sample_data/`, chỉ cần Python 3. `make sample-data` chạy lần lượt cả bốn. Chỉ bước đầu cần mạng, và bỏ qua file đã có trong `data/raw/` (không commit); muốn lấy bản mới thì xóa thư mục đó. File CSV và `db/seed.sql` được commit, nên `make db`, kiểm thử và demo **không cần mạng hay Python**.
+
+`build_seed.py` kiểm tra mã, chiều về, số hiệu trùng, giờ và thời gian bay trước khi ghi; có lỗi thì không ghi `db/seed.sql`.
 
 ## 2. Hãng bay
 
 Plan yêu cầu ít nhất 3 hãng.
 
-| Mã | Tên | Ghi chú |
-|---|---|---|
-| `VN` | Vietnam Airlines | Hãng lớn nhất, giá cao nhất |
-| `VJ` | Vietjet Air | Hãng giá rẻ, nhiều đường bay nhất |
-| `VU` | Vietravel Airlines | Hãng nhỏ, chỉ khai thác một số tuyến |
-
-Không chọn Bamboo Airways vì các nguồn tìm được mâu thuẫn về việc hãng còn bán vé thường lệ hay không ([Vietnam Tourism](https://www.vietnamtourism.com/en/domestic-flights-in-vietnam-vietjet-vs-bamboo-vs-vietnam-airlines-honestly-compared)). Vietnam Airlines và Vietjet chở khoảng 90% hành khách nội địa nên hai hãng này là bắt buộc.
+| Mã | Tên | Số tuyến hai chiều | Chuyến mỗi ngày | Hệ số giá | Ghi chú |
+|---|---|---|---|---|---|
+| `VN` | Vietnam Airlines | 42 | 90 | 0,85 | Hãng lớn nhất, giá cao nhất |
+| `VJ` | Vietjet Air | 45 | 96 | 0,55 | Hãng giá rẻ, nhiều đường bay nhất |
+| `VU` | Vietravel Airlines | 6 | 14 | 0,65 | Hãng nhỏ |
+| `QH` | Bamboo Airways | 14 | 34 | 0,75 | Wikipedia ghi đang bay thường lệ |
+| `9G` | Sun PhuQuoc Airways | 10 | 26 | 0,80 | Hãng mới, tập trung quanh Phú Quốc |
 
 ## 3. Sân bay và đường bay
 
-**10 sân bay:** `HAN` Nội Bài, `SGN` Tân Sơn Nhất, `DAD` Đà Nẵng, `CXR` Cam Ranh (Nha Trang), `PQC` Phú Quốc, `HPH` Cát Bi (Hải Phòng), `VII` Vinh, `HUI` Phú Bài (Huế), `DLI` Liên Khương (Đà Lạt), `VCA` Cần Thơ.
+**22 sân bay** Việt Nam mà OurAirports ghi là có chuyến thường lệ, xem [data/airports.csv](../data/airports.csv). **56 tuyến hai chiều**, xem [data/routes.csv](../data/routes.csv).
 
-**12 tuyến, mỗi tuyến bay cả hai chiều**, chọn quanh các điểm trục Hà Nội, TP.HCM, Đà Nẵng, Nha Trang, Phú Quốc mà các nguồn nhắc tới ([Sondax Travel](https://sondaxtravel.com/vietnam-domestic-flights), [Authentik Travel](https://authentiktravel.com/domestic-flights-vietnam)).
+Wikipedia có chỗ mâu thuẫn: một tuyến có thể chỉ được ghi ở trang của một đầu. Quy tắc:
 
-Khoảng cách tính bằng công thức haversine (khoảng cách trên mặt cầu giữa hai tọa độ) với bán kính Trái Đất 6371 km. Khoảng cách chỉ dùng để tính ra thời gian bay và giá trần trong bảng; database không lưu tọa độ hay khoảng cách.
+- Hãng được ghi ở trang của **cả hai đầu**: dùng.
+- Chỉ ở một đầu: bỏ (`use = no`), cột `listed_at` cho biết trang nào ghi.
+- [data/route_decisions.csv](../data/route_decisions.csv) ghi tay các ngoại lệ kèm lý do, và được ưu tiên hơn hai quy tắc trên.
+- Không lấy tuyến quốc tế, chuyến thuê, chuyến theo mùa và tuyến chưa khai thác.
 
-| Tuyến | Khoảng cách (km) | Thời gian bay | Giá trần phổ thông (đ) |
-|---|---|---|---|
-| HAN–SGN | 1.160 | 2h10 | 3.400.000 |
-| HAN–DAD | 628 | 1h20 | 2.250.000 |
-| SGN–DAD | 605 | 1h20 | 2.250.000 |
-| HAN–CXR | 1.088 | 2h05 | 3.400.000 |
-| SGN–CXR | 309 | 0h50 | 1.700.000 |
-| HAN–PQC | 1.244 | 2h20 | 3.400.000 |
-| SGN–PQC | 300 | 0h50 | 1.700.000 |
-| HAN–DLI | 1.088 | 2h05 | 3.400.000 |
-| SGN–HPH | 1.112 | 2h05 | 3.400.000 |
-| SGN–VII | 887 | 1h45 | 2.890.000 |
-| SGN–HUI | 631 | 1h20 | 2.250.000 |
-| HAN–VCA | 1.238 | 2h20 | 3.400.000 |
+Khoảng cách tính bằng công thức haversine (khoảng cách trên mặt cầu giữa hai tọa độ) với bán kính Trái Đất 6371 km, chỉ dùng để tính thời gian bay và giá trần; database không lưu.
 
-**Thời gian bay** = 20 phút (cất và hạ cánh) + khoảng cách ÷ 10,5 km/phút, làm tròn 5 phút. Công thức được hiệu chỉnh cho khớp số liệu thật: HAN–SGN khoảng 2h10 và HAN–DAD khoảng 1h15 ([Sondax Travel](https://sondaxtravel.com/vietnam-domestic-flights)).
-
-`VN` và `VJ` bay cả 12 tuyến; `VU` bay 6 tuyến: HAN–SGN, HAN–DAD, SGN–DAD, HAN–PQC, SGN–PQC, SGN–HPH.
+**Thời gian bay** = 20 phút (cất và hạ cánh) + khoảng cách ÷ 10,5 km/phút, làm tròn 5 phút. Chặng dưới 500 km tới Cà Mau, Rạch Giá, Côn Đảo dùng 7,5 km/phút vì thường bay bằng máy bay cánh quạt. Công thức được hiệu chỉnh cho khớp số liệu thật: HAN–SGN khoảng 2h10 và HAN–DAD khoảng 1h15 ([Sondax Travel](https://sondaxtravel.com/vietnam-domestic-flights)).
 
 ## 4. Giá vé
 
@@ -69,7 +64,7 @@ Khoảng cách tính bằng công thức haversine (khoảng cách trên mặt c
 | 1.000 đến dưới 1.280 km | 3.400.000 |
 | Từ 1.280 km | 4.000.000 |
 
-Giá trần chưa gồm thuế giá trị gia tăng và các khoản thu hộ. Cơ quan quản lý tính cự ly theo đường bay chính thức, có thể hơi khác khoảng cách haversine; với dữ liệu demo, sai lệch này chấp nhận được. Nên đối chiếu văn bản gốc trước khi bảo vệ, vì có thể đã có văn bản sửa đổi sau đầu năm 2026.
+Dữ liệu mẫu không phân biệt đường bay phát triển kinh tế–xã hội, nên mọi tuyến dưới 500 km dùng mức 1.700.000 đ. Giá trần chưa gồm thuế giá trị gia tăng và các khoản thu hộ. Cơ quan quản lý tính cự ly theo đường bay chính thức, có thể hơi khác khoảng cách haversine; với dữ liệu demo, sai lệch này chấp nhận được. Nên đối chiếu văn bản gốc trước khi bảo vệ, vì có thể đã có văn bản sửa đổi sau đầu năm 2026.
 
 ### 4.2. Công thức sinh giá
 
@@ -84,10 +79,10 @@ dao động = ((số ngày Unix của giờ bay × 7 + (mã chuyến % 2) × 3) 
 
 | Thành phần | Giá trị |
 |---|---|
-| Hệ số hãng | `VN` 0,85; `VU` 0,65; `VJ` 0,55 (giữ đúng thứ tự giá thật: Vietnam Airlines đắt nhất) |
+| Hệ số hãng | Cột hệ số ở mục 2, do nhóm tự đặt (Vietnam Airlines đắt nhất, Vietjet rẻ nhất) |
 | Dao động | Từ 0% đến 22,5%, đổi theo ngày bay và mã chuyến chẵn hay lẻ |
 
-Kết quả so với giá trần: `VN` khoảng 85–100%, `VU` khoảng 65–80%, `VJ` khoảng 55–67%.
+Kết quả so với giá trần: `VN` khoảng 85–100%, `9G` 80–98%, `QH` 75–92%, `VU` 65–80%, `VJ` 55–67%.
 
 **Thương gia:** = giá phổ thông × 2,2, làm tròn xuống đến 1.000 đ. Thông tư 44 chỉ quy định giá trần cho hạng phổ thông nên hạng thương gia không bị chặn.
 
@@ -95,16 +90,15 @@ Công thức **không dùng số ngẫu nhiên**, nên chạy lại trong cùng 
 
 ## 5. Lịch bay: sinh theo ngày tương đối
 
-**Quyết định: lịch bay sinh theo ngày tương đối với ngày chạy script**, không dùng ngày cố định.
+**Quyết định: lịch bay sinh theo ngày tương đối với ngày chạy `make db`**, không dùng ngày cố định, để dữ liệu không hết hạn trước buổi demo.
 
-Lý do: dữ liệu với ngày cố định sẽ hết hạn. Hôm nay là 10/12/2026, nếu cố định chuyến trong tuần này thì đến buổi bảo vệ mọi chuyến đã bay, không tìm kiếm hay đặt được.
+- Sinh chuyến cho **60 ngày** kể từ ngày mai (giờ Việt Nam). Chạy `make db` một lần là đủ nếu demo trong 60 ngày đó và lược đồ không đổi. Đổi số ngày ở `DAYS` trong `build_seed.py`.
+- Mỗi hãng 2 chuyến mỗi chiều mỗi ngày trên HAN–SGN, HAN–DAD, SGN–DAD; 1 chuyến trên các tuyến khác.
+- Giờ cất cánh **cố định theo từng số hiệu**, lặp lại mỗi ngày. Chuyến về cất cánh 45 phút sau khi chuyến đi hạ cánh.
+- Tổng: 260 chuyến/ngày × 60 ngày = 15.600 chuyến.
+- Ngày nào trong 60 ngày cũng có chuyến sắp bay, nên luôn demo được quy tắc "không được hủy vé phổ thông khi còn dưới 24 giờ".
 
-- Sinh chuyến cho **21 ngày** kể từ ngày mai (giờ Việt Nam) so với lúc chạy `make db`. Trước buổi demo chạy lại `make db` là có dữ liệu mới.
-- Mỗi tuyến, mỗi chiều: `VN` 2 chuyến/ngày, `VJ` 2 chuyến/ngày, `VU` 2 chuyến/ngày trên các tuyến của mình.
-- Giờ cất cánh **cố định theo từng số hiệu**, lặp lại mỗi ngày như lịch bay thật (ví dụ `VN102` luôn cất cánh 07:00): `VN` 07:00 và 17:00, `VJ` 07:30 và 17:30, `VU` 08:00 và 18:00.
-- Số hiệu: mã hãng + 3 chữ số (102 đến 149), mỗi tuyến, chiều và khung giờ một số riêng.
-- Tổng: 120 chuyến/ngày × 21 ngày = 2.520 chuyến.
-- Quy tắc "không được hủy vé phổ thông khi còn dưới 24 giờ": chạy `make db` sau 08:00 sáng thì các chuyến sáng hôm sau đều còn dưới 24 giờ, đặt vé trên các chuyến đó để demo.
+**Dùng giờ bay thật cho một số chuyến:** sửa dòng trong `data/schedule.csv` và đổi cột `source` khác `generated` (ví dụ tên trang và ngày xem). `make_schedule.py` giữ nguyên các dòng đó. Phải nhập đủ các chuyến của hãng trên chiều đó, vì script không sinh thêm chuyến nào cho chiều đã nhập tay.
 
 ## 6. Sơ đồ ghế
 
@@ -115,7 +109,7 @@ Lấy cảm hứng từ máy bay thân hẹp Airbus A321 mà các hãng nội đ
 | Thương gia | 1–2 | A, C, D, F (2–2) | 8 |
 | Phổ thông | 10–15 | A, B, C, D, E, F (3–3) | 36 |
 
-Không có hàng 3–9. 44 ghế/chuyến × 2.520 chuyến = 110.880 dòng trong bảng `seats`; file database khoảng 10 MB.
+Không có hàng 3–9. 44 ghế/chuyến × 15.600 chuyến = 686.400 dòng trong bảng `seats`; file database khoảng 61 MB, tạo mất khoảng 4 giây.
 
 Mọi hãng dùng chung sơ đồ này cho đơn giản. Thực tế Vietjet không có khoang thương gia riêng mà bán hạng SkyBoss; ghi rõ khi demo.
 
@@ -127,17 +121,17 @@ Mọi hãng dùng chung sơ đồ này cho đơn giản. Thực tế Vietjet kh�
 
 `make db` xóa `build/flight.db` cũ, tạo bảng từ `db/schema.sql`, rồi chạy `db/seed.sql`:
 
-1. Chèn 3 hãng và 10 sân bay.
-2. Tạo các bảng tạm: tuyến (nhân đôi theo chiều ngược lại), hệ số hãng, khung giờ, 21 ngày, mốc 00:00 hôm nay theo giờ Việt Nam.
+1. Chèn 5 hãng và 22 sân bay.
+2. Tạo các bảng tạm: hệ số hãng, lịch bay một ngày, 60 ngày, mốc 00:00 hôm nay theo giờ Việt Nam.
 3. Ghép các bảng tạm để chèn chuyến bay, rồi giá phổ thông và giá thương gia.
 4. Chèn ghế cho mọi chuyến theo sơ đồ ở mục 6, rồi xóa các bảng tạm.
 
-Script chỉ dùng SQL, chạy bằng công cụ dòng lệnh `sqlite3`; không cần mạng hay thư viện ngoài.
+`db/seed.sql` chỉ dùng SQL, chạy bằng công cụ dòng lệnh `sqlite3`; không cần mạng hay thư viện ngoài.
 
 ## 9. Nguồn
 
-- OurAirports: [github.com/davidmegginson/ourairports-data](https://github.com/davidmegginson/ourairports-data) (public domain; để đối chiếu mã và tên sân bay).
-- OpenFlights: [openflights.org/data](https://openflights.org/data) (ODbL; dữ liệu đường bay cũ, chỉ để tham khảo).
+- Sân bay: [OurAirports](https://ourairports.com/data/) (public domain).
+- Đường bay: Wikipedia tiếng Anh, bảng "Airlines and destinations" của 22 sân bay, ví dụ [Noi Bai International Airport](https://en.wikipedia.org/wiki/Noi_Bai_International_Airport); giấy phép [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- Đường bay của Vietravel Airlines: [VnEconomy](https://vneconomy.vn/vietravel-airlines-mo-rong-mang-duong-bay-noi-dia-va-quoc-te-trong-dip-he-2026.htm), [Nhân Dân](https://nhandan.vn/vietravel-airlines-mo-rong-mang-duong-bay-noi-dia-va-quoc-te-trong-dip-he-2026-post969493.html), [Đại biểu Nhân dân](https://daibieunhandan.vn/vietravel-airlines-dua-vao-khai-thac-tro-lai-duong-bay-noi-dia-ket-noi-ha-noi-va-da-lat-10430756.html), [thông cáo của hãng](https://www.vietravelairlines.com/vn/vi/ve-vietravel-airlines/tin-tuc/vietravel-airlines-dua-vao-khai-thac-02-duong-bay-moi-ket-noi-tp-ho-chi-minh-voi-thanh-hoa-va-hai-phong-688).
 - Giá trần: Thông tư 44/2024/TT-BGTVT, qua [Thư viện Pháp luật](https://thuvienphapluat.vn/chinh-sach-phap-luat-moi/vn/ho-tro-phap-luat/chinh-sach-moi/76333/gia-tran-ve-may-bay-noi-dia-hang-pho-thong-tu-ngay-01-01-2025) và [Đại biểu Nhân dân](https://daibieunhandan.vn/bo-giao-thong-van-tai-quy-dinh-tran-gia-ve-may-bay-noi-dia-tu-112025-post398367.html).
-- Hãng và đường bay nội địa: [Vietnam Tourism](https://www.vietnamtourism.com/en/domestic-flights-in-vietnam-vietjet-vs-bamboo-vs-vietnam-airlines-honestly-compared), [Sondax Travel](https://sondaxtravel.com/vietnam-domestic-flights), [Authentik Travel](https://authentiktravel.com/domestic-flights-vietnam).
-- API lịch bay (đã cân nhắc, không dùng): [Aviationstack](https://www.aviationstack.com/), [Geekflare — so sánh API dữ liệu chuyến bay 2026](https://geekflare.com/guides/flight-data-api/).
+- Đã cân nhắc, không dùng: [OpenFlights](https://openflights.org/data) (đường bay dừng ở năm 2014); [AeroDataBox](https://aerodatabox.com/) và [Aviationstack](https://aviationstack.com/) (cần khóa API, gói miễn phí ít lượt gọi).

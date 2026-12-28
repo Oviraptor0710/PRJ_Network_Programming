@@ -30,7 +30,7 @@ Script kiểm tra sẽ trả mã lỗi khác 0 khi môi trường còn thiếu t
 ## Build và chạy
 
 ```bash
-make db                  # tạo build/flight.db (schema + chuyến bay mẫu 21 ngày kể từ ngày mai)
+make db                  # tạo build/flight.db (schema + chuyến bay mẫu 60 ngày kể từ ngày mai)
 make build/server        # server
 make build/client        # client dòng lệnh
 make build/client_gtk    # client GTK 3
@@ -48,7 +48,15 @@ make load ARGS="--repeat 3"                             # mỗi mức đo 3 lầ
 make load ARGS="--scenario race --clients 64"           # mọi client cùng đặt một ghế
 ```
 
-`make db` xóa `build/flight.db` rồi tạo lại, nên tài khoản và vé đã có sẽ mất. Chạy lại `make db` khi `db/schema.sql` thay đổi hoặc khi chuyến bay mẫu đã hết hạn.
+`make db` xóa `build/flight.db` rồi tạo lại, nên tài khoản và vé đã có sẽ mất. Chạy lại `make db` khi `db/schema.sql` thay đổi hoặc khi chuyến bay mẫu đã hết hạn (60 ngày).
+
+Sao lưu database có sẵn tài khoản và vé demo (dùng `.backup` thay cho `cp`, vì dữ liệu mới có thể còn nằm trong file `-wal`):
+
+```bash
+sqlite3 build/flight.db ".backup build/flight-demo-backup.db"
+```
+
+Dữ liệu mẫu sinh từ `data/*.csv` bằng `make sample-data` (cần python3), xem [docs/sample-data.md](docs/sample-data.md).
 
 Tạo file cấu hình (một lần), rồi chạy server:
 
