@@ -89,6 +89,7 @@ static void on_nav_clicked(GtkButton *button, gpointer data) {
     show_page(name);
     if (strcmp(name, "orders") == 0) refresh_bookings();
     else if (strcmp(name, "notify") == 0) refresh_notifications();
+    else if (strcmp(name, "flight_operations") == 0) refresh_flight_operations();
 }
 
 void set_unread_count(int count) {

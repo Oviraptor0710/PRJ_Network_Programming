@@ -76,7 +76,11 @@ static void add_flight_row(const flight_t *flight) {
 static void flights_done(const cc_response_t *response, gpointer data) {
     if (GPOINTER_TO_INT(data) != search_serial) return;
     clear_children(flight_list);
-    if (report_error(response)) return;
+    if (report_error(response)) {
+        pack(flight_list, empty_state("warning-circle-duotone", "Chưa tải được danh sách chuyến", "Bấm Xem chuyến để thử lại."));
+        gtk_widget_show_all(flight_list);
+        return;
+    }
     if (response->row_count == 0) {
         pack(flight_list, empty_state("airplane-tilt-duotone", "Không có chuyến đang bán", "Hãy đổi tuyến hoặc ngày bay."));
     }
@@ -96,6 +100,10 @@ static void load_flights(void) {
                   "", "1", "ECONOMY", "DEPART", "", NULL);
 }
 
+void refresh_flight_operations(void) {
+    load_flights();
+}
+
 static void on_search_clicked(GtkButton *button, gpointer data) {
     (void)button; (void)data;
     load_flights();
@@ -112,7 +120,7 @@ static void flight_operations_done(const cc_response_t *response, gpointer data)
     g_free(text);
     gtk_entry_set_text(GTK_ENTRY(flight_entry), "");
     gtk_entry_set_text(GTK_ENTRY(reason_entry), "");
-    if (search_serial > 0) load_flights();
+    load_flights();
 }
 
 static void on_send_clicked(GtkButton *button, gpointer data) {
