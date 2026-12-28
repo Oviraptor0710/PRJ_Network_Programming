@@ -4,10 +4,11 @@
 
 // Giá trị 2xx, 3xx, 9xx trùng mã phản hồi trong docs/protocol.md mục 6.3,
 // nên handler gửi thẳng giá trị enum cho client. Thành công nội bộ là 0;
-// handler đổi thành 100 (OK) hoặc 101 (OK_LIST) khi gửi.
+// handler đổi thành 100 (OK), 101 (OK_LIST) hoặc 102 (PAYMENT_REQUIRED) khi gửi.
 // Mã phản hồi thành công gửi cho client (docs/protocol.md mục 6.3)
 #define REPLY_OK 100
 #define REPLY_OK_LIST 101
+#define REPLY_PAYMENT_REQUIRED 102   // CHANGE_TICKET: đã giữ ghế mới, phải trả thêm tiền mới đổi xong
 
 typedef enum {
     STATUS_OK = 0,

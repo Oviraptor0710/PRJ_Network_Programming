@@ -260,6 +260,13 @@ say $BUYER "SET_FLIGHT_STATUS $FLIGHT2|CANCEL||x"
 check "người thường không dùng được lệnh điều hành bay (306)" 'until_match $BUYER "^ERR 306" 5'
 check "thông báo FLIGHT được lưu cho người offline" '[ "$(db "SELECT COUNT(*) FROM notifications WHERE kind=\"FLIGHT\"")" -ge 1 ]'
 
+# Đổi lên hạng thương gia luôn phải trả thêm chênh lệch giá, kể cả khi hãng đổi giờ nên miễn phí đổi
+TICKET2=$(db "SELECT t.ticket_no FROM tickets t JOIN order_items i ON i.id = t.order_item_id WHERE i.order_id=$ORDER2")
+FLIGHT3=$(db "SELECT id FROM flights WHERE origin='SGN' AND destination='DAD' AND depart_at > strftime('%s','now') + 259200 AND id <> $FLIGHT2 ORDER BY depart_at LIMIT 1")
+say $BUYER "CHANGE_TICKET $TICKET2|$FLIGHT3|BUSINESS|"
+check "đổi vé phải trả thêm tiền nhận 102 kèm order id" 'until_match $BUYER "^OK  102 PAYMENT_REQUIRED : [0-9]+ \|" 5'
+check "đơn CHANGE chờ thanh toán, vé cũ giữ nguyên" '[ "$(db "SELECT o.kind || o.status || t.status FROM orders o, tickets t WHERE o.id = (SELECT MAX(id) FROM orders) AND t.ticket_no = \"$TICKET2\"")" = CHANGEHOLDISSUED ]'
+
 # ---------- 7. Kết quả ----------
 for name in "${!FDS[@]}"; do say "$name" "QUIT"; done
 sleep 0.5

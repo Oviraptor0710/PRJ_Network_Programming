@@ -222,7 +222,7 @@ static void test_cancel_and_change(void) {
     check_text("CHANGE_QUOTE total", change_quote.total, "450000");
     cc_response_free(&response);
 
-    response = make_response("RES|10|100|PAYMENT_REQUIRED|56|450000|1797301000", NULL);
+    response = make_response("RES|10|102|PAYMENT_REQUIRED|56|450000|1797301000", NULL);
     const char *order_id = change_order_id(&response);
     check_text("CHANGE_TICKET order id", order_id == NULL ? "(NULL)" : order_id, "56");
     cc_response_free(&response);

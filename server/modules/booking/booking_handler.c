@@ -380,7 +380,7 @@ void booking_handle_change(client_t *client, const request_t *request, char *fie
     int64_to_text(result.amount, amount, sizeof(amount));
     int64_to_text(result.hold_expires_at, hold_expires_at, sizeof(hold_expires_at));
     const char *extra[] = { order_id, amount, hold_expires_at };
-    send_response(client, request, REPLY_OK, "PAYMENT_REQUIRED", extra, 3);
+    send_response(client, request, REPLY_PAYMENT_REQUIRED, "PAYMENT_REQUIRED", extra, 3);
 }
 
 // ORDER|<id>|<order id>

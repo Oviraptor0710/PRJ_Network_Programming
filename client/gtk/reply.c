@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "reply.h"
+#include "status.h"
 
 // Chép trường vào mảng của struct, cắt bớt nếu dài hơn
 #define COPY(target, text) snprintf(target, sizeof(target), "%s", text)
@@ -165,9 +166,9 @@ void change_quote_from_reply(const cc_response_t *response, change_quote_t *quot
     COPY(quote->total, cc_field(response, 2));
 }
 
-// DONE|<số vé mới> hoặc PAYMENT_REQUIRED|<order id>|<số tiền>|<hạn giữ ghế>
+// 100|DONE|<số vé mới> hoặc 102|PAYMENT_REQUIRED|<order id>|<số tiền>|<hạn giữ ghế>
 const char *change_order_id(const cc_response_t *response) {
-    return strcmp(cc_text(response), "PAYMENT_REQUIRED") == 0 ? cc_field(response, 0) : NULL;
+    return response->code == REPLY_PAYMENT_REQUIRED ? cc_field(response, 0) : NULL;
 }
 
 // ---------- Thông báo ----------

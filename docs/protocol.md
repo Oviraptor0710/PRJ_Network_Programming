@@ -205,6 +205,7 @@ Server **KHÔNG ĐƯỢC** đóng kết nối vì lỗi 2xx, 3xx hay 9xx; client
 |---|---|---|
 | 100 | `OK` | Thành công, một dòng |
 | 101 | `OK_LIST` | Thành công, có `n` dòng `ROW` theo sau |
+| 102 | `PAYMENT_REQUIRED` | Thành công, một dòng, nhưng phải trả thêm tiền mới hoàn tất. Chỉ dùng cho `CHANGE_TICKET` |
 | **Tài khoản** | | |
 | 200 | `INVALID_VALUE` | Giá trị sai định dạng hoặc ngoài phạm vi (ngày quá khứ, số khách 0...) |
 | 201 | `USERNAME_TAKEN` | Tên đăng nhập đã có |
@@ -264,7 +265,7 @@ Nhiều trường xuất hiện ở nhiều lệnh. Bảng này nói mỗi trư�
 | `token` | Chuỗi bí mật 32 ký tự hex đại diện một phiên đăng nhập | **Server** sinh ngẫu nhiên ở `LOGIN`/`RESUME` (mục 5.2) | Chỉ để gửi lại cho `RESUME` sau khi rớt mạng; không gắn vào các lệnh khác; không ghi vào log |
 | `flight id` | Số định danh một chuyến bay cụ thể (một giờ bay của một số hiệu), khác với số hiệu `VN213` vốn lặp lại hằng ngày | **Server**, khóa chính bảng `flights`. Client lấy từ cột `flight id` của `ROW` trong `SEARCH` | Chọn chuyến cho `SEATMAP`, `BOOK`, `CHANGE_QUOTE`, `CHANGE_TICKET`, `SET_FLIGHT_STATUS` |
 | `mã đặt chỗ` | Mã 6 ký tự cho cả một lần đặt (có thể nhiều hành khách, khứ hồi), người dùng đọc và nhớ được, ví dụ `K7Q2MX` | **Server** sinh ngẫu nhiên khi `BOOK` thành công, dùng bảng chữ bỏ `I`, `O`, `0`, `1` để khỏi nhầm; trùng thì sinh lại. Client nhận trong phản hồi `BOOK` hoặc `BOOKINGS` | Xem các vé của lần đặt đó (`LIST_TICKETS`) |
-| `order id` | Số định danh một **đơn thanh toán** (đặt mới `BOOKING` hoặc đổi vé `CHANGE`) | **Server** tạo khi `BOOK`, hoặc khi `CHANGE_TICKET` phải trả thêm tiền (phản hồi `PAYMENT_REQUIRED`) | `PAY` để lấy link thanh toán, `ORDER` để hỏi trạng thái. Một mã đặt chỗ có thể có nhiều đơn (đặt, rồi đổi vé) |
+| `order id` | Số định danh một **đơn thanh toán** (đặt mới `BOOKING` hoặc đổi vé `CHANGE`) | **Server** tạo khi `BOOK`, hoặc khi `CHANGE_TICKET` phải trả thêm tiền (phản hồi `102`) | `PAY` để lấy link thanh toán, `ORDER` để hỏi trạng thái. Một mã đặt chỗ có thể có nhiều đơn (đặt, rồi đổi vé) |
 | `số vé` | Số 13 chữ số của **một vé**: một hành khách trên một chặng | **Server** cấp khi đơn được thanh toán xong (vé thành `ISSUED`); chưa thanh toán thì chưa có. Client lấy từ `LIST_TICKETS` | `TICKET_DETAIL`, `CANCEL_QUOTE`, `CANCEL_TICKET`, `CHANGE_QUOTE`, `CHANGE_TICKET` |
 | `notification id` | Số định danh một thông báo | **Server** tạo khi lưu thông báo; client lấy từ `NOTIFICATIONS` hoặc từ tin `PUSH` | `MARK_READ` để đánh dấu đã đọc |
 | `username`, `email`, `password`, `phone` | Thông tin tài khoản | **Người dùng nhập** | Đăng ký, đăng nhập. Mật khẩu chỉ đi trên đường truyền ở `REGISTER`/`LOGIN`/`RESET_PASSWORD`, server băm trước khi lưu, bị che khi ghi log (mục 11) |
@@ -409,7 +410,7 @@ RES|<id>|100|OK|<order id>|<BOOKING/CHANGE>|<trạng thái>|<số tiền>|<hạn
 | `CANCEL_QUOTE\|<id>\|<số vé>` | `100\|OK\|<phí hoàn>\|<số tiền được hoàn>`. Chỉ báo giá, không đổi gì |
 | `CANCEL_TICKET\|<id>\|<số vé>` | `100\|OK\|<trạng thái vé mới>\|<số tiền hoàn>` |
 | `CHANGE_QUOTE\|<id>\|<số vé>\|<flight id mới>\|<hạng mới>` | `100\|OK\|<phí đổi>\|<chênh lệch>\|<tổng phải trả>` |
-| `CHANGE_TICKET\|<id>\|<số vé>\|<flight id mới>\|<hạng mới>\|[ghế]` | Tổng = 0: `100\|DONE\|<số vé mới>`. Tổng > 0: `100\|PAYMENT_REQUIRED\|<order id>\|<số tiền>\|<hạn giữ ghế>`, sau đó client gọi `PAY` |
+| `CHANGE_TICKET\|<id>\|<số vé>\|<flight id mới>\|<hạng mới>\|[ghế]` | Tổng = 0: `100\|DONE\|<số vé mới>`. Tổng > 0: `102\|PAYMENT_REQUIRED\|<order id>\|<số tiền>\|<hạn giữ ghế>`, sau đó client gọi `PAY` |
 
 Tất cả lệnh ở mục 7.4 cần phiên AUTHENTICATED và chỉ làm việc với vé, đặt chỗ của chính người đăng nhập (vé của người khác nhận `240`). Số tiền tính theo [business-rules.md](business-rules.md) mục 4; đơn vị tiền xem mục 9.
 
@@ -577,6 +578,6 @@ Kết nối client–server là TCP **không mã hóa**, nên mật khẩu đi t
 
 ## 13. Thay đổi phiên bản
 
-- Thêm trường ở **cuối** phản hồi hoặc tin đẩy, thêm lệnh mới, thêm mã lỗi mới: vẫn là phiên bản 1 (client cũ bỏ qua theo quy tắc ở mục 2).
+- Thêm trường ở **cuối** phản hồi hoặc tin đẩy, thêm lệnh mới, thêm mã phản hồi mới: vẫn là phiên bản 1 (client cũ bỏ qua theo quy tắc ở mục 2).
 - Đổi thứ tự trường, đổi ý nghĩa mã, bỏ lệnh: tăng lên phiên bản 2; `HELLO` dùng để từ chối client cũ.
 - Mọi thay đổi đặc tả phải được người còn lại xem trước khi merge (quy định ở mục 5 của plan).
