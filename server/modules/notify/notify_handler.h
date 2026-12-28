@@ -11,7 +11,7 @@
 // NOTIFICATIONS|<id>|<chỉ chưa đọc 0/1>
 void notify_handle_list(client_t *client, const request_t *request, char *fields[], size_t field_count);
 
-// NOTIFY_READ|<id>|<notification id>
+// MARK_READ|<id>|<notification id>
 void notify_handle_read(client_t *client, const request_t *request, char *fields[], size_t field_count);
 
 #endif

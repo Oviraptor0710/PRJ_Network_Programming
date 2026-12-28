@@ -118,7 +118,8 @@ status_t flight_release_seat(sqlite3 *db, int64_t seat_id);
 status_t flight_apply_change(sqlite3 *db, const flight_schedule_t *flight, const char *new_status,
                              int64_t new_depart_at, const char *reason, int64_t now);
 
-// *result = true nếu hãng đã hủy, đổi lịch, hoặc từng hoãn chuyến từ min_delay_seconds trở lên.
-status_t flight_has_major_change(sqlite3 *db, int64_t flight_id, int64_t min_delay_seconds, bool *result);
+// *result = true nếu hãng đã hủy chuyến, hoặc từ giờ Unix since trở đi đã đổi lịch hay hoãn từ min_delay_seconds trở lên.
+// since là lúc khách đặt vé: thay đổi trước đó thì khách đã biết khi mua nên không tính.
+status_t flight_has_major_change(sqlite3 *db, int64_t flight_id, int64_t since, int64_t min_delay_seconds, bool *result);
 
 #endif

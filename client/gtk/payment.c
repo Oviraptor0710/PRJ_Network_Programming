@@ -161,7 +161,7 @@ static gboolean countdown_tick(gpointer unused) {
 static void show_paid(void) {
     show_closed(STATE_OK, "check-circle-duotone", "Thanh toán thành công",
                 "Vé đã được cấp và đang được gửi tới email liên hệ.", "Đã thanh toán");
-    request_async(tickets_done, g_strdup(booking_code), "TICKETS", booking_code, NULL);
+    request_async(tickets_done, g_strdup(booking_code), "LIST_TICKETS", booking_code, NULL);
 }
 
 // Khách đang ở trình duyệt: đưa cửa sổ ứng dụng lên khi đơn vừa đổi trạng thái

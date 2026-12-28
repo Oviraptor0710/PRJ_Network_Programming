@@ -25,7 +25,7 @@ Hầu hết các lệnh (trừ đăng ký, đăng nhập, đặt lại mật kh�
 
 - Tiêu chí: điểm đi, điểm đến, ngày đi, ngày về (tùy chọn, khứ hồi), số hành khách (1–9), hạng ghế (`ECONOMY` phổ thông, `BUSINESS` thương gia).
 - Điều kiện hợp lệ: điểm đi khác điểm đến; ngày đi không ở quá khứ; ngày về không trước ngày đi.
-- Chỉ trả về chuyến có trạng thái `SCHEDULED` (đúng lịch) hoặc `DELAYED` (trễ), khởi hành sau thời điểm hiện tại ít nhất 3 giờ, và còn đủ ghế trống ở hạng đã chọn cho đủ số hành khách.
+- Chỉ trả về chuyến có trạng thái `SCHEDULED` (đúng lịch), `DELAYED` (trễ) hoặc `RESCHEDULED` (đổi lịch), khởi hành sau thời điểm hiện tại ít nhất 3 giờ, và còn đủ ghế trống ở hạng đã chọn cho đủ số hành khách.
 - So sánh: sắp xếp theo giá, thời gian bay hoặc giờ khởi hành; lọc theo hãng. Kết quả hiển thị hãng, số hiệu chuyến, giờ đi/đến, thời gian bay, giá một khách và tổng giá.
 - Giá khứ hồi = giá chiều đi + giá chiều về. Mọi hành khách cùng một giá (không phân biệt người lớn/trẻ em, để đơn giản).
 
@@ -39,7 +39,7 @@ Hầu hết các lệnh (trừ đăng ký, đăng nhập, đặt lại mật kh�
 
 #### Thông tin phải nhập
 
-- **Liên hệ (một lần cho cả đặt chỗ)**: email và số điện thoại (**đều bắt buộc**). Client điền sẵn theo tài khoản, người đặt hộ sửa lại được. Email không cần trùng email đăng ký và không xác thực bằng mã: ghế chỉ được giữ 15 phút, và vé luôn xem lại được trong tài khoản. Sau khi đã đặt chỗ, chủ tài khoản vẫn có thể cập nhật lại email và số điện thoại liên hệ của đặt chỗ đó qua `BOOKING_CONTACT` (áp dụng cho các email vé/thông báo gửi sau đó).
+- **Liên hệ (một lần cho cả đặt chỗ)**: email và số điện thoại (**đều bắt buộc**). Client điền sẵn theo tài khoản, người đặt hộ sửa lại được. Email không cần trùng email đăng ký và không xác thực bằng mã: ghế chỉ được giữ 15 phút, và vé luôn xem lại được trong tài khoản. Sau khi đã đặt chỗ, chủ tài khoản vẫn có thể cập nhật lại email và số điện thoại liên hệ của đặt chỗ đó qua `UPDATE_CONTACT` (áp dụng cho các email vé/thông báo gửi sau đó).
 - **Mỗi hành khách**: danh xưng, họ tên, ngày sinh, số căn cước hoặc hộ chiếu. Tất cả đều bắt buộc.
 
 ### 3.2. Giữ ghế
@@ -151,6 +151,10 @@ ISSUED ──yêu cầu hủy──► CANCEL_REQUESTED ──gửi lệnh hoàn
 - Sự kiện được tạo bằng lệnh điều hành bay `SET_FLIGHT_STATUS` (cần tài khoản quản trị) để demo.
 - Mọi hành khách có vé `ISSUED` trên chuyến đó nhận: tin đẩy `PUSH|FLIGHT|…` nếu đang online, thông báo lưu trong ứng dụng (xem khi đăng nhập lại), và email gửi tới email liên hệ của đặt chỗ.
 - Hủy/đổi do hãng không áp dụng hạn chót ở mục 4.1, miễn là trước giờ khởi hành mới.
+- Chuyến `DELAYED` hoặc `RESCHEDULED` **vẫn được bán** theo giờ mới; client hiện nhãn "Đã dời giờ" hoặc "Đã đổi lịch". Chuyến `CANCELLED` thì ngừng bán.
+- Quyền hoàn 100% và đổi miễn phí do trễ hoặc đổi lịch chỉ tính các thay đổi xảy ra **từ lúc đặt vé trở đi** (`flight_events.created_at` ≥ `orders.created_at` của đơn sinh ra vé). Người đặt sau lần đổi giờ mua theo giờ mới nên theo quy tắc thường ở mục 4; nếu hãng đổi giờ thêm lần nữa thì họ cũng có quyền này. Lấy lúc tạo đơn, không lấy lúc cấp vé: người đặt trước nhưng trả tiền sau khi hãng đổi giờ vẫn được quyền.
+
+`SCHEDULED` và `RESCHEDULED` đều là chuyến có giờ bay hợp lệ và đang bán. Trạng thái cho biết hãng có đổi giờ sau khi mở bán hay không, để hiển thị cho khách; quyền của từng vé xét theo lịch sử trong `flight_events`, không theo trạng thái.
 
 ## 6. Thay đổi so với bản plan đầu tiên
 

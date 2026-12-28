@@ -126,7 +126,7 @@ static void ticket_detail_done(const cc_response_t *response, gpointer data) {
 static void on_detail_clicked(GtkWidget *button, gpointer data) {
     (void)data;
     const ticket_row_t *ticket = g_object_get_data(G_OBJECT(button), "ticket");
-    request_async(ticket_detail_done, NULL, "TICKET", ticket->number, NULL);
+    request_async(ticket_detail_done, NULL, "TICKET_DETAIL", ticket->number, NULL);
 }
 
 static void on_cancel_clicked(GtkWidget *button, gpointer data) {

@@ -10,5 +10,9 @@ build/
 IT4062/
 # Dữ liệu nguồn tải về cho dữ liệu mẫu (docs/sample-data.md)
 data/raw/
+# File tạm của draw.io và bộ đệm phông chữ của fontconfig
+.$*.bkp
+.$*.dtmp
+.uuid
 # File tạm của Python khi chạy các công cụ trong tests/
 __pycache__/

@@ -15,25 +15,25 @@ void booking_handle_book(client_t *client, const request_t *request, char *field
 // BOOKINGS|<id>
 void booking_handle_bookings(client_t *client, const request_t *request, size_t field_count);
 
-// BOOKING_CONTACT|<id>|<mã đặt chỗ>|<email liên hệ>|<điện thoại liên hệ>
+// UPDATE_CONTACT|<id>|<mã đặt chỗ>|<email liên hệ>|<điện thoại liên hệ>
 void booking_handle_contact(client_t *client, const request_t *request, char *fields[], size_t field_count);
 
-// TICKETS|<id>|<mã đặt chỗ>
+// LIST_TICKETS|<id>|<mã đặt chỗ>
 void booking_handle_tickets(client_t *client, const request_t *request, char *fields[], size_t field_count);
 
-// TICKET|<id>|<số vé>
+// TICKET_DETAIL|<id>|<số vé>
 void booking_handle_ticket(client_t *client, const request_t *request, char *fields[], size_t field_count);
 
 // CANCEL_QUOTE|<id>|<số vé>
 void booking_handle_cancel_quote(client_t *client, const request_t *request, char *fields[], size_t field_count);
 
-// CANCEL|<id>|<số vé>
+// CANCEL_TICKET|<id>|<số vé>
 void booking_handle_cancel(client_t *client, const request_t *request, char *fields[], size_t field_count);
 
 // CHANGE_QUOTE|<id>|<số vé>|<flight id mới>|<hạng mới>
 void booking_handle_change_quote(client_t *client, const request_t *request, char *fields[], size_t field_count);
 
-// CHANGE|<id>|<số vé>|<flight id mới>|<hạng mới>|[ghế]
+// CHANGE_TICKET|<id>|<số vé>|<flight id mới>|<hạng mới>|[ghế]
 void booking_handle_change(client_t *client, const request_t *request, char *fields[], size_t field_count);
 
 // ORDER|<id>|<order id>

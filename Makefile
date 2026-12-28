@@ -124,7 +124,7 @@ build/test_payment: tests/test_payment.c tests/fixture.h $(SRC) $(HDR) db/schema
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_payment.c $(TEST_SRC) -o build/test_payment $(LDLIBS)
 
-# Kiểm thử NOTIFICATIONS và NOTIFY_READ trên database thật; chạy từ thư mục gốc dự án
+# Kiểm thử NOTIFICATIONS và MARK_READ trên database thật; chạy từ thư mục gốc dự án
 build/test_notify: tests/test_notify.c $(SRC) $(HDR) db/schema.sql
 	mkdir -p build
 	$(CC) $(CFLAGS) tests/test_notify.c $(TEST_SRC) -o build/test_notify $(LDLIBS)

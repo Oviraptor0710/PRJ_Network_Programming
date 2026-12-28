@@ -182,13 +182,13 @@ static void print_help(void) {
          "  book <hạng>|<email>|<điện thoại>|<flight đi>|<flight về>|<n>|<MR|MS>|<họ tên>|<ngày sinh>|<số giấy tờ>|<ghế đi>|<ghế về>|...\n"
          "  pay <order id>                 lấy link thanh toán VNPAY, mở bằng trình duyệt\n"
          "  order <order id>               xem trạng thái đơn\n"
-         "  bookings | tickets <mã đặt chỗ> | ticket <số vé>\n"
-         "  booking_contact <mã đặt chỗ> <email> <điện thoại>  cập nhật liên hệ đặt chỗ\n"
+         "  bookings | list_tickets <mã đặt chỗ> | ticket_detail <số vé>\n"
+         "  update_contact <mã đặt chỗ> <email> <điện thoại>  cập nhật liên hệ đặt chỗ\n"
          "  export <số vé> [file.html]     xuất vé ra file HTML để in\n"
-         "  cancel_quote <số vé> | cancel <số vé>\n"
-         "  change_quote <số vé> <flight mới> <hạng> | change <số vé> <flight mới> <hạng> [ghế]\n"
+         "  cancel_quote <số vé> | cancel_ticket <số vé>\n"
+         "  change_quote <số vé> <flight mới> <hạng> | change_ticket <số vé> <flight mới> <hạng> [ghế]\n"
          "  notifications [0|1]            1: chỉ tin chưa đọc (mặc định 1)\n"
-         "  notify_read <notification id>\n"
+         "  mark_read <notification id>\n"
          "  set_flight_status <flight id> <DELAY|RESCHEDULE|CANCEL> <giờ đi mới|-> <lý do>\n"
          "  sleep <giây>                   chờ (để nhận tin PUSH trong kịch bản)\n"
          "  help\n"
@@ -284,7 +284,7 @@ static void do_export(char *args[], size_t count) {
     }
     const char *request_args[] = { args[0] };
     cc_response_t response;
-    send_command("TICKET", request_args, 1, &response);
+    send_command("TICKET_DETAIL", request_args, 1, &response);
     if (response.code == 100) {
         char path[256];
         if (count >= 2) snprintf(path, sizeof(path), "%s", args[1]);

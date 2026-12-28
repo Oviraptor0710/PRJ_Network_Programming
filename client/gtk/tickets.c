@@ -310,7 +310,7 @@ static void on_contact_response(GtkDialog *dialog, int answer, gpointer data) {
     phone[length] = '\0';
     gtk_widget_hide(contact_form.error);
     gtk_widget_set_sensitive(contact_form.save, FALSE);
-    request_async(contact_update_done, GINT_TO_POINTER(contact_form.serial), "BOOKING_CONTACT", contact_form.code,
+    request_async(contact_update_done, GINT_TO_POINTER(contact_form.serial), "UPDATE_CONTACT", contact_form.code,
                   entry_text(contact_form.email), phone, NULL);
 }
 
@@ -458,7 +458,7 @@ static void load_tickets(void) {
         return;
     }
     gtk_label_set_text(GTK_LABEL(tickets_section_title), "Vé điện tử");
-    request_async(tickets_done, GINT_TO_POINTER(tickets_serial), "TICKETS", selected_code, NULL);
+    request_async(tickets_done, GINT_TO_POINTER(tickets_serial), "LIST_TICKETS", selected_code, NULL);
 }
 
 static GtkWidget *build_filter_bar(void) {

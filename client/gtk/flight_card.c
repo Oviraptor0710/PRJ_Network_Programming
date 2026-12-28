@@ -102,6 +102,7 @@ GtkWidget *flight_card(const flight_t *flight, const char *button_text, GCallbac
     pack(names, text_label(flight->airline_name, "strong"));
     pack(names, text_label(flight->number, "small muted"));
     if (strcmp(flight->status, "DELAYED") == 0) pack(names, text_label("Đã dời giờ", "pill wait"));
+    if (strcmp(flight->status, "RESCHEDULED") == 0) pack(names, text_label("Đã đổi lịch", "pill wait"));
     pack(airline, names);
     gtk_widget_set_size_request(airline, 210, -1);
     pack(card, airline);

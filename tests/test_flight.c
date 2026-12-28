@@ -80,7 +80,7 @@ static void test_bookable(void) {
     check_case("flight_get_bookable", "còn đúng 3 giờ (biên)", bookable(LEAD_SECONDS, "SCHEDULED"), STATUS_OK);
     check_case("flight_get_bookable", "còn 3 giờ 1 giây (trên biên)", bookable(LEAD_SECONDS + 1, "SCHEDULED"), STATUS_OK);
     check_case("flight_get_bookable", "chuyến DELAYED vẫn bán", bookable(86400, "DELAYED"), STATUS_OK);
-    check_case("flight_get_bookable", "chuyến RESCHEDULED", bookable(86400, "RESCHEDULED"), STATUS_FLIGHT_NOT_BOOKABLE);
+    check_case("flight_get_bookable", "chuyến RESCHEDULED vẫn bán", bookable(86400, "RESCHEDULED"), STATUS_OK);
     check_case("flight_get_bookable", "chuyến CANCELLED", bookable(86400, "CANCELLED"), STATUS_FLIGHT_NOT_BOOKABLE);
     check_case("flight_get_bookable", "chuyến DEPARTED", bookable(86400, "DEPARTED"), STATUS_FLIGHT_NOT_BOOKABLE);
 }

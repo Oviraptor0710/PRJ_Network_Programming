@@ -91,7 +91,7 @@ Ngoài phần mạng: SQLite cho dữ liệu, OpenSSL `HMAC`/`RAND_bytes`/`PKCS5
   | Đổi | Trước giờ bay ≥ 3 giờ, phí 350.000 đ/vé + chênh lệch | Trước giờ bay ≥ 3 giờ, miễn phí, chỉ trả chênh lệch |
 
   Số tiền hoàn = giá vé − phí, không âm. Đổi sang chuyến cùng tuyến, hạng bằng hoặc cao hơn; tiền phải trả > 0 thì tạo đơn `CHANGE` và thanh toán lại qua VNPAY; giá mới thấp hơn thì không hoàn chênh lệch. Dưới 3 giờ hoặc sau giờ bay: không hủy, không đổi.
-- **Hãng hủy chuyến, đổi lịch hoặc trễ ≥ 3 giờ:** hành khách được hoàn 100% hoặc đổi miễn phí sang chuyến cùng tuyến, cùng hạng.
+- **Hãng hủy chuyến, đổi lịch hoặc trễ ≥ 3 giờ sau khi khách đặt vé:** hành khách được hoàn 100% hoặc đổi miễn phí sang chuyến cùng tuyến, cùng hạng.
 - **IPN đến sau khi đơn đã EXPIRED:** vẫn ghi nhận tiền, đưa đơn vào yêu cầu hoàn tiền, không cấp vé.
 - **Chi tiết:** giao thức ở [protocol.md](protocol.md); quy ước lỗi, bộ nhớ, chuỗi trong C ở [c-conventions.md](c-conventions.md); các quyết định kỹ thuật khác (build, kiểm thử, Git, email...) ở [decisions.md](decisions.md); dữ liệu mẫu ở [sample-data.md](sample-data.md); cấu trúc module và quy tắc phụ thuộc ở [architecture.md](architecture.md); quy tắc đầy đủ ở [business-rules.md](business-rules.md); lược đồ CSDL ở [database.md](database.md) và `db/schema.sql`; sơ đồ module ở `docs/diagrams/components.drawio`.
 

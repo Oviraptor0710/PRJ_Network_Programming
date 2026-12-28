@@ -45,7 +45,7 @@ erDiagram
 | Chuyến bay | `airlines`, `airports` | Danh mục hãng, sân bay | flight |
 | | `flights` | Chuyến bay và trạng thái (đúng lịch, trễ, hủy...) | flight |
 | | `flight_fares` | Giá theo hạng ghế | flight |
-| | `flight_events` | Lịch sử trễ/đổi lịch/hủy, dùng để tạo thông báo | flight |
+| | `flight_events` | Lịch sử trễ/đổi lịch/hủy, dùng để xét quyền hoàn 100% | flight |
 | | `seats` | Sơ đồ ghế, trạng thái trống/giữ/đã bán | flight |
 | Đặt vé | `bookings` | Một lần đặt, có mã đặt chỗ 6 ký tự | booking |
 | | `passengers` | Hành khách trong lần đặt | booking |
@@ -79,7 +79,7 @@ Quy ước chung: mọi bảng có khóa chính `id` kiểu `INTEGER PRIMARY KEY
 | `is_admin` | `1` là quản trị viên, `0` là người thường | Đặt trực tiếp trong database sau khi đăng ký (lệnh ở README); mặc định `0` |
 | `created_at` | Lúc tạo tài khoản | Server |
 
-Hồ sơ trong `users` chỉ dùng để hiển thị và điền sẵn cho các lần đặt vé mới; sửa `users` **không** tự động thay đổi dữ liệu trong bảng `passengers` hoặc `bookings` của các đặt chỗ cũ. Muốn sửa thông tin liên hệ của một đặt chỗ đã tạo thì dùng lệnh `BOOKING_CONTACT`.
+Hồ sơ trong `users` chỉ dùng để hiển thị và điền sẵn cho các lần đặt vé mới; sửa `users` **không** tự động thay đổi dữ liệu trong bảng `passengers` hoặc `bookings` của các đặt chỗ cũ. Muốn sửa thông tin liên hệ của một đặt chỗ đã tạo thì dùng lệnh `UPDATE_CONTACT`.
 
 **`airlines`, `airports`**: danh mục có sẵn (dữ liệu mẫu, xem [sample-data.md](sample-data.md))
 
@@ -99,7 +99,7 @@ Hồ sơ trong `users` chỉ dùng để hiển thị và điền sẵn cho các
 | `flight_no` | Số hiệu **chuyến bay**, ví dụ `VN213`: mã của một dịch vụ bay (hãng + tuyến + khung giờ), lặp lại mỗi ngày. **Không phải** số hiệu máy bay (số đăng ký như `VN-A123`); project không lưu máy bay | Dữ liệu mẫu; cặp (`flight_no`, `depart_at`) duy nhất |
 | `origin`, `destination` | Sân bay đi và đến | Khóa ngoại tới `airports.code`; phải khác nhau |
 | `depart_at`, `arrive_at` | Giờ đi và giờ đến | Giờ đến phải sau giờ đi. `SET_FLIGHT_STATUS` sửa `depart_at` khi trễ hoặc đổi lịch |
-| `status` | `SCHEDULED` (đúng lịch), `DELAYED` (trễ), `RESCHEDULED` (đổi lịch), `CANCELLED` (hủy), `DEPARTED` (đã bay) | Mặc định `SCHEDULED`; đổi qua `SET_FLIGHT_STATUS` hoặc luồng nền khi đã bay |
+| `status` | `SCHEDULED` (đúng lịch), `DELAYED` (trễ), `RESCHEDULED` (đổi lịch), `CANCELLED` (hủy), `DEPARTED` (đã bay) | Mặc định `SCHEDULED`; đổi qua `SET_FLIGHT_STATUS`. Ba trạng thái đầu đều được bán. `DEPARTED` là giá trị dự phòng, chưa có chỗ nào ghi: server nhận biết chuyến đã bay bằng `depart_at` |
 
 **`flight_fares`**: giá theo hạng. Khóa chính là cặp (`flight_id`, `seat_class`), nên mỗi chuyến có tối đa một giá cho mỗi hạng.
 
@@ -109,7 +109,7 @@ Hồ sơ trong `users` chỉ dùng để hiển thị và điền sẵn cho các
 | `seat_class` | `ECONOMY` (phổ thông) hoặc `BUSINESS` (thương gia) |
 | `price` | Giá một khách một chặng, lớn hơn 0; dữ liệu mẫu |
 
-**`flight_events`**: nhật ký thay đổi do hãng, dùng để sinh thông báo
+**`flight_events`**: nhật ký thay đổi do hãng, dùng để xét quyền hoàn 100% hoặc đổi miễn phí của từng vé
 
 | Cột | Ý nghĩa | Nguồn |
 |---|---|---|
@@ -118,7 +118,7 @@ Hồ sơ trong `users` chỉ dùng để hiển thị và điền sẵn cho các
 | `old_depart_at` | Giờ đi trước khi đổi | Server chép từ `flights.depart_at` |
 | `new_depart_at` | Giờ đi mới; `NULL` khi hủy chuyến | Từ `SET_FLIGHT_STATUS` |
 | `reason` | Lý do, có thể `NULL` | Quản trị viên nhập |
-| `created_at` | Lúc ghi nhận | Server |
+| `created_at` | Lúc ghi nhận; so với `orders.created_at` để biết vé đặt trước hay sau lần đổi | Server |
 
 **`seats`**: từng ghế của từng chuyến. Đây là **nơi duy nhất** quyết định ghế còn trống hay không.
 
@@ -157,7 +157,7 @@ Hồ sơ trong `users` chỉ dùng để hiển thị và điền sẵn cho các
 
 | Cột | Ý nghĩa | Nguồn / ràng buộc |
 |---|---|---|
-| `id` | `order id` ở protocol.md | Database cấp khi `BOOK`, hoặc khi `CHANGE` phải trả thêm tiền |
+| `id` | `order id` ở protocol.md | Database cấp khi `BOOK`, hoặc khi `CHANGE_TICKET` phải trả thêm tiền |
 | `booking_id` | Đơn thuộc lần đặt nào | Khóa ngoại; một lần đặt có thể có nhiều đơn |
 | `kind` | `BOOKING` (đặt mới) hoặc `CHANGE` (đổi vé) | Server đặt theo lệnh tạo đơn |
 | `status` | `HOLD` (đang giữ ghế, chưa tạo link), `PENDING_PAYMENT` (đã tạo link thanh toán), `VERIFYING` (đang hỏi lại VNPAY kết quả), `PAID`, `FAILED`, `EXPIRED` | Mặc định `HOLD`; chuyển trạng thái theo [business-rules.md](business-rules.md) |
@@ -174,7 +174,7 @@ Hồ sơ trong `users` chỉ dùng để hiển thị và điền sẵn cho các
 | `seat_class` | Hạng đã chọn | Người dùng chọn |
 | `fare_price` | Giá vé chặng này **tại lúc đặt** | Chép từ `flight_fares.price`; giữ nguyên dù giá sau này đổi (mục 1) |
 | `change_fee` | Phí đổi vé, mặc định `0` | Server tính ở đơn `CHANGE` |
-| `replaces_ticket_id` | Vé cũ bị thay thế; `NULL` nếu không phải đơn `CHANGE` | Từ `CHANGE` |
+| `replaces_ticket_id` | Vé cũ bị thay thế; `NULL` nếu không phải đơn `CHANGE` | Từ `CHANGE_TICKET` |
 
 **`tickets`**: vé đã cấp, chỉ tạo khi đơn `PAID`
 
@@ -227,7 +227,7 @@ Hồ sơ trong `users` chỉ dùng để hiển thị và điền sẵn cho các
 | `message` | Nội dung hiện cho người dùng | Server soạn |
 | `flight_id`, `ticket_id` | Chuyến hoặc vé liên quan; `NULL` nếu không có | Khóa ngoại |
 | `created_at` | Lúc tạo | Server |
-| `read_at` | Lúc đọc; `NULL` nghĩa là chưa đọc | Đặt khi `NOTIFY_READ` |
+| `read_at` | Lúc đọc; `NULL` nghĩa là chưa đọc | Đặt khi `MARK_READ` |
 
 **`email_outbox`**: hàng đợi email, luồng nền gửi dần và gửi lại khi lỗi
 
@@ -283,7 +283,7 @@ JOIN flight_fares ff ON ff.flight_id = f.id AND ff.seat_class = :class
 WHERE f.origin = :from AND f.destination = :to
   AND f.depart_at BETWEEN :day_start AND :day_end
   AND f.depart_at >= :now + 3 * 3600
-  AND f.status IN ('SCHEDULED', 'DELAYED')
+  AND f.status IN ('SCHEDULED', 'DELAYED', 'RESCHEDULED')
   AND free_seats >= :passengers
 ORDER BY ff.price;
 ```

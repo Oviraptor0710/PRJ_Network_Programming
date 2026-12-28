@@ -79,8 +79,8 @@ bool cc_is_connected(const cc_client_t *client);
 
 // Số giây giữ ghế server báo trong HELLO (mặc định 900 nếu chưa kết nối), và độ lệch đồng hồ
 // (giờ server - giờ máy) để hiện đếm ngược cho đúng.
-int cc_hold_seconds(const cc_client_t *client);
-int64_t cc_clock_offset(const cc_client_t *client);
+int cc_hold_seconds(cc_client_t *client);
+int64_t cc_clock_offset(cc_client_t *client);
 
 // Đóng kết nối và dừng luồng nhận. Gọi nhiều lần được.
 void cc_close(cc_client_t *client);
@@ -95,7 +95,7 @@ void cc_format_time(const char *unix_text, char *out, size_t out_size);
 // Số tiền VND -> "1.250.000 đ". Giá trị không phải số thì chép nguyên văn.
 void cc_format_money(const char *amount_text, char *out, size_t out_size);
 
-// Dựng trang HTML in được của một vé từ phản hồi lệnh TICKET (protocol.md mục 7.4, phản hồi 100: 15 trường sau OK).
+// Dựng trang HTML in được của một vé từ phản hồi lệnh TICKET_DETAIL (protocol.md mục 7.4, phản hồi 100: 15 trường sau OK).
 // Trả 0 nếu thành công, -1 nếu phản hồi không phải vé hoặc out nhỏ.
 int cc_ticket_to_html(const cc_response_t *ticket, char *out, size_t out_size);
 

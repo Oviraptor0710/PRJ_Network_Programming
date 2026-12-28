@@ -18,7 +18,7 @@
         "JOIN flight_fares ff ON ff.flight_id = f.id AND ff.seat_class = ?1 " \
         "WHERE f.origin = ?2 AND f.destination = ?3 " \
           "AND f.depart_at >= ?4 AND f.depart_at < ?5 AND f.depart_at >= ?6 " \
-          "AND f.status IN ('SCHEDULED', 'DELAYED') " \
+          "AND f.status IN ('SCHEDULED', 'DELAYED', 'RESCHEDULED') " \
           "AND (?7 = '' OR f.airline_code = ?7)" \
     ") WHERE free_seats >= ?8 "
 
@@ -90,7 +90,7 @@ status_t flight_repo_compare(sqlite3 *db, const flight_filter_t *filter, flight_
                 "JOIN flight_fares ff ON ff.flight_id = f.id AND ff.seat_class = ?1 "
                 "WHERE f.origin = ?2 AND f.destination = ?3 "
                   "AND f.depart_at >= ?4 AND f.depart_at < ?5 AND f.depart_at >= ?6 "
-                  "AND f.status IN ('SCHEDULED', 'DELAYED')"
+                  "AND f.status IN ('SCHEDULED', 'DELAYED', 'RESCHEDULED')"
             ") WHERE free_seats >= ?7"
         ") "
         "SELECT e.airline_code, e.name, COUNT(*), MIN(e.price), CAST(ROUND(AVG(e.price)) AS INTEGER), "
@@ -303,17 +303,19 @@ status_t flight_repo_shift(sqlite3 *db, int64_t flight_id, const char *new_statu
     return db_step_failed(db, rc, "flight: shift");
 }
 
-status_t flight_repo_has_major_change(sqlite3 *db, int64_t flight_id, int64_t min_delay_seconds, bool *result) {
+status_t flight_repo_has_major_change(sqlite3 *db, int64_t flight_id, int64_t since, int64_t min_delay_seconds,
+                                      bool *result) {
     sqlite3_stmt *stmt = NULL;
     status_t status = db_prepare(db,
-        "SELECT 1 FROM flights f WHERE f.id = ?1 AND (f.status IN ('CANCELLED', 'RESCHEDULED') "
-        "OR EXISTS (SELECT 1 FROM flight_events e WHERE e.flight_id = f.id "
-                   "AND (e.kind IN ('RESCHEDULED', 'CANCELLED') "
+        "SELECT 1 FROM flights f WHERE f.id = ?1 AND (f.status = 'CANCELLED' "
+        "OR EXISTS (SELECT 1 FROM flight_events e WHERE e.flight_id = f.id AND e.created_at >= ?3 "
+                   "AND (e.kind = 'RESCHEDULED' "
                         "OR (e.kind = 'DELAYED' AND e.new_depart_at - e.old_depart_at >= ?2))))", &stmt,
         "flight: has_major_change");
     if (status != STATUS_OK) return status;
     sqlite3_bind_int64(stmt, 1, flight_id);
     sqlite3_bind_int64(stmt, 2, min_delay_seconds);
+    sqlite3_bind_int64(stmt, 3, since);
     int rc = sqlite3_step(stmt);
     if (rc == SQLITE_ROW || rc == SQLITE_DONE) *result = rc == SQLITE_ROW;
     else status = db_step_failed(db, rc, "flight: has_major_change");
