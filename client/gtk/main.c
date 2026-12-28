@@ -54,9 +54,23 @@ void on_page_back(GtkButton *button, gpointer data) {
     open_page(history_count > 0 ? history[--history_count] : "search");
 }
 
+void show_home(void) {
+    reset_search();
+    show_page("search");
+}
+
+static void on_home_clicked(GtkButton *button, gpointer data) {
+    (void)button; (void)data;
+    show_home();
+}
+
 static void on_nav_clicked(GtkButton *button, gpointer data) {
     (void)button;
     const char *name = data;
+    // Từ trang khác thì trở lại kết quả đang xem; đang ở chính trang này mà bấm lần nữa thì về trang chủ
+    bool is_search_again = strcmp(name, "search") == 0
+                        && strcmp(gtk_stack_get_visible_child_name(GTK_STACK(app.pages)), "search") == 0;
+    if (is_search_again) reset_search();
     show_page(name);
     if (strcmp(name, "orders") == 0) refresh_bookings();
     else if (strcmp(name, "notify") == 0) refresh_notifications();
@@ -72,10 +86,12 @@ void set_unread_count(int count) {
 // ---------- Phiên đăng nhập ----------
 
 static void apply_session(const cc_response_t *response) {
-    g_strlcpy(app.username, cc_field(response, 1), sizeof(app.username));
-    app.is_admin = strcmp(cc_field(response, 2), "1") == 0;
-    g_strlcpy(app.email, cc_field(response, 4), sizeof(app.email));
-    g_strlcpy(app.phone, cc_field(response, 5), sizeof(app.phone));
+    session_t session;
+    session_from_reply(response, &session);
+    g_strlcpy(app.username, session.username, sizeof(app.username));
+    app.is_admin = session.is_admin;
+    g_strlcpy(app.email, session.email, sizeof(app.email));
+    g_strlcpy(app.phone, session.phone, sizeof(app.phone));
     gtk_label_set_text(GTK_LABEL(user_label), app.username);
     gtk_widget_set_visible(nav_buttons[3], app.is_admin);   // mục "Quản trị"
 }
@@ -306,11 +322,15 @@ static GtkWidget *build_nav_bar(void) {
     GtkWidget *bar = box_new(GTK_ORIENTATION_HORIZONTAL, 4, "topbar");
     GtkWidget *logo = add_class(svg_icon("airplane-tilt-fill", 20, "#ffffff"), "logo");
     gtk_widget_set_valign(logo, GTK_ALIGN_CENTER);
-    pack(bar, logo);
-    GtkWidget *brand = text_label("Đặt vé máy bay", "brand");
-    gtk_widget_set_margin_start(brand, 8);
-    gtk_widget_set_margin_end(brand, 20);
-    pack(bar, brand);
+    GtkWidget *home_inside = box_new(GTK_ORIENTATION_HORIZONTAL, 12, NULL);
+    pack(home_inside, logo);
+    pack(home_inside, text_label("Đặt vé máy bay", "brand"));
+    GtkWidget *home = add_class(gtk_button_new(), "home");
+    gtk_container_add(GTK_CONTAINER(home), home_inside);
+    gtk_widget_set_margin_end(home, 20);
+    gtk_widget_set_tooltip_text(home, "Về trang chủ");
+    g_signal_connect(home, "clicked", G_CALLBACK(on_home_clicked), NULL);
+    pack(bar, home);
     for (size_t i = 0; i < G_N_ELEMENTS(NAV_PAGES); i++) {
         GtkWidget *button = add_class(gtk_button_new(), "nav");
         GtkWidget *inside = icon_label(NAV_ICONS[i], LABELS[i]);

@@ -399,7 +399,7 @@ RES|<id>|100|OK|<order id>|<BOOKING/CHANGE>|<trạng thái>|<số tiền>|<hạn
 
 | Lệnh | Phản hồi thành công |
 |---|---|
-| `BOOKINGS\|<id>` | `101`, mỗi `ROW`: `<mã đặt chỗ>\|<ONE_WAY/ROUND_TRIP>\|<ngày tạo>\|<from>\|<to>\|<giờ đi chặng đầu>\|<trạng thái đơn gần nhất>\|[order id chờ trả]\|[số tiền]\|[hạn giữ ghế]\|<email liên hệ>\|[điện thoại liên hệ]` |
+| `BOOKINGS\|<id>` | `101`, mỗi `ROW`: `<mã đặt chỗ>\|<ONE_WAY/ROUND_TRIP>\|<ngày tạo>\|<from>\|<to>\|<giờ đi chặng đầu>\|<trạng thái đơn gần nhất>\|[order id chờ trả]\|[số tiền]\|[hạn giữ ghế]\|<email liên hệ>\|[điện thoại liên hệ]\|<số vé>\|<số vé đã hủy>` |
 | `BOOKING_CONTACT\|<id>\|<mã đặt chỗ>\|<email liên hệ>\|<điện thoại liên hệ>` | `100\|OK` |
 | `TICKETS\|<id>\|<mã đặt chỗ>` | `101`, mỗi `ROW`: `<số vé>\|<họ tên>\|<số hiệu chuyến>\|<from>\|<to>\|<giờ đi>\|<ghế>\|<hạng>\|<trạng thái vé>\|<giá>` |
 | `TICKET\|<id>\|<số vé>` | `100\|OK\|<số vé>\|<mã đặt chỗ>\|<họ tên>\|<số giấy tờ>\|<tên hãng>\|<số hiệu>\|<from>\|<to>\|<giờ đi>\|<giờ đến>\|<ghế>\|<hạng>\|<giá>\|<trạng thái>\|<giờ cấp>`. Đủ thông tin để in vé |
@@ -410,7 +410,7 @@ RES|<id>|100|OK|<order id>|<BOOKING/CHANGE>|<trạng thái>|<số tiền>|<hạn
 
 Tất cả lệnh ở mục 7.4 cần phiên AUTHENTICATED và chỉ làm việc với vé, đặt chỗ của chính người đăng nhập (vé của người khác nhận `240`). Số tiền tính theo [business-rules.md](business-rules.md) mục 4; đơn vị tiền xem mục 9.
 
-- **`BOOKINGS`**: danh sách các đặt chỗ của người dùng. Mỗi dòng là một `mã đặt chỗ`; `from`, `to`, `giờ đi` lấy từ chặng đầu. Muốn xem vé của đặt chỗ nào thì gửi tiếp `TICKETS`. Ba trường `order id chờ trả`, `số tiền`, `hạn giữ ghế` là đơn đang `HOLD` hoặc `PENDING_PAYMENT` và còn hạn của đặt chỗ đó (đặt mới hoặc đổi vé), để client cho thanh toán lại mà người dùng không phải nhớ mã đơn; không có đơn chờ trả thì cả ba rỗng. Có nhiều đơn chờ thì trả đơn hết hạn sớm nhất. Hai trường cuối là `email liên hệ` và `điện thoại liên hệ` hiện tại của đặt chỗ.
+- **`BOOKINGS`**: danh sách các đặt chỗ của người dùng. Mỗi dòng là một `mã đặt chỗ`; `from`, `to`, `giờ đi` lấy từ chặng đầu. Muốn xem vé của đặt chỗ nào thì gửi tiếp `TICKETS`. Ba trường `order id chờ trả`, `số tiền`, `hạn giữ ghế` là đơn đang `HOLD` hoặc `PENDING_PAYMENT` và còn hạn của đặt chỗ đó (đặt mới hoặc đổi vé), để client cho thanh toán lại mà người dùng không phải nhớ mã đơn; không có đơn chờ trả thì cả ba rỗng. Có nhiều đơn chờ thì trả đơn hết hạn sớm nhất. Tiếp theo là `email liên hệ` và `điện thoại liên hệ` hiện tại của đặt chỗ. `số vé` là số vé đã cấp, không tính vé cũ đã đổi sang vé khác (`0` khi chưa thanh toán); `số vé đã hủy` bằng `số vé` nghĩa là cả đặt chỗ đã hủy.
 - **`BOOKING_CONTACT`**: cập nhật `email liên hệ` và `điện thoại liên hệ` của một đặt chỗ đã tạo. Cả hai trường đều **bắt buộc**, kiểm tra cùng quy tắc với lệnh `BOOK` (`email` đúng dạng; `điện thoại` 8–20 ký tự, chữ số, có thể bắt đầu bằng `+`). Chỉ chủ sở hữu đặt chỗ mới sửa được; mã đặt chỗ không tồn tại hoặc của người khác nhận `240`, sai định dạng nhận `200`. Thay đổi áp dụng cho các email vé và thông báo gửi về sau cho đặt chỗ đó.
 - **`TICKETS`**: danh sách vé thuộc một đặt chỗ, mỗi dòng một vé (một hành khách trên một chặng; khứ hồi có hai vé cho mỗi người). Đây là dạng tóm tắt để hiện danh sách.
 - **`TICKET`**: chi tiết một vé, đủ để in vé điện tử. `giờ cấp` là lúc đơn được thanh toán xong và vé chuyển sang `ISSUED`. Lỗi: `240`.

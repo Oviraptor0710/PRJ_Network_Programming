@@ -203,6 +203,8 @@ static void test_listing(void) {
     check_text("BOOKINGS from", bookings[0].origin, "HAN");
     check_text("BOOKINGS trạng thái đơn", bookings[0].latest_order_status, "PAID");
     check_int("BOOKINGS không có đơn chờ trả tiền", (long long)bookings[0].payable_order_id, 0);
+    check_int("BOOKINGS số vé", (long long)bookings[0].ticket_count, 8);
+    check_int("BOOKINGS chưa hủy vé nào", (long long)bookings[0].cancelled_ticket_count, 0);
     check_true("BOOKINGS giờ đi là chuyến sớm nhất (còn 2 giờ)", bookings[0].depart_at < (long long)time(NULL) + 3 * HOUR);
 
     check_status("BOOKINGS người khác", booking_list(OTHER_USER, bookings, 8, &count), STATUS_OK);
@@ -289,6 +291,17 @@ static void test_cancel(void) {
     check_status("CANCEL hãng hủy", booking_cancel(ME, "0000000000004", &result), STATUS_OK);
     check_int("hãng hủy hoàn đủ", result.refund, 800000);
     check_int("lý do AIRLINE_CHANGE", query_int("SELECT COUNT(*) FROM refunds WHERE reason = 'AIRLINE_CHANGE' AND fee = 0"), 1);
+
+    booking_summary_t bookings[8];
+    size_t count = 0;
+    check_status("BOOKINGS sau khi hủy", booking_list(ME, bookings, 8, &count), STATUS_OK);
+    check_int("BOOKINGS số vé không đổi khi hủy", (long long)bookings[0].ticket_count, 8);
+    check_int("BOOKINGS đếm vé đã hủy", (long long)bookings[0].cancelled_ticket_count, 3);
+    run_sql(db_get(), "UPDATE tickets SET status = 'EXCHANGED' WHERE ticket_no = '0000000000007'");
+    check_status("BOOKINGS khi có vé đã đổi", booking_list(ME, bookings, 8, &count), STATUS_OK);
+    check_int("BOOKINGS không tính vé đã đổi", (long long)bookings[0].ticket_count, 7);
+    check_int("BOOKINGS vé đã đổi không phải vé hủy", (long long)bookings[0].cancelled_ticket_count, 2);
+    run_sql(db_get(), "UPDATE tickets SET status = 'REFUNDED' WHERE ticket_no = '0000000000007'");
 }
 
 static void test_change_quote(void) {

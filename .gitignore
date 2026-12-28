@@ -8,3 +8,5 @@ build/
 .env.*
 !.env.example
 IT4062/
+# Dữ liệu nguồn tải về cho dữ liệu mẫu (docs/sample-data.md)
+data/raw/

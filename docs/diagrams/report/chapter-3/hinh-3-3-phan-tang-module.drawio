@@ -1,0 +1,58 @@
+<mxfile host="Electron">
+  <diagram id="hinh-3-3" name="Hình 3.3 Phân tầng bên trong một module">
+    <mxGraphModel dx="1400" dy="860" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="990" pageHeight="430" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="module" parent="1" vertex="1" value="Bên trong một module" style="html=1;fontFamily=Arial;whiteSpace=wrap;strokeWidth=1.5;rounded=1;arcSize=3;verticalAlign=top;align=left;spacingLeft=12;spacingTop=2;fontStyle=1;fontSize=17;dashed=1;fillColor=none;strokeColor=#82B366;fontColor=#2D6A3E;">
+          <mxGeometry x="15" y="82" width="560" height="258" as="geometry" />
+        </mxCell>
+        <mxCell id="dispatch" parent="1" vertex="1" value='&lt;b&gt;&lt;font face="Courier New"&gt;dispatch.c&lt;/font&gt;&lt;/b&gt;: chọn handler theo tên lệnh' style="html=1;fontFamily=Arial;whiteSpace=wrap;strokeWidth=1.5;fontColor=#111827;rounded=1;arcSize=12;fontSize=15;fillColor=#DAE8FC;strokeColor=#6C8EBF;">
+          <mxGeometry x="45" y="8" width="500" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="handler" parent="1" vertex="1" value='&lt;b&gt;Tầng giao thức&lt;/b&gt;: &lt;font face="Courier New"&gt;*_handler.c&lt;/font&gt;&lt;br&gt;kiểm tra tham số, gửi phản hồi' style="html=1;fontFamily=Arial;whiteSpace=wrap;strokeWidth=1.5;fontColor=#111827;rounded=1;arcSize=12;fontSize=15;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="45" y="114" width="500" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="service" parent="1" vertex="1" value='&lt;b&gt;Tầng nghiệp vụ&lt;/b&gt;: ví dụ &lt;font face="Courier New"&gt;auth.c&lt;/font&gt;, &lt;font face="Courier New"&gt;booking_create.c&lt;/font&gt;&lt;br&gt;áp dụng quy tắc, mở transaction' style="html=1;fontFamily=Arial;whiteSpace=wrap;strokeWidth=1.5;fontColor=#111827;rounded=1;arcSize=12;fontSize=15;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="45" y="192" width="500" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="repo" parent="1" vertex="1" value='&lt;b&gt;Tầng dữ liệu&lt;/b&gt;: &lt;font face="Courier New"&gt;*_repo.c&lt;/font&gt;&lt;br&gt;chỉ chứa câu lệnh SQL' style="html=1;fontFamily=Arial;whiteSpace=wrap;strokeWidth=1.5;fontColor=#111827;rounded=1;arcSize=12;fontSize=15;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="45" y="270" width="500" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="db" parent="1" vertex="1" value='&lt;b&gt;&lt;font face="Courier New"&gt;server/core/db.c&lt;/font&gt;&lt;/b&gt;: kết nối SQLite, transaction' style="html=1;fontFamily=Arial;whiteSpace=wrap;strokeWidth=1.5;fontColor=#111827;rounded=1;arcSize=12;fontSize=15;fillColor=#F5F5F5;strokeColor=#666666;">
+          <mxGeometry x="45" y="374" width="500" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="e-dispatch-handler" parent="1" edge="1" source="dispatch" target="handler" value="" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=left;exitX=0.50000;exitY=1.00000;exitDx=0;exitDy=0;entryX=0.50000;entryY=0.00000;entryDx=0;entryDy=0;">
+          <mxGeometry x="0" relative="1" as="geometry"><mxPoint x="0" y="0" as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="e-handler-service" parent="1" edge="1" source="handler" target="service" value="" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=left;exitX=0.50000;exitY=1.00000;exitDx=0;exitDy=0;entryX=0.50000;entryY=0.00000;entryDx=0;entryDy=0;">
+          <mxGeometry x="0" relative="1" as="geometry"><mxPoint x="0" y="0" as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="e-service-repo" parent="1" edge="1" source="service" target="repo" value="" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=left;exitX=0.50000;exitY=1.00000;exitDx=0;exitDy=0;entryX=0.50000;entryY=0.00000;entryDx=0;entryDy=0;">
+          <mxGeometry x="0" relative="1" as="geometry"><mxPoint x="0" y="0" as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="e-repo-db" parent="1" edge="1" source="repo" target="db" value="" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=left;exitX=0.50000;exitY=1.00000;exitDx=0;exitDy=0;entryX=0.50000;entryY=0.00000;entryDx=0;entryDy=0;">
+          <mxGeometry x="0" relative="1" as="geometry"><mxPoint x="0" y="0" as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="e-service-db" parent="1" edge="1" source="service" target="db" value="" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=left;exitX=1.00000;exitY=0.50000;exitDx=0;exitDy=0;entryX=1.00000;entryY=0.50000;entryDx=0;entryDy=0;">
+          <mxGeometry x="0" relative="1" as="geometry"><Array as="points"><mxPoint x="600" y="218" /><mxPoint x="600" y="394" /></Array><mxPoint x="0" y="0" as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="t-tx" parent="1" vertex="1" value="mở, kết thúc&lt;br&gt;transaction" style="html=1;fontFamily=Arial;whiteSpace=wrap;fontSize=15;fillColor=none;strokeColor=none;verticalAlign=middle;align=left;fontColor=#111827;">
+          <mxGeometry x="608" y="346" width="130" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="t-head" parent="1" vertex="1" value="&lt;b&gt;Module có tầng này&lt;/b&gt;" style="html=1;fontFamily=Arial;whiteSpace=wrap;fontSize=15;fillColor=none;strokeColor=none;verticalAlign=middle;align=left;fontColor=#2D6A3E;">
+          <mxGeometry x="650" y="86" width="310" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="t1" parent="1" vertex="1" value='&lt;font face="Courier New"&gt;admin, auth, flight, booking,&lt;br&gt;payment, notify&lt;/font&gt;' style="html=1;fontFamily=Arial;whiteSpace=wrap;fontSize=15;fillColor=none;strokeColor=none;verticalAlign=middle;align=left;fontColor=#111827;">
+          <mxGeometry x="650" y="114" width="310" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="t2" parent="1" vertex="1" value="cả 8 module" style="html=1;fontFamily=Arial;whiteSpace=wrap;fontSize=15;fillColor=none;strokeColor=none;verticalAlign=middle;align=left;fontColor=#111827;">
+          <mxGeometry x="650" y="192" width="310" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="t3" parent="1" vertex="1" value='&lt;font face="Courier New"&gt;auth, flight, booking, payment,&lt;br&gt;notify, mailer&lt;/font&gt;' style="html=1;fontFamily=Arial;whiteSpace=wrap;fontSize=15;fillColor=none;strokeColor=none;verticalAlign=middle;align=left;fontColor=#111827;">
+          <mxGeometry x="650" y="270" width="310" height="52" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -11,14 +11,40 @@
 static const char *const LEG_NAMES[] = { "Chiều đi", "Chiều về" };
 
 static GtkWidget *trip_box, *passenger_box, *email_entry, *phone_entry, *seat_switcher, *seat_stack, *seat_grids[2], *total_label, *book_button;
+static GtkWidget *add_passenger_button, *add_passenger_hint;
 static GtkWidget *title_combos[MAX_PASSENGERS_PER_BOOKING], *name_entries[MAX_PASSENGERS_PER_BOOKING], *birth_entries[MAX_PASSENGERS_PER_BOOKING],
                  *id_entries[MAX_PASSENGERS_PER_BOOKING], *seat_labels[MAX_PASSENGERS_PER_BOOKING];
 
 static flight_t flights[2];
 static int leg_count, passenger_count;
+static int free_seats[2];                                           // số ghế còn trống của từng chiều, theo sơ đồ ghế mới nhất
 static char seat_class[12];
 static char seats[2][MAX_PASSENGERS_PER_BOOKING][SEAT_TEXT_SIZE];   // ghế đã chọn; rỗng: server tự xếp
 static int booking_serial;                                          // tăng mỗi lần mở trang; phản hồi cũ thì bỏ
+
+static void on_remove_passenger_clicked(GtkButton *button, gpointer data);
+
+// ---------- Số khách và tổng tiền ----------
+
+// Chỉ thêm được khách khi mọi chiều còn ghế và chưa tới giới hạn của một lần đặt
+static void show_passenger_limit(void) {
+    int seats_left = free_seats[0];
+    if (leg_count > 1) seats_left = MIN(seats_left, free_seats[1]);
+    char *hint = NULL;
+    if (passenger_count >= MAX_PASSENGERS_PER_BOOKING) hint = g_strdup_printf("Mỗi lần đặt tối đa %d khách", MAX_PASSENGERS_PER_BOOKING);
+    else if (passenger_count >= seats_left) hint = g_strdup_printf("Chuyến bay chỉ còn %d ghế trống", seats_left);
+    gtk_widget_set_sensitive(add_passenger_button, hint == NULL);
+    gtk_label_set_text(GTK_LABEL(add_passenger_hint), hint == NULL ? "" : hint);
+    g_free(hint);
+}
+
+static void show_total(void) {
+    gint64 total = 0;
+    for (int leg = 0; leg < leg_count; leg++) total += flights[leg].price * passenger_count;
+    char amount[48];
+    format_money(total, amount, sizeof(amount));
+    gtk_label_set_text(GTK_LABEL(total_label), amount);
+}
 
 // ---------- Sơ đồ ghế ----------
 
@@ -78,19 +104,22 @@ static void on_seat_clicked(GtkButton *button, gpointer data) {
 static void show_seat_map(int leg, const cc_response_t *response) {
     GtkWidget *grid = seat_grids[leg];
     clear_children(grid);
+    free_seats[leg] = 0;
     for (size_t i = 0; i < response->row_count; i++) {
-        const char *seat = cc_row_field(response, i, 0);
+        seat_t info;
+        seat_from_row(response, i, &info);
+        const char *seat = info.number;
         if (seat[0] == '\0') continue;
-        bool is_free = strcmp(cc_row_field(response, i, 1), "FREE") == 0;
+        if (info.is_free) free_seats[leg]++;
         // Hàng là số đứng đầu, cột là chữ cái cuối: 12A -> hàng 12, cột A; chừa lối đi sau cột C
         int row = atoi(seat);
         int column = seat[strlen(seat) - 1] - 'A';
         if (column < 0 || column > 25) continue;
-        GtkWidget *button = add_class(gtk_button_new_with_label(seat), is_free ? "seat" : "seat taken");
-        gtk_widget_set_sensitive(button, is_free);
+        GtkWidget *button = add_class(gtk_button_new_with_label(seat), info.is_free ? "seat" : "seat taken");
+        gtk_widget_set_sensitive(button, info.is_free);
         g_signal_connect(button, "clicked", G_CALLBACK(on_seat_clicked), GINT_TO_POINTER(leg));
         gtk_grid_attach(GTK_GRID(grid), button, column + (column >= 3 ? 1 : 0), row, 1, 1);
-        if (!is_free) {
+        if (!info.is_free) {
             // Tải lại sau khi ghế vừa bị người khác lấy: bỏ ghế đó khỏi lựa chọn
             for (int p = 0; p < passenger_count; p++) {
                 if (strcmp(seats[leg][p], seat) == 0) seats[leg][p][0] = '\0';
@@ -102,6 +131,7 @@ static void show_seat_map(int leg, const cc_response_t *response) {
     gtk_grid_attach(GTK_GRID(grid), aisle, 3, 0, 1, 1);
     gtk_widget_show_all(grid);
     show_chosen_seats();
+    show_passenger_limit();
 }
 
 typedef struct {
@@ -150,10 +180,9 @@ static void book_done(const cc_response_t *response, gpointer data) {
         if (response->code == 220 || response->code == 221) load_seat_maps();   // ghế vừa bị người khác giữ: vẽ lại sơ đồ
         return;
     }
-    // RES|id|101|OK|<số dòng>|<mã đặt chỗ>|<order id>|<tổng tiền>|<hạn giữ ghế>
     reset_booking();   // đặt xong: lần đặt sau bắt đầu với form trống
     refresh_bookings();
-    open_payment(cc_field(response, 2));
+    open_payment(booked_order_id(response));
 }
 
 static void warn_at(GtkWidget *entry, const char *text) {
@@ -255,6 +284,11 @@ static void add_passenger_form(int index) {
     seat_labels[index] = text_label("", "pill");
     gtk_widget_set_valign(seat_labels[index], GTK_ALIGN_CENTER);
     pack(head, seat_labels[index]);
+    if (passenger_count > 1) {
+        GtkWidget *remove = action_button("Xóa", "remove", G_CALLBACK(on_remove_passenger_clicked), GINT_TO_POINTER(index));
+        gtk_widget_set_tooltip_text(remove, "Xóa hành khách này");
+        pack(head, remove);
+    }
     pack(card, head);
     name_entries[index] = vietnamese_entry_new();
     gtk_entry_set_placeholder_text(GTK_ENTRY(name_entries[index]), "Như trên giấy tờ, ví dụ Nguyễn Văn An");
@@ -301,6 +335,50 @@ static void free_draft(passenger_draft_t *draft) {
     g_free(draft->birth_date);
 }
 
+// Dựng lại các thẻ hành khách theo passenger_count, điền lại drafts rồi giải phóng chúng
+static void build_passenger_forms(passenger_draft_t drafts[], int draft_count) {
+    clear_children(passenger_box);
+    for (int i = 0; i < passenger_count; i++) add_passenger_form(i);
+    for (int i = 0; i < draft_count; i++) {
+        if (i < passenger_count) restore_draft(i, &drafts[i]);
+        free_draft(&drafts[i]);
+    }
+    gtk_widget_show_all(passenger_box);
+    show_chosen_seats();
+    show_total();
+    show_passenger_limit();
+}
+
+static void on_add_passenger_clicked(GtkButton *button, gpointer data) {
+    (void)button; (void)data;
+    if (!gtk_widget_get_sensitive(book_button)) return;   // đơn đang được gửi với số khách cũ
+    passenger_draft_t drafts[MAX_PASSENGERS_PER_BOOKING];
+    int draft_count = passenger_count;
+    for (int i = 0; i < draft_count; i++) drafts[i] = take_draft(i);
+    for (int leg = 0; leg < 2; leg++) seats[leg][passenger_count][0] = '\0';
+    passenger_count++;
+    build_passenger_forms(drafts, draft_count);
+    set_search_passengers(passenger_count);
+    gtk_widget_grab_focus(title_combos[passenger_count - 1]);
+}
+
+// Các khách phía sau dồn lên một chỗ, giữ nguyên thông tin và ghế đã chọn
+static void on_remove_passenger_clicked(GtkButton *button, gpointer data) {
+    (void)button;
+    if (!gtk_widget_get_sensitive(book_button)) return;
+    int removed = GPOINTER_TO_INT(data);
+    passenger_draft_t drafts[MAX_PASSENGERS_PER_BOOKING];
+    int draft_count = 0;
+    for (int i = 0; i < passenger_count; i++) {
+        if (i == removed) continue;
+        for (int leg = 0; leg < 2; leg++) memmove(seats[leg][draft_count], seats[leg][i], SEAT_TEXT_SIZE);
+        drafts[draft_count++] = take_draft(i);
+    }
+    passenger_count = draft_count;
+    build_passenger_forms(drafts, draft_count);
+    set_search_passengers(passenger_count);
+}
+
 void reset_booking(void) {
     booking_serial++;
     clear_children(passenger_box);
@@ -326,14 +404,12 @@ void open_booking(const flight_t *outbound, const flight_t *inbound, int passeng
     memset(seats, 0, sizeof(seats));
 
     clear_children(trip_box);
-    clear_children(passenger_box);
-    gint64 total = 0;
     for (int leg = 0; leg < leg_count; leg++) {
         add_trip_summary(leg);
         clear_children(seat_grids[leg]);
-        total += flights[leg].price * passengers;
+        free_seats[leg] = flights[leg].free_seats;
     }
-    for (int i = 0; i < passengers; i++) add_passenger_form(i);
+    build_passenger_forms(drafts, draft_count);
     if (draft_count == 0) {
         // Bắt đầu đặt mới: điền sẵn liên hệ và hành khách đầu tiên từ hồ sơ tài khoản
         gtk_entry_set_text(GTK_ENTRY(email_entry), app.email);
@@ -345,16 +421,7 @@ void open_booking(const flight_t *outbound, const flight_t *inbound, int passeng
             gtk_entry_set_text(GTK_ENTRY(id_entries[0]), app.identity_number);
         }
     }
-    for (int i = 0; i < draft_count; i++) {
-        if (i < passengers) restore_draft(i, &drafts[i]);
-        free_draft(&drafts[i]);
-    }
-    char amount[48];
-    format_money(total, amount, sizeof(amount));
-    gtk_label_set_text(GTK_LABEL(total_label), amount);
     gtk_widget_show_all(trip_box);
-    gtk_widget_show_all(passenger_box);
-    show_chosen_seats();
 
     GtkWidget *return_page = gtk_stack_get_child_by_name(GTK_STACK(seat_stack), "return");
     gtk_stack_set_visible_child_name(GTK_STACK(seat_stack), "depart");
@@ -378,8 +445,8 @@ static GtkWidget *legend_item(const char *seat_style, const char *text) {
 
 GtkWidget *build_booking_page(void) {
     GtkWidget *page = box_new(GTK_ORIENTATION_VERTICAL, 14, "page");
-    add_class(page, "padded");
-    pack(page, page_head("Hành khách và chỗ ngồi", "Quay lại", G_CALLBACK(on_back_clicked)));
+    add_class(page, "page-body");
+    pack(page, text_label("Hành khách và chỗ ngồi", "h2"));
     pack(page, stepper_new(2));
 
     GtkWidget *columns = box_new(GTK_ORIENTATION_HORIZONTAL, 18, NULL);
@@ -400,6 +467,12 @@ GtkWidget *build_booking_page(void) {
     pack(left, contact);
     passenger_box = box_new(GTK_ORIENTATION_VERTICAL, 12, NULL);
     pack(left, passenger_box);
+    GtkWidget *add_row = box_new(GTK_ORIENTATION_HORIZONTAL, 12, NULL);
+    add_passenger_button = action_button("+ Thêm hành khách", "plain", G_CALLBACK(on_add_passenger_clicked), NULL);
+    pack(add_row, add_passenger_button);
+    add_passenger_hint = text_label("", "small muted");
+    pack(add_row, add_passenger_hint);
+    pack(left, add_row);
     pack_fill(columns, left);
 
     GtkWidget *right = box_new(GTK_ORIENTATION_VERTICAL, 12, NULL);
@@ -445,5 +518,8 @@ GtkWidget *build_booking_page(void) {
     pack(columns, right);
     stack_when_narrow(columns, false);
     pack(page, columns);
-    return scrolled(clamp_new(page, 1240));
+    GtkWidget *whole = box_new(GTK_ORIENTATION_VERTICAL, 0, NULL);
+    pack(whole, page_back("Quay lại", G_CALLBACK(on_back_clicked)));
+    pack(whole, clamp_new(page, 1240));
+    return scrolled(whole);
 }

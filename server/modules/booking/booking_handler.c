@@ -179,10 +179,13 @@ void booking_handle_bookings(client_t *client, const request_t *request, size_t 
             int64_to_text(booking->payable_amount, amount, sizeof(amount));
             int64_to_text(booking->payable_expires_at, expires_at, sizeof(expires_at));
         }
+        char ticket_count[24], cancelled_count[24];
+        int64_to_text(booking->ticket_count, ticket_count, sizeof(ticket_count));
+        int64_to_text(booking->cancelled_ticket_count, cancelled_count, sizeof(cancelled_count));
         const char *row[] = { "ROW", request->id, booking->code, booking->trip_type, created_at, booking->origin,
                               booking->destination, depart_at, booking->latest_order_status, order_id, amount, expires_at,
-                              booking->contact_email, booking->contact_phone };
-        list_reply_add(&reply, row, 14);
+                              booking->contact_email, booking->contact_phone, ticket_count, cancelled_count };
+        list_reply_add(&reply, row, 16);
     }
     list_reply_send(&reply);
     free(rows);

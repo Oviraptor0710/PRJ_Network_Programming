@@ -1,13 +1,16 @@
--- Dữ liệu chuyến bay mẫu (docs/sample-data.md): 3 hãng, 10 sân bay, 12 tuyến hai chiều, lịch bay 21 ngày kể từ NGÀY MAI
--- (giờ Việt Nam) tính theo thời điểm chạy `make db`, nên luôn còn hạn đặt khi demo. Giá sinh theo công thức, chặn trên
--- bằng giá trần phổ thông của từng tuyến. Chạy sau db/schema.sql.
+-- FILE TỰ SINH bởi scripts/sample_data/build_seed.py từ data/*.csv: sửa CSV rồi chạy lại script, đừng sửa file này.
+-- Dữ liệu chuyến bay mẫu (docs/sample-data.md): 5 hãng, 22 sân bay, 260 chuyến mỗi ngày trong 60 ngày kể từ NGÀY MAI
+-- (giờ Việt Nam) tính theo thời điểm chạy `make db`. Giá sinh theo công thức, chặn trên bằng giá trần phổ thông của từng
+-- tuyến. Chạy sau db/schema.sql.
 
 PRAGMA foreign_keys = ON;
 
 INSERT INTO airlines (code, name) VALUES
     ('VN', 'Vietnam Airlines'),
     ('VJ', 'Vietjet Air'),
-    ('VU', 'Vietravel Airlines');
+    ('VU', 'Vietravel Airlines'),
+    ('QH', 'Bamboo Airways'),
+    ('9G', 'Sun PhuQuoc Airways');
 
 INSERT INTO airports (code, name, city) VALUES
     ('HAN', 'Nội Bài', 'Hà Nội'),
@@ -19,39 +22,295 @@ INSERT INTO airports (code, name, city) VALUES
     ('VII', 'Vinh', 'Vinh'),
     ('HUI', 'Phú Bài', 'Huế'),
     ('DLI', 'Liên Khương', 'Đà Lạt'),
-    ('VCA', 'Cần Thơ', 'Cần Thơ');
+    ('VCA', 'Cần Thơ', 'Cần Thơ'),
+    ('UIH', 'Phù Cát', 'Quy Nhơn'),
+    ('BMV', 'Buôn Ma Thuột', 'Buôn Ma Thuột'),
+    ('PXU', 'Pleiku', 'Pleiku'),
+    ('THD', 'Thọ Xuân', 'Thanh Hóa'),
+    ('VDO', 'Vân Đồn', 'Hạ Long'),
+    ('VDH', 'Đồng Hới', 'Đồng Hới'),
+    ('DIN', 'Điện Biên Phủ', 'Điện Biên Phủ'),
+    ('VCL', 'Chu Lai', 'Tam Kỳ'),
+    ('TBB', 'Tuy Hòa', 'Tuy Hòa'),
+    ('CAH', 'Cà Mau', 'Cà Mau'),
+    ('VCS', 'Côn Đảo', 'Côn Đảo'),
+    ('VKG', 'Rạch Giá', 'Rạch Giá');
 
--- Tuyến một chiều: số phút bay, giá trần phổ thông (đ). Mỗi tuyến được nhân đôi theo chiều ngược lại bên dưới.
-CREATE TEMP TABLE base_routes (a TEXT, b TEXT, minutes INTEGER, cap INTEGER, has_vu INTEGER);
-INSERT INTO base_routes VALUES
-    ('HAN', 'SGN', 130, 3400000, 1),
-    ('HAN', 'DAD',  80, 2250000, 1),
-    ('SGN', 'DAD',  80, 2250000, 1),
-    ('HAN', 'CXR', 125, 3400000, 0),
-    ('SGN', 'CXR',  50, 1700000, 0),
-    ('HAN', 'PQC', 140, 3400000, 1),
-    ('SGN', 'PQC',  50, 1700000, 1),
-    ('HAN', 'DLI', 125, 3400000, 0),
-    ('SGN', 'HPH', 125, 3400000, 1),
-    ('SGN', 'VII', 105, 2890000, 0),
-    ('SGN', 'HUI',  80, 2250000, 0),
-    ('HAN', 'VCA', 140, 3400000, 0);
+-- Hệ số giá theo hãng
+CREATE TEMP TABLE carriers (code TEXT PRIMARY KEY, factor REAL);
+INSERT INTO carriers VALUES
+    ('VN', 0.85),
+    ('VJ', 0.55),
+    ('VU', 0.65),
+    ('QH', 0.75),
+    ('9G', 0.80);
 
-CREATE TEMP TABLE routes (id INTEGER PRIMARY KEY, origin TEXT, destination TEXT, minutes INTEGER, cap INTEGER, has_vu INTEGER);
-INSERT INTO routes (origin, destination, minutes, cap, has_vu)
-    SELECT a, b, minutes, cap, has_vu FROM base_routes
-    UNION ALL
-    SELECT b, a, minutes, cap, has_vu FROM base_routes;
-
--- Mỗi hãng bay hai chuyến mỗi ngày trên tuyến của mình; hệ số giá theo hãng (VN cao nhất, VJ thấp nhất)
-CREATE TEMP TABLE carriers (code TEXT, factor REAL, first_hour_offset INTEGER);
-INSERT INTO carriers VALUES ('VN', 0.85, 0), ('VJ', 0.55, 1800), ('VU', 0.65, 3600);
-
-CREATE TEMP TABLE slots (slot INTEGER, hour INTEGER);
-INSERT INTO slots VALUES (0, 7), (1, 17);
+-- Lịch bay một ngày: giờ đi (phút trong ngày), số phút bay, giá trần phổ thông (đ)
+CREATE TEMP TABLE schedule (flight_no TEXT PRIMARY KEY, airline TEXT, origin TEXT, destination TEXT, depart INTEGER, minutes INTEGER, cap INTEGER);
+INSERT INTO schedule VALUES
+    ('VN101', 'VN', 'HAN', 'SGN', 360, 130, 3400000),
+    ('VN102', 'VN', 'SGN', 'HAN', 535, 130, 3400000),
+    ('VN103', 'VN', 'HAN', 'SGN', 720, 130, 3400000),
+    ('VN104', 'VN', 'SGN', 'HAN', 895, 130, 3400000),
+    ('VN105', 'VN', 'HAN', 'DAD', 455, 80, 2250000),
+    ('VN106', 'VN', 'DAD', 'HAN', 580, 80, 2250000),
+    ('VN107', 'VN', 'HAN', 'DAD', 815, 80, 2250000),
+    ('VN108', 'VN', 'DAD', 'HAN', 940, 80, 2250000),
+    ('VN109', 'VN', 'HAN', 'CXR', 550, 125, 3400000),
+    ('VN110', 'VN', 'CXR', 'HAN', 720, 125, 3400000),
+    ('VN111', 'VN', 'HAN', 'PQC', 630, 140, 3400000),
+    ('VN112', 'VN', 'PQC', 'HAN', 815, 140, 3400000),
+    ('VN113', 'VN', 'HAN', 'VII', 725, 45, 1700000),
+    ('VN114', 'VN', 'VII', 'HAN', 815, 45, 1700000),
+    ('VN115', 'VN', 'HAN', 'HUI', 820, 75, 2250000),
+    ('VN116', 'VN', 'HUI', 'HAN', 940, 75, 2250000),
+    ('VN117', 'VN', 'HAN', 'DLI', 900, 125, 3400000),
+    ('VN118', 'VN', 'DLI', 'HAN', 1070, 125, 3400000),
+    ('VN119', 'VN', 'HAN', 'VCA', 995, 140, 3400000),
+    ('VN120', 'VN', 'VCA', 'HAN', 1180, 140, 3400000),
+    ('VN121', 'VN', 'HAN', 'UIH', 1060, 105, 2890000),
+    ('VN122', 'VN', 'UIH', 'HAN', 1210, 105, 2890000),
+    ('VN123', 'VN', 'HAN', 'BMV', 360, 115, 2890000),
+    ('VN124', 'VN', 'BMV', 'HAN', 520, 115, 2890000),
+    ('VN125', 'VN', 'HAN', 'PXU', 455, 100, 2250000),
+    ('VN126', 'VN', 'PXU', 'HAN', 600, 100, 2250000),
+    ('VN127', 'VN', 'HAN', 'VDH', 550, 60, 1700000),
+    ('VN128', 'VN', 'VDH', 'HAN', 655, 60, 1700000),
+    ('VN129', 'VN', 'HAN', 'DIN', 630, 50, 1700000),
+    ('VN130', 'VN', 'DIN', 'HAN', 725, 50, 1700000),
+    ('VN131', 'VN', 'HAN', 'VCL', 725, 90, 2250000),
+    ('VN132', 'VN', 'VCL', 'HAN', 860, 90, 2250000),
+    ('VN133', 'VN', 'HAN', 'TBB', 820, 115, 2890000),
+    ('VN134', 'VN', 'TBB', 'HAN', 980, 115, 2890000),
+    ('VN135', 'VN', 'SGN', 'DAD', 900, 80, 2250000),
+    ('VN136', 'VN', 'DAD', 'SGN', 1025, 80, 2250000),
+    ('VN137', 'VN', 'SGN', 'DAD', 450, 80, 2250000),
+    ('VN138', 'VN', 'DAD', 'SGN', 575, 80, 2250000),
+    ('VN139', 'VN', 'SGN', 'CXR', 995, 50, 1700000),
+    ('VN140', 'VN', 'CXR', 'SGN', 1090, 50, 1700000),
+    ('VN141', 'VN', 'SGN', 'PQC', 1060, 50, 1700000),
+    ('VN142', 'VN', 'PQC', 'SGN', 1155, 50, 1700000),
+    ('VN143', 'VN', 'SGN', 'HPH', 360, 125, 3400000),
+    ('VN144', 'VN', 'HPH', 'SGN', 530, 125, 3400000),
+    ('VN145', 'VN', 'SGN', 'VII', 455, 105, 2890000),
+    ('VN146', 'VN', 'VII', 'SGN', 605, 105, 2890000),
+    ('VN147', 'VN', 'SGN', 'HUI', 550, 80, 2250000),
+    ('VN148', 'VN', 'HUI', 'SGN', 675, 80, 2250000),
+    ('VN149', 'VN', 'SGN', 'DLI', 630, 40, 1700000),
+    ('VN150', 'VN', 'DLI', 'SGN', 715, 40, 1700000),
+    ('VN151', 'VN', 'SGN', 'UIH', 725, 60, 1700000),
+    ('VN152', 'VN', 'UIH', 'SGN', 830, 60, 1700000),
+    ('VN153', 'VN', 'SGN', 'BMV', 820, 45, 1700000),
+    ('VN154', 'VN', 'BMV', 'SGN', 910, 45, 1700000),
+    ('VN155', 'VN', 'SGN', 'PXU', 900, 55, 1700000),
+    ('VN156', 'VN', 'PXU', 'SGN', 1000, 55, 1700000),
+    ('VN157', 'VN', 'SGN', 'THD', 995, 115, 3400000),
+    ('VN158', 'VN', 'THD', 'SGN', 1155, 115, 3400000),
+    ('VN159', 'VN', 'SGN', 'VDH', 1060, 90, 2250000),
+    ('VN160', 'VN', 'VDH', 'SGN', 1195, 90, 2250000),
+    ('VN161', 'VN', 'SGN', 'VCL', 360, 75, 2250000),
+    ('VN162', 'VN', 'VCL', 'SGN', 480, 75, 2250000),
+    ('VN163', 'VN', 'SGN', 'TBB', 455, 55, 1700000),
+    ('VN164', 'VN', 'TBB', 'SGN', 555, 55, 1700000),
+    ('VN165', 'VN', 'SGN', 'CAH', 550, 50, 1700000),
+    ('VN166', 'VN', 'CAH', 'SGN', 645, 50, 1700000),
+    ('VN167', 'VN', 'SGN', 'VCS', 630, 50, 1700000),
+    ('VN168', 'VN', 'VCS', 'SGN', 725, 50, 1700000),
+    ('VN169', 'VN', 'SGN', 'VKG', 725, 45, 1700000),
+    ('VN170', 'VN', 'VKG', 'SGN', 815, 45, 1700000),
+    ('VN171', 'VN', 'DAD', 'CXR', 820, 65, 1700000),
+    ('VN172', 'VN', 'CXR', 'DAD', 930, 65, 1700000),
+    ('VN173', 'VN', 'DAD', 'DLI', 900, 65, 1700000),
+    ('VN174', 'VN', 'DLI', 'DAD', 1010, 65, 1700000),
+    ('VN175', 'VN', 'DAD', 'THD', 995, 70, 2250000),
+    ('VN176', 'VN', 'THD', 'DAD', 1110, 70, 2250000),
+    ('VN177', 'VN', 'CXR', 'VII', 1060, 100, 2250000),
+    ('VN178', 'VN', 'VII', 'CXR', 1205, 100, 2250000),
+    ('VN179', 'VN', 'PQC', 'VCA', 360, 40, 1700000),
+    ('VN180', 'VN', 'VCA', 'PQC', 445, 40, 1700000),
+    ('VN181', 'VN', 'HPH', 'DLI', 455, 115, 3400000),
+    ('VN182', 'VN', 'DLI', 'HPH', 615, 115, 3400000),
+    ('VN183', 'VN', 'VII', 'DLI', 550, 100, 2250000),
+    ('VN184', 'VN', 'DLI', 'VII', 695, 100, 2250000),
+    ('VN185', 'VN', 'VII', 'BMV', 630, 90, 2250000),
+    ('VN186', 'VN', 'BMV', 'VII', 765, 90, 2250000),
+    ('VN187', 'VN', 'DLI', 'THD', 725, 110, 2890000),
+    ('VN188', 'VN', 'THD', 'DLI', 880, 110, 2890000),
+    ('VN189', 'VN', 'BMV', 'THD', 820, 100, 2890000),
+    ('VN190', 'VN', 'THD', 'BMV', 965, 100, 2890000),
+    ('VJ101', 'VJ', 'HAN', 'SGN', 545, 130, 3400000),
+    ('VJ102', 'VJ', 'SGN', 'HAN', 720, 130, 3400000),
+    ('VJ103', 'VJ', 'HAN', 'SGN', 905, 130, 3400000),
+    ('VJ104', 'VJ', 'SGN', 'HAN', 1080, 130, 3400000),
+    ('VJ105', 'VJ', 'HAN', 'DAD', 640, 80, 2250000),
+    ('VJ106', 'VJ', 'DAD', 'HAN', 765, 80, 2250000),
+    ('VJ107', 'VJ', 'HAN', 'DAD', 1000, 80, 2250000),
+    ('VJ108', 'VJ', 'DAD', 'HAN', 1125, 80, 2250000),
+    ('VJ109', 'VJ', 'HAN', 'CXR', 735, 125, 3400000),
+    ('VJ110', 'VJ', 'CXR', 'HAN', 905, 125, 3400000),
+    ('VJ111', 'VJ', 'HAN', 'PQC', 815, 140, 3400000),
+    ('VJ112', 'VJ', 'PQC', 'HAN', 1000, 140, 3400000),
+    ('VJ113', 'VJ', 'HAN', 'HUI', 1005, 75, 2250000),
+    ('VJ114', 'VJ', 'HUI', 'HAN', 1125, 75, 2250000),
+    ('VJ115', 'VJ', 'HAN', 'DLI', 1055, 125, 3400000),
+    ('VJ116', 'VJ', 'DLI', 'HAN', 1225, 125, 3400000),
+    ('VJ117', 'VJ', 'HAN', 'VCA', 370, 140, 3400000),
+    ('VJ118', 'VJ', 'VCA', 'HAN', 555, 140, 3400000),
+    ('VJ119', 'VJ', 'HAN', 'UIH', 465, 105, 2890000),
+    ('VJ120', 'VJ', 'UIH', 'HAN', 615, 105, 2890000),
+    ('VJ121', 'VJ', 'HAN', 'BMV', 545, 115, 2890000),
+    ('VJ122', 'VJ', 'BMV', 'HAN', 705, 115, 2890000),
+    ('VJ123', 'VJ', 'HAN', 'PXU', 640, 100, 2250000),
+    ('VJ124', 'VJ', 'PXU', 'HAN', 785, 100, 2250000),
+    ('VJ125', 'VJ', 'HAN', 'VCL', 910, 90, 2250000),
+    ('VJ126', 'VJ', 'VCL', 'HAN', 1045, 90, 2250000),
+    ('VJ127', 'VJ', 'HAN', 'TBB', 1005, 115, 2890000),
+    ('VJ128', 'VJ', 'TBB', 'HAN', 1165, 115, 2890000),
+    ('VJ129', 'VJ', 'HAN', 'VCS', 900, 155, 4000000),
+    ('VJ130', 'VJ', 'VCS', 'HAN', 1100, 155, 4000000),
+    ('VJ131', 'VJ', 'SGN', 'DAD', 1055, 80, 2250000),
+    ('VJ132', 'VJ', 'DAD', 'SGN', 1180, 80, 2250000),
+    ('VJ133', 'VJ', 'SGN', 'DAD', 635, 80, 2250000),
+    ('VJ134', 'VJ', 'DAD', 'SGN', 760, 80, 2250000),
+    ('VJ135', 'VJ', 'SGN', 'CXR', 370, 50, 1700000),
+    ('VJ136', 'VJ', 'CXR', 'SGN', 465, 50, 1700000),
+    ('VJ137', 'VJ', 'SGN', 'PQC', 465, 50, 1700000),
+    ('VJ138', 'VJ', 'PQC', 'SGN', 560, 50, 1700000),
+    ('VJ139', 'VJ', 'SGN', 'HPH', 545, 125, 3400000),
+    ('VJ140', 'VJ', 'HPH', 'SGN', 715, 125, 3400000),
+    ('VJ141', 'VJ', 'SGN', 'VII', 640, 105, 2890000),
+    ('VJ142', 'VJ', 'VII', 'SGN', 790, 105, 2890000),
+    ('VJ143', 'VJ', 'SGN', 'HUI', 735, 80, 2250000),
+    ('VJ144', 'VJ', 'HUI', 'SGN', 860, 80, 2250000),
+    ('VJ145', 'VJ', 'SGN', 'DLI', 815, 40, 1700000),
+    ('VJ146', 'VJ', 'DLI', 'SGN', 900, 40, 1700000),
+    ('VJ147', 'VJ', 'SGN', 'UIH', 910, 60, 1700000),
+    ('VJ148', 'VJ', 'UIH', 'SGN', 1015, 60, 1700000),
+    ('VJ149', 'VJ', 'SGN', 'BMV', 1005, 45, 1700000),
+    ('VJ150', 'VJ', 'BMV', 'SGN', 1095, 45, 1700000),
+    ('VJ151', 'VJ', 'SGN', 'PXU', 1055, 55, 1700000),
+    ('VJ152', 'VJ', 'PXU', 'SGN', 1155, 55, 1700000),
+    ('VJ153', 'VJ', 'SGN', 'THD', 370, 115, 3400000),
+    ('VJ154', 'VJ', 'THD', 'SGN', 530, 115, 3400000),
+    ('VJ155', 'VJ', 'SGN', 'VDH', 465, 90, 2250000),
+    ('VJ156', 'VJ', 'VDH', 'SGN', 600, 90, 2250000),
+    ('VJ157', 'VJ', 'SGN', 'VCL', 545, 75, 2250000),
+    ('VJ158', 'VJ', 'VCL', 'SGN', 665, 75, 2250000),
+    ('VJ159', 'VJ', 'SGN', 'TBB', 640, 55, 1700000),
+    ('VJ160', 'VJ', 'TBB', 'SGN', 740, 55, 1700000),
+    ('VJ161', 'VJ', 'SGN', 'VCS', 815, 50, 1700000),
+    ('VJ162', 'VJ', 'VCS', 'SGN', 910, 50, 1700000),
+    ('VJ163', 'VJ', 'DAD', 'CXR', 1005, 65, 1700000),
+    ('VJ164', 'VJ', 'CXR', 'DAD', 1115, 65, 1700000),
+    ('VJ165', 'VJ', 'DAD', 'HPH', 995, 75, 2250000),
+    ('VJ166', 'VJ', 'HPH', 'DAD', 1115, 75, 2250000),
+    ('VJ167', 'VJ', 'DAD', 'VII', 1060, 60, 1700000),
+    ('VJ168', 'VJ', 'VII', 'DAD', 1165, 60, 1700000),
+    ('VJ169', 'VJ', 'DAD', 'DLI', 1055, 65, 1700000),
+    ('VJ170', 'VJ', 'DLI', 'DAD', 1165, 65, 1700000),
+    ('VJ171', 'VJ', 'DAD', 'VCA', 360, 90, 2250000),
+    ('VJ172', 'VJ', 'VCA', 'DAD', 495, 90, 2250000),
+    ('VJ173', 'VJ', 'DAD', 'BMV', 455, 55, 1700000),
+    ('VJ174', 'VJ', 'BMV', 'DAD', 555, 55, 1700000),
+    ('VJ175', 'VJ', 'CXR', 'HPH', 550, 115, 3400000),
+    ('VJ176', 'VJ', 'HPH', 'CXR', 710, 115, 3400000),
+    ('VJ177', 'VJ', 'CXR', 'VII', 465, 100, 2250000),
+    ('VJ178', 'VJ', 'VII', 'CXR', 610, 100, 2250000),
+    ('VJ179', 'VJ', 'HPH', 'DLI', 640, 115, 3400000),
+    ('VJ180', 'VJ', 'DLI', 'HPH', 800, 115, 3400000),
+    ('VJ181', 'VJ', 'HPH', 'UIH', 630, 95, 2250000),
+    ('VJ182', 'VJ', 'UIH', 'HPH', 770, 95, 2250000),
+    ('VJ183', 'VJ', 'HPH', 'BMV', 725, 105, 2890000),
+    ('VJ184', 'VJ', 'BMV', 'HPH', 875, 105, 2890000),
+    ('VJ185', 'VJ', 'HPH', 'PXU', 820, 95, 2250000),
+    ('VJ186', 'VJ', 'PXU', 'HPH', 960, 95, 2250000),
+    ('VJ187', 'VJ', 'VII', 'DLI', 735, 100, 2250000),
+    ('VJ188', 'VJ', 'DLI', 'VII', 880, 100, 2250000),
+    ('VJ189', 'VJ', 'VII', 'VCA', 900, 110, 2890000),
+    ('VJ190', 'VJ', 'VCA', 'VII', 1055, 110, 2890000),
+    ('VJ191', 'VJ', 'VII', 'BMV', 815, 90, 2250000),
+    ('VJ192', 'VJ', 'BMV', 'VII', 950, 90, 2250000),
+    ('VJ193', 'VJ', 'DLI', 'THD', 910, 110, 2890000),
+    ('VJ194', 'VJ', 'THD', 'DLI', 1065, 110, 2890000),
+    ('VJ195', 'VJ', 'BMV', 'THD', 1005, 100, 2890000),
+    ('VJ196', 'VJ', 'THD', 'BMV', 1150, 100, 2890000),
+    ('VU101', 'VU', 'HAN', 'SGN', 730, 130, 3400000),
+    ('VU102', 'VU', 'SGN', 'HAN', 905, 130, 3400000),
+    ('VU103', 'VU', 'HAN', 'SGN', 1060, 130, 3400000),
+    ('VU104', 'VU', 'SGN', 'HAN', 1235, 130, 3400000),
+    ('VU105', 'VU', 'HAN', 'CXR', 920, 125, 3400000),
+    ('VU106', 'VU', 'CXR', 'HAN', 1090, 125, 3400000),
+    ('VU107', 'VU', 'HAN', 'DLI', 460, 125, 3400000),
+    ('VU108', 'VU', 'DLI', 'HAN', 630, 125, 3400000),
+    ('VU109', 'VU', 'HAN', 'BMV', 730, 115, 2890000),
+    ('VU110', 'VU', 'BMV', 'HAN', 890, 115, 2890000),
+    ('VU111', 'VU', 'SGN', 'HPH', 730, 125, 3400000),
+    ('VU112', 'VU', 'HPH', 'SGN', 900, 125, 3400000),
+    ('VU113', 'VU', 'SGN', 'THD', 555, 115, 3400000),
+    ('VU114', 'VU', 'THD', 'SGN', 715, 115, 3400000),
+    ('QH101', 'QH', 'HAN', 'SGN', 915, 130, 3400000),
+    ('QH102', 'QH', 'SGN', 'HAN', 1090, 130, 3400000),
+    ('QH103', 'QH', 'HAN', 'SGN', 465, 130, 3400000),
+    ('QH104', 'QH', 'SGN', 'HAN', 640, 130, 3400000),
+    ('QH105', 'QH', 'HAN', 'DAD', 825, 80, 2250000),
+    ('QH106', 'QH', 'DAD', 'HAN', 950, 80, 2250000),
+    ('QH107', 'QH', 'HAN', 'DAD', 375, 80, 2250000),
+    ('QH108', 'QH', 'DAD', 'HAN', 500, 80, 2250000),
+    ('QH109', 'QH', 'HAN', 'CXR', 1075, 125, 3400000),
+    ('QH110', 'QH', 'CXR', 'HAN', 1245, 125, 3400000),
+    ('QH111', 'QH', 'HAN', 'DLI', 645, 125, 3400000),
+    ('QH112', 'QH', 'DLI', 'HAN', 815, 125, 3400000),
+    ('QH113', 'QH', 'HAN', 'UIH', 650, 105, 2890000),
+    ('QH114', 'QH', 'UIH', 'HAN', 800, 105, 2890000),
+    ('QH115', 'QH', 'SGN', 'DAD', 460, 80, 2250000),
+    ('QH116', 'QH', 'DAD', 'SGN', 585, 80, 2250000),
+    ('QH117', 'QH', 'SGN', 'DAD', 820, 80, 2250000),
+    ('QH118', 'QH', 'DAD', 'SGN', 945, 80, 2250000),
+    ('QH119', 'QH', 'SGN', 'HPH', 915, 125, 3400000),
+    ('QH120', 'QH', 'HPH', 'SGN', 1085, 125, 3400000),
+    ('QH121', 'QH', 'SGN', 'VII', 825, 105, 2890000),
+    ('QH122', 'QH', 'VII', 'SGN', 975, 105, 2890000),
+    ('QH123', 'QH', 'SGN', 'UIH', 1065, 60, 1700000),
+    ('QH124', 'QH', 'UIH', 'SGN', 1170, 60, 1700000),
+    ('QH125', 'QH', 'SGN', 'THD', 740, 115, 3400000),
+    ('QH126', 'QH', 'THD', 'SGN', 900, 115, 3400000),
+    ('QH127', 'QH', 'HPH', 'BMV', 910, 105, 2890000),
+    ('QH128', 'QH', 'BMV', 'HPH', 1060, 105, 2890000),
+    ('QH129', 'QH', 'HPH', 'PXU', 1005, 95, 2250000),
+    ('QH130', 'QH', 'PXU', 'HPH', 1145, 95, 2250000),
+    ('QH131', 'QH', 'VII', 'DLI', 920, 100, 2250000),
+    ('QH132', 'QH', 'DLI', 'VII', 1065, 100, 2250000),
+    ('QH133', 'QH', 'VII', 'BMV', 1000, 90, 2250000),
+    ('QH134', 'QH', 'BMV', 'VII', 1135, 90, 2250000),
+    ('9G101', '9G', 'HAN', 'SGN', 1070, 130, 3400000),
+    ('9G102', '9G', 'SGN', 'HAN', 1245, 130, 3400000),
+    ('9G103', '9G', 'HAN', 'SGN', 650, 130, 3400000),
+    ('9G104', '9G', 'SGN', 'HAN', 825, 130, 3400000),
+    ('9G105', '9G', 'HAN', 'DAD', 1010, 80, 2250000),
+    ('9G106', '9G', 'DAD', 'HAN', 1135, 80, 2250000),
+    ('9G107', '9G', 'HAN', 'DAD', 560, 80, 2250000),
+    ('9G108', '9G', 'DAD', 'HAN', 685, 80, 2250000),
+    ('9G109', '9G', 'HAN', 'PQC', 1000, 140, 3400000),
+    ('9G110', '9G', 'PQC', 'HAN', 1185, 140, 3400000),
+    ('9G111', '9G', 'SGN', 'DAD', 645, 80, 2250000),
+    ('9G112', '9G', 'DAD', 'SGN', 770, 80, 2250000),
+    ('9G113', '9G', 'SGN', 'DAD', 1005, 80, 2250000),
+    ('9G114', '9G', 'DAD', 'SGN', 1130, 80, 2250000),
+    ('9G115', '9G', 'SGN', 'PQC', 650, 50, 1700000),
+    ('9G116', '9G', 'PQC', 'SGN', 745, 50, 1700000),
+    ('9G117', '9G', 'SGN', 'HPH', 1070, 125, 3400000),
+    ('9G118', '9G', 'HPH', 'SGN', 1240, 125, 3400000),
+    ('9G119', '9G', 'SGN', 'VDO', 995, 130, 3400000),
+    ('9G120', '9G', 'VDO', 'SGN', 1170, 130, 3400000),
+    ('9G121', '9G', 'DAD', 'PQC', 1060, 95, 2250000),
+    ('9G122', '9G', 'PQC', 'DAD', 1200, 95, 2250000),
+    ('9G123', '9G', 'CXR', 'PQC', 360, 80, 2250000),
+    ('9G124', '9G', 'PQC', 'CXR', 485, 80, 2250000),
+    ('9G125', '9G', 'CXR', 'VDH', 455, 85, 2250000),
+    ('9G126', '9G', 'VDH', 'CXR', 585, 85, 2250000);
 
 CREATE TEMP TABLE days (d INTEGER);
-WITH RECURSIVE counter(d) AS (SELECT 1 UNION ALL SELECT d + 1 FROM counter WHERE d < 21)
+WITH RECURSIVE counter(d) AS (SELECT 1 UNION ALL SELECT d + 1 FROM counter WHERE d < 60)
     INSERT INTO days SELECT d FROM counter;
 
 -- Giờ 00:00 giờ Việt Nam của hôm nay, tính bằng giờ Unix
@@ -59,25 +318,20 @@ CREATE TEMP TABLE clock AS
     SELECT ((CAST(strftime('%s', 'now') AS INTEGER) + 25200) / 86400) * 86400 - 25200 AS today;
 
 INSERT INTO flights (airline_code, flight_no, origin, destination, depart_at, arrive_at, status)
-    SELECT c.code,
-           c.code || (100 + r.id * 2 + s.slot),
-           r.origin, r.destination,
-           clock.today + days.d * 86400 + s.hour * 3600 + c.first_hour_offset,
-           clock.today + days.d * 86400 + s.hour * 3600 + c.first_hour_offset + r.minutes * 60,
+    SELECT s.airline, s.flight_no, s.origin, s.destination,
+           clock.today + days.d * 86400 + s.depart * 60,
+           clock.today + days.d * 86400 + (s.depart + s.minutes) * 60,
            'SCHEDULED'
-    FROM routes r
-    JOIN carriers c ON c.code <> 'VU' OR r.has_vu = 1
-    CROSS JOIN slots s
-    CROSS JOIN days
-    CROSS JOIN clock;
+    FROM days CROSS JOIN schedule s CROSS JOIN clock
+    ORDER BY days.d, s.depart, s.flight_no;
 
--- Giá phổ thông = trần × hệ số hãng × (1 + dao động theo ngày và khung giờ, tối đa +22,5%), làm tròn nghìn, không vượt trần.
+-- Giá phổ thông = trần × hệ số hãng × (1 + dao động theo ngày và mã chuyến, tối đa +22,5%), làm tròn nghìn, không vượt trần.
 -- Thương gia = 2,2 lần giá phổ thông.
 INSERT INTO flight_fares (flight_id, seat_class, price)
     SELECT f.id, 'ECONOMY',
-           MIN(r.cap, ((CAST(r.cap * c.factor * (1 + (((f.depart_at / 86400) * 7 + (f.id % 2) * 3) % 10) / 40.0) AS INTEGER)) / 1000) * 1000)
+           MIN(s.cap, ((CAST(s.cap * c.factor * (1 + (((f.depart_at / 86400) * 7 + (f.id % 2) * 3) % 10) / 40.0) AS INTEGER)) / 1000) * 1000)
     FROM flights f
-    JOIN routes r ON r.origin = f.origin AND r.destination = f.destination
+    JOIN schedule s ON s.flight_no = f.flight_no
     JOIN carriers c ON c.code = f.airline_code;
 
 INSERT INTO flight_fares (flight_id, seat_class, price)
@@ -99,7 +353,5 @@ INSERT INTO seats (flight_id, seat_no, seat_class)
 DROP TABLE seat_template;
 DROP TABLE clock;
 DROP TABLE days;
-DROP TABLE slots;
 DROP TABLE carriers;
-DROP TABLE routes;
-DROP TABLE base_routes;
+DROP TABLE schedule;

@@ -30,7 +30,7 @@ Script kiểm tra sẽ trả mã lỗi khác 0 khi môi trường còn thiếu t
 ## Build và chạy
 
 ```bash
-make db                  # tạo build/flight.db (schema + chuyến bay mẫu 21 ngày kể từ ngày mai)
+make db                  # tạo build/flight.db (schema + chuyến bay mẫu 60 ngày kể từ ngày mai)
 make build/server        # server
 make build/client        # client dòng lệnh
 make build/client_gtk    # client GTK 3
@@ -57,7 +57,15 @@ Các kịch bản đo chính thức và ngưỡng đạt: [docs/load-test-plan.m
 
 Kịch bản `recovery` chạy 200 client (đổi bằng `--base-clients`), tăng lên mức `--clients`, rồi giảm về 200. **Thời gian phục hồi** tính từ lúc giảm tải đến khi `BOOK`, `PAY` và IPN không lỗi và đủ nhanh trong 5 giây liền; "đủ nhanh" là 95% không quá 100 ms hoặc gấp đôi lúc bình thường, lấy số lớn hơn.
 
-`make db` xóa `build/flight.db` rồi tạo lại, nên tài khoản và vé đã có sẽ mất. Chạy lại `make db` khi `db/schema.sql` thay đổi hoặc khi chuyến bay mẫu đã hết hạn.
+`make db` xóa `build/flight.db` rồi tạo lại, nên tài khoản và vé đã có sẽ mất. Chạy lại `make db` khi `db/schema.sql` thay đổi hoặc khi chuyến bay mẫu đã hết hạn (60 ngày).
+
+Sao lưu database có sẵn tài khoản và vé demo (dùng `.backup` thay cho `cp`, vì dữ liệu mới có thể còn nằm trong file `-wal`):
+
+```bash
+sqlite3 build/flight.db ".backup build/flight-demo-backup.db"
+```
+
+Dữ liệu mẫu sinh từ `data/*.csv` bằng `make sample-data` (cần python3), xem [docs/sample-data.md](docs/sample-data.md).
 
 Tạo file cấu hình (một lần), rồi chạy server:
 
@@ -97,7 +105,7 @@ Dấu `-` là trường rỗng; `search` cần đủ cả dấu `-` cuối (khô
 
 1. Đăng nhập hoặc đăng ký. Quên mật khẩu thì bấm **Quên mật khẩu?** để nhận mã qua email (server phải được cấu hình SMTP). Server ở máy khác thì mở **Cài đặt kết nối** để nhập địa chỉ.
 2. **Tìm chuyến bay**: chọn một chiều hoặc khứ hồi, sân bay, ngày bay. Bấm vào ô của một hãng để chỉ xem hãng đó.
-3. Kiểm tra email và số điện thoại đã điền sẵn, nhập hành khách (ngày sinh gõ tay hoặc bấm biểu tượng lịch) và bấm chọn ghế; khứ hồi thì chọn ghế riêng cho chiều đi và chiều về.
+3. Kiểm tra email và số điện thoại đã điền sẵn, nhập hành khách (ngày sinh gõ tay hoặc bấm biểu tượng lịch), thêm hoặc xóa khách nếu cần (tối đa 9 khách và không quá số ghế còn trống) và bấm chọn ghế; khứ hồi thì chọn ghế riêng cho chiều đi và chiều về.
 4. Bấm thanh toán để mở trang VNPAY trong trình duyệt, hoặc để sau rồi bấm **Thanh toán** trong **Đơn của tôi** trước khi hết hạn giữ ghế.
 
 Đây là VNPAY sandbox (môi trường thử), không trừ tiền thật. **Không quét mã QR bằng ứng dụng ngân hàng thật**: ngân hàng sẽ báo người bán chưa đăng ký. Chọn **Thẻ nội địa và tài khoản ngân hàng**, ngân hàng **NCB**, rồi nhập [thẻ thử của VNPAY](https://sandbox.vnpayment.vn/apis/vnpay-demo/): số thẻ `9704198526191432198`, tên `NGUYEN VAN A`, ngày phát hành `07/15`, mã OTP `123456`.

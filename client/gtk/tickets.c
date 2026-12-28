@@ -1,7 +1,9 @@
 #include "app.h"
+#include "tickets_internal.h"
 #include <string.h>
 
-// ---------- Đơn của tôi: danh sách đặt chỗ, bộ lọc trạng thái, chi tiết hành trình và vé điện tử ----------
+// ---------- Đơn của tôi: danh sách đặt chỗ, bộ lọc trạng thái, chi tiết đơn đang chọn ----------
+// Khung vé ở ticket_card.c, hủy và đổi vé ở ticket_change.c.
 
 #define MAX_BOOKING_ROWS 200
 
@@ -9,23 +11,10 @@ typedef enum {
     BOOKING_FILTER_ALL = 0,
     BOOKING_FILTER_PAID,
     BOOKING_FILTER_PENDING,
+    BOOKING_FILTER_CANCELLED,
     BOOKING_FILTER_CLOSED,
     BOOKING_FILTER_COUNT
 } booking_filter_t;
-
-typedef struct {
-    char code[16];
-    bool is_round_trip;
-    gint64 created_at;
-    char origin[8], destination[8];
-    gint64 depart_at;
-    char status[24];
-    char payable_order[24];
-    char payable_amount[32];
-    gint64 payable_expires_at;
-    char contact_email[EMAIL_SIZE];
-    char contact_phone[PHONE_NUMBER_SIZE];
-} booking_row_t;
 
 static GtkWidget *hero_subtitle, *booking_list, *ticket_list, *tickets_section_title;
 static GtkWidget *detail_banner, *detail_cover, *detail_route_label, *detail_date_label, *detail_code_label, *detail_pill_box;
@@ -41,15 +30,9 @@ static int bookings_serial, tickets_serial;
 static void load_tickets(void);
 static void render_booking_list(void);
 
-static GtkWidget *pill(const char *text, const char *kind) {
-    GtkWidget *label = add_class(gtk_label_new(text), "pill");
-    gtk_widget_set_valign(label, GTK_ALIGN_CENTER);
-    return add_class(label, kind);
-}
-
 static void on_new_flight_clicked(GtkButton *button, gpointer data) {
     (void)button; (void)data;
-    show_page("search");
+    show_home();
 }
 
 static bool is_pending_booking(const booking_row_t *booking) {
@@ -58,15 +41,22 @@ static bool is_pending_booking(const booking_row_t *booking) {
         || strcmp(booking->status, "PENDING_PAYMENT") == 0;
 }
 
+// Mọi vé đều đã hủy. Hủy một phần thì đặt chỗ vẫn còn vé để bay nên vẫn tính là đã thanh toán.
+static bool is_cancelled_booking(const booking_row_t *booking) {
+    return !is_pending_booking(booking) && booking->ticket_count > 0 && booking->cancelled_ticket_count == booking->ticket_count;
+}
+
 static bool is_paid_booking(const booking_row_t *booking) {
-    return booking->payable_order[0] == '\0' && strcmp(booking->status, "PAID") == 0;
+    return !is_pending_booking(booking) && !is_cancelled_booking(booking)
+        && (strcmp(booking->status, "PAID") == 0 || booking->ticket_count > 0);   // đơn đổi vé hết hạn thì vé cũ vẫn còn
 }
 
 static bool booking_matches_filter(const booking_row_t *booking, booking_filter_t filter) {
     if (filter == BOOKING_FILTER_ALL) return true;
     if (filter == BOOKING_FILTER_PAID) return is_paid_booking(booking);
     if (filter == BOOKING_FILTER_PENDING) return is_pending_booking(booking);
-    return !is_paid_booking(booking) && !is_pending_booking(booking);
+    if (filter == BOOKING_FILTER_CANCELLED) return is_cancelled_booking(booking);
+    return !is_paid_booking(booking) && !is_pending_booking(booking) && !is_cancelled_booking(booking);
 }
 
 static const booking_row_t *find_booking(const char *code) {
@@ -114,9 +104,16 @@ static void on_filter_clicked(GtkWidget *button, gpointer data) {
     load_tickets();
 }
 
-static GtkWidget *order_pill(const char *status, bool is_payable) {
-    if (is_payable) return pill("Chờ thanh toán", "wait");
-    if (strcmp(status, "PAID") == 0) return pill("Đã thanh toán", "ok");
+static GtkWidget *order_pill(const booking_row_t *booking) {
+    const char *status = booking->status;
+    if (booking->payable_order[0] != '\0') return pill("Chờ thanh toán", "wait");
+    if (is_cancelled_booking(booking)) return pill("Đã hủy", NULL);
+    if (is_paid_booking(booking)) {
+        if (booking->cancelled_ticket_count == 0) return pill("Đã thanh toán", "ok");
+        char text[48];
+        snprintf(text, sizeof(text), "Đã hủy %d/%d vé", (int)booking->cancelled_ticket_count, (int)booking->ticket_count);
+        return pill(text, "wait");
+    }
     // PENDING_PAYMENT mà không còn trả được: vừa quá hạn, server sắp chuyển sang VERIFYING
     if (strcmp(status, "VERIFYING") == 0 || strcmp(status, "PENDING_PAYMENT") == 0) return pill("Chờ VNPAY xác nhận", "wait");
     if (strcmp(status, "FAILED") == 0) return pill("Thanh toán thất bại", "bad");
@@ -139,7 +136,7 @@ static void add_booking_card(const booking_row_t *booking) {
     char *iata_route = g_strdup_printf("%s %s %s", booking->origin, booking->is_round_trip ? "⇄" : "→", booking->destination);
     pack_fill(head, text_label(iata_route, "route-code"));
     g_free(iata_route);
-    pack(head, order_pill(booking->status, booking->payable_order[0] != '\0'));
+    pack(head, order_pill(booking));
     pack(content, head);
 
     // Hàng giữa: tên thành phố
@@ -187,6 +184,7 @@ static void update_filter_counts(void) {
         counts[BOOKING_FILTER_ALL]++;
         if (is_paid_booking(&bookings[i])) counts[BOOKING_FILTER_PAID]++;
         else if (is_pending_booking(&bookings[i])) counts[BOOKING_FILTER_PENDING]++;
+        else if (is_cancelled_booking(&bookings[i])) counts[BOOKING_FILTER_CANCELLED]++;
         else counts[BOOKING_FILTER_CLOSED]++;
     }
     for (int i = 0; i < BOOKING_FILTER_COUNT; i++) {
@@ -231,20 +229,7 @@ static void bookings_done(const cc_response_t *response, gpointer data) {
     if (GPOINTER_TO_INT(data) != bookings_serial || report_error(response)) return;
     booking_count = 0;
     for (size_t i = 0; i < response->row_count && booking_count < MAX_BOOKING_ROWS; i++) {
-        booking_row_t *row = &bookings[booking_count++];
-        memset(row, 0, sizeof(*row));
-        g_strlcpy(row->code, cc_row_field(response, i, 0), sizeof(row->code));
-        row->is_round_trip = strcmp(cc_row_field(response, i, 1), "ROUND_TRIP") == 0;
-        row->created_at = g_ascii_strtoll(cc_row_field(response, i, 2), NULL, 10);
-        g_strlcpy(row->origin, cc_row_field(response, i, 3), sizeof(row->origin));
-        g_strlcpy(row->destination, cc_row_field(response, i, 4), sizeof(row->destination));
-        row->depart_at = g_ascii_strtoll(cc_row_field(response, i, 5), NULL, 10);
-        g_strlcpy(row->status, cc_row_field(response, i, 6), sizeof(row->status));
-        g_strlcpy(row->payable_order, cc_row_field(response, i, 7), sizeof(row->payable_order));
-        g_strlcpy(row->payable_amount, cc_row_field(response, i, 8), sizeof(row->payable_amount));
-        row->payable_expires_at = g_ascii_strtoll(cc_row_field(response, i, 9), NULL, 10);
-        g_strlcpy(row->contact_email, cc_row_field(response, i, 10), sizeof(row->contact_email));
-        g_strlcpy(row->contact_phone, cc_row_field(response, i, 11), sizeof(row->contact_phone));
+        booking_from_row(response, i, &bookings[booking_count++]);
     }
 
     update_filter_counts();
@@ -280,387 +265,92 @@ void select_booking(const char *code) {
     refresh_bookings();
 }
 
-// ---------- Chi tiết vé ----------
+// ---------- Đơn đang chọn: liên hệ, hành trình và các vé ----------
 
-static void save_ticket(const cc_response_t *response) {
-    GtkWidget *chooser = gtk_file_chooser_dialog_new("Lưu vé", GTK_WINDOW(app.window), GTK_FILE_CHOOSER_ACTION_SAVE,
-                                                     "Hủy", GTK_RESPONSE_CANCEL, "Lưu", GTK_RESPONSE_ACCEPT, NULL);
-    char *name = g_strdup_printf("ve-%s.html", cc_field(response, 0));
-    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(chooser), name);
-    g_free(name);
-    gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(chooser), TRUE);
-    if (gtk_dialog_run(GTK_DIALOG(chooser)) == GTK_RESPONSE_ACCEPT) {
-        char *path = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(chooser));
-        if (cc_export_ticket(response, path) == 0) show_toast("Đã lưu vé. Mở bằng trình duyệt rồi nhấn Ctrl+P để in.", false);
-        else show_toast("Không ghi được file, hãy chọn thư mục khác", true);
-        g_free(path);
-    }
-    gtk_widget_destroy(chooser);
-}
-
-static const char *ticket_status_name(const char *status) {
-    if (strcmp(status, "ISSUED") == 0) return "Còn hiệu lực";
-    if (strcmp(status, "CANCEL_REQUESTED") == 0) return "Đã hủy, chờ hoàn tiền";
-    if (strcmp(status, "REFUNDING") == 0) return "Đã hủy, đang hoàn tiền";
-    if (strcmp(status, "REFUNDED") == 0) return "Đã hủy, đã hoàn tiền";
-    if (strcmp(status, "REFUND_REJECTED") == 0) return "Đã hủy, bị từ chối hoàn tiền";
-    if (strcmp(status, "EXCHANGED") == 0) return "Đã đổi sang vé khác";
-    return status;
-}
-
-static GtkWidget *airport_column(const char *code) {
-    GtkWidget *box = box_new(GTK_ORIENTATION_VERTICAL, 0, NULL);
-    gtk_widget_set_size_request(box, 130, -1);
-    pack(box, add_class(gtk_label_new(code), "airport"));
-    pack(box, add_class(gtk_label_new(city_name(code)), "muted"));
-    return box;
-}
-
-// Vé điện tử: phần đầu màu, hành trình, ô thông tin, đường xé và phần cuối. facts là các cặp nhãn và giá trị, xếp
-// columns cặp một hàng. foot nhận hộp ngang dưới đường xé để nơi gọi đặt nút.
-static GtkWidget *ticket_view(const char *number, const char *flight, const char *status, const char *from, const char *to,
-                              gint64 depart_at, const char *const facts[][2], size_t fact_count, size_t columns, GtkWidget **foot) {
-    bool is_issued = strcmp(status, "ISSUED") == 0;
-    GtkWidget *ticket = box_new(GTK_ORIENTATION_VERTICAL, 0, "ticket");
-    GtkWidget *head = box_new(GTK_ORIENTATION_HORIZONTAL, 14, is_issued ? "ticket-head" : "ticket-head off");
-    GtkWidget *names = box_new(GTK_ORIENTATION_VERTICAL, 0, NULL);
-    pack(names, text_label("Vé điện tử", "caption"));
-    pack(names, text_label(number, "h2"));
-    pack_fill(head, names);
-    pack(head, pill(ticket_status_name(status), is_issued ? "ok" : NULL));
-    pack(ticket, head);
-
-    GtkWidget *body = box_new(GTK_ORIENTATION_VERTICAL, 16, "ticket-body");
-    GtkWidget *route = box_new(GTK_ORIENTATION_HORIZONTAL, 14, NULL);
-    pack(route, airport_column(from));
-    char day[48];
-    format_day(depart_at, day, sizeof(day));
-    pack_fill(route, flight_path(flight, day, "strong small"));
-    pack(route, airport_column(to));
-    pack(body, route);
-    GtkWidget *grid = add_class(gtk_grid_new(), "facts");
-    gtk_grid_set_column_homogeneous(GTK_GRID(grid), columns < fact_count);   // một hàng thì để cột co theo chữ
-    gtk_grid_set_column_spacing(GTK_GRID(grid), 18);
-    gtk_grid_set_row_spacing(GTK_GRID(grid), 14);
-    for (size_t i = 0; i < fact_count; i++) {
-        GtkWidget *fact = box_new(GTK_ORIENTATION_VERTICAL, 2, NULL);
-        gtk_widget_set_hexpand(fact, TRUE);
-        pack(fact, text_label(facts[i][0], "caption"));
-        pack(fact, text_label(facts[i][1], "strong"));
-        gtk_grid_attach(GTK_GRID(grid), fact, (int)(i % columns), (int)(i / columns), 1, 1);
-    }
-    pack(body, grid);
-    pack(ticket, body);
-
-    GtkWidget *tear_row = box_new(GTK_ORIENTATION_HORIZONTAL, 8, NULL);
-    GtkWidget *tear = box_new(GTK_ORIENTATION_HORIZONTAL, 0, "tear");
-    gtk_widget_set_valign(tear, GTK_ALIGN_CENTER);
-    pack(tear_row, box_new(GTK_ORIENTATION_HORIZONTAL, 0, "notch left"));
-    pack_fill(tear_row, tear);
-    pack(tear_row, box_new(GTK_ORIENTATION_HORIZONTAL, 0, "notch right"));
-    pack(ticket, tear_row);
-    *foot = box_new(GTK_ORIENTATION_HORIZONTAL, 10, "ticket-body");
-    pack(ticket, *foot);
-    return ticket;
-}
-
-static void ticket_detail_done(const cc_response_t *response, gpointer data) {
-    (void)data;
-    if (report_error(response)) return;
-    char depart[48], arrive[48], price[48];
-    cc_format_time(cc_field(response, 8), depart, sizeof(depart));
-    cc_format_time(cc_field(response, 9), arrive, sizeof(arrive));
-    cc_format_money(cc_field(response, 12), price, sizeof(price));
-    char *flight = g_strdup_printf("%s, %s", cc_field(response, 5), cc_field(response, 4));
-    char *seat = g_strdup_printf("%s, %s", cc_field(response, 10), seat_class_name(cc_field(response, 11)));
-    const char *const facts[][2] = {
-        { "Hành khách", cc_field(response, 2) }, { "Số giấy tờ", cc_field(response, 3) }, { "Khởi hành", depart },
-        { "Đến nơi", arrive }, { "Ghế", seat }, { "Mã đặt chỗ", cc_field(response, 1) },
-    };
-    GtkWidget *dialog = gtk_dialog_new_with_buttons("Vé điện tử", GTK_WINDOW(app.window), GTK_DIALOG_MODAL,
-                                                    "Lưu để in", GTK_RESPONSE_ACCEPT, "Đóng", GTK_RESPONSE_CLOSE, NULL);
-    GtkWidget *foot;
-    GtkWidget *view = ticket_view(cc_field(response, 0), flight, cc_field(response, 13), cc_field(response, 6), cc_field(response, 7),
-                                  g_ascii_strtoll(cc_field(response, 8), NULL, 10), facts, G_N_ELEMENTS(facts), 2, &foot);
-    pack_fill(foot, text_label("Giá vé", "muted"));
-    pack(foot, text_label(price, "price"));
-    gtk_widget_set_size_request(view, 560, -1);
-    gtk_container_set_border_width(GTK_CONTAINER(gtk_dialog_get_content_area(GTK_DIALOG(dialog))), 18);
-    pack(gtk_dialog_get_content_area(GTK_DIALOG(dialog)), view);
-    gtk_widget_show_all(dialog);
-    int answer = gtk_dialog_run(GTK_DIALOG(dialog));
-    gtk_widget_destroy(dialog);
-    if (answer == GTK_RESPONSE_ACCEPT) save_ticket(response);
-    g_free(flight);
-    g_free(seat);
-}
-
-// ---------- Hủy vé ----------
-
-static void cancel_done(const cc_response_t *response, gpointer data) {
-    (void)data;
-    if (report_error(response)) return;
-    char refund[48];
-    cc_format_money(cc_field(response, 1), refund, sizeof(refund));
-    bool is_waiting = strcmp(cc_field(response, 0), "CANCEL_REQUESTED") == 0;
-    char *text = g_strdup_printf(is_waiting ? "Đã hủy vé, đang gửi yêu cầu hoàn %s sang VNPAY" : "Đã hủy vé, hoàn %s", refund);
-    show_toast(text, false);
-    g_free(text);
-    refresh_bookings();
-}
-
-static void cancel_quote_done(const cc_response_t *response, gpointer data) {
-    char *ticket = data;
-    if (!report_error(response)) {
-        char fee[48], refund[48];
-        cc_format_money(cc_field(response, 0), fee, sizeof(fee));
-        cc_format_money(cc_field(response, 1), refund, sizeof(refund));
-        char *text = g_strdup_printf("Hủy vé %s?\n\nPhí hủy: %s\nSố tiền được hoàn: %s", ticket, fee, refund);
-        if (confirm(text, "Hủy vé")) request_async(cancel_done, NULL, "CANCEL", ticket, NULL);
-        g_free(text);
-    }
-    g_free(ticket);
-}
-
-// ---------- Đổi vé: tìm chuyến khác cùng tuyến rồi chọn ----------
-
+// Hộp thoại mở cho tới khi server nhận: thông tin sai thì báo ngay dưới ô nhập, người dùng không phải gõ lại từ đầu
 typedef struct {
-    char ticket[24];
-    char from[8], to[8];
-    GtkWidget *dialog, *picker, *seat_class, *list;
+    char code[16];
+    GtkWidget *dialog, *email, *phone, *error, *save;      // dialog NULL khi đang đóng
     int serial;
-    flight_t chosen;
-} change_t;
+} contact_form_t;
 
-static change_t change;            // hộp thoại là modal nên chỉ có một lần đổi vé tại một thời điểm
-
-typedef struct {
-    char ticket[24], flight[24], number[16], seat_class[12];
-    gint64 depart_at;
-} change_request_t;
-
-static void change_done(const cc_response_t *response, gpointer data) {
-    (void)data;
-    if (report_error(response)) return;
-    refresh_bookings();
-    if (strcmp(cc_text(response), "PAYMENT_REQUIRED") == 0) {
-        open_payment(cc_field(response, 0));
-    }
-    else {
-        show_toast("Đã đổi vé, vé mới đã được cấp", false);
-    }
-}
-
-static void change_quote_done(const cc_response_t *response, gpointer data) {
-    change_request_t *request = data;
-    if (!report_error(response)) {
-        char fee[48], difference[48], total[48], depart[48];
-        cc_format_money(cc_field(response, 0), fee, sizeof(fee));
-        cc_format_money(cc_field(response, 1), difference, sizeof(difference));
-        cc_format_money(cc_field(response, 2), total, sizeof(total));
-        format_clock(request->depart_at, "%H:%M ngày %d/%m/%Y", depart, sizeof(depart));
-        char *text = g_strdup_printf("Đổi sang chuyến %s, %s?\n\nPhí đổi: %s\nChênh lệch giá vé: %s\nTổng phải trả: %s",
-                                     request->number, depart, fee, difference, total);
-        if (confirm(text, "Đổi vé")) {
-            request_async(change_done, NULL, "CHANGE", request->ticket, request->flight, request->seat_class, "", NULL);
-        }
-        g_free(text);
-    }
-    g_free(request);
-}
-
-static void on_change_flight_chosen(GtkWidget *button, gpointer data) {
-    (void)data;
-    change.chosen = *button_flight(button);
-    gtk_dialog_response(GTK_DIALOG(change.dialog), GTK_RESPONSE_ACCEPT);
-}
-
-static void change_flights_done(const cc_response_t *response, gpointer data) {
-    if (change.dialog == NULL || GPOINTER_TO_INT(data) != change.serial) return;   // hộp thoại đã đóng hoặc đã đổi ngày
-    clear_children(change.list);
-    if (report_error(response)) return;
-    if (response->row_count == 0) {
-        pack(change.list, empty_state("airplane-tilt-duotone", "Không có chuyến trong ngày này", "Hãy chọn ngày khác."));
-    }
-    for (size_t i = 0; i < response->row_count; i++) {
-        flight_t flight;
-        if (flight_from_row(response, i, &flight)) {
-            pack(change.list, flight_card(&flight, "Chọn", G_CALLBACK(on_change_flight_chosen), NULL));
-        }
-    }
-    gtk_widget_show_all(change.list);
-}
-
-static void load_change_flights(void) {
-    GDate date = date_picker_get(change.picker);
-    char date_text[16];
-    format_iso_date(&date, date_text, sizeof(date_text));
-    change.serial++;
-    request_async(change_flights_done, GINT_TO_POINTER(change.serial), "SEARCH", change.from, change.to, date_text, "", "1",
-                  combo_text(change.seat_class), "DEPART", "", NULL);
-}
-
-static void on_change_date(GtkWidget *picker, gpointer data) {
-    (void)picker; (void)data;
-    load_change_flights();
-}
-
-static void on_change_class(GtkComboBox *combo, gpointer data) {
-    (void)combo; (void)data;
-    load_change_flights();
-}
-
-static void open_change_dialog(const char *ticket, const char *from, const char *to, const char *seat_class, gint64 depart_at) {
-    g_strlcpy(change.ticket, ticket, sizeof(change.ticket));
-    g_strlcpy(change.from, from, sizeof(change.from));
-    g_strlcpy(change.to, to, sizeof(change.to));
-    change.dialog = gtk_dialog_new_with_buttons("Đổi vé", GTK_WINDOW(app.window), GTK_DIALOG_MODAL, "Đóng", GTK_RESPONSE_CLOSE, NULL);
-    gtk_window_set_default_size(GTK_WINDOW(change.dialog), 1020, 620);
-    GtkWidget *area = gtk_dialog_get_content_area(GTK_DIALOG(change.dialog));
-    gtk_container_set_border_width(GTK_CONTAINER(area), 14);
-    gtk_box_set_spacing(GTK_BOX(area), 12);
-
-    char *title = g_strdup_printf("%s → %s, vé %s", city_name(from), city_name(to), ticket);
-    pack(area, text_label(title, "h2"));
-    g_free(title);
-    GtkWidget *row = box_new(GTK_ORIENTATION_HORIZONTAL, 12, NULL);
-    change.picker = date_picker_new(on_change_date, NULL);
-    GDate date = vietnam_date(depart_at);
-    date_picker_set(change.picker, &date);
-    pack(row, field("Ngày bay mới", change.picker));
-    change.seat_class = class_combo_new();
-    gtk_combo_box_set_active_id(GTK_COMBO_BOX(change.seat_class), seat_class);
-    gtk_widget_set_sensitive(change.seat_class, strcmp(seat_class, "ECONOMY") == 0);   // không được đổi xuống hạng thấp hơn
-    g_signal_connect(change.seat_class, "changed", G_CALLBACK(on_change_class), NULL);
-    pack(row, field("Hạng ghế mới", change.seat_class));
-    pack(area, row);
-    change.list = box_new(GTK_ORIENTATION_VERTICAL, 10, NULL);
-    pack_fill(area, scrolled(change.list));
-    gtk_widget_show_all(change.dialog);
-    load_change_flights();
-
-    int answer = gtk_dialog_run(GTK_DIALOG(change.dialog));
-    change_request_t *request = NULL;
-    if (answer == GTK_RESPONSE_ACCEPT) {
-        request = g_new0(change_request_t, 1);
-        g_strlcpy(request->ticket, change.ticket, sizeof(request->ticket));
-        g_strlcpy(request->flight, change.chosen.id, sizeof(request->flight));
-        g_strlcpy(request->number, change.chosen.number, sizeof(request->number));
-        g_strlcpy(request->seat_class, combo_text(change.seat_class), sizeof(request->seat_class));
-        request->depart_at = change.chosen.depart_at;
-    }
-    gtk_widget_destroy(change.dialog);
-    change.dialog = NULL;
-    if (request != NULL) {
-        request_async(change_quote_done, request, "CHANGE_QUOTE", request->ticket, request->flight, request->seat_class, NULL);
-    }
-}
-
-// ---------- Danh sách vé ----------
-
-typedef struct {
-    char number[24], from[8], to[8], seat_class[12];
-    gint64 depart_at;
-} ticket_t;
-
-static void on_detail_clicked(GtkWidget *button, gpointer data) {
-    (void)data;
-    const ticket_t *ticket = g_object_get_data(G_OBJECT(button), "ticket");
-    request_async(ticket_detail_done, NULL, "TICKET", ticket->number, NULL);
-}
-
-static void on_cancel_clicked(GtkWidget *button, gpointer data) {
-    (void)data;
-    const ticket_t *ticket = g_object_get_data(G_OBJECT(button), "ticket");
-    request_async(cancel_quote_done, g_strdup(ticket->number), "CANCEL_QUOTE", ticket->number, NULL);
-}
-
-static void on_change_clicked(GtkWidget *button, gpointer data) {
-    (void)data;
-    ticket_t ticket = *(const ticket_t *)g_object_get_data(G_OBJECT(button), "ticket");   // nút có thể bị vẽ lại khi hộp thoại mở
-    open_change_dialog(ticket.number, ticket.from, ticket.to, ticket.seat_class, ticket.depart_at);
-}
-
-static void add_ticket_action(GtkWidget *box, const char *text, const char *style, GCallback callback, const ticket_t *ticket) {
-    GtkWidget *button = action_button(text, style, callback, NULL);
-    ticket_t *copy = g_new(ticket_t, 1);
-    *copy = *ticket;
-    g_object_set_data_full(G_OBJECT(button), "ticket", copy, g_free);
-    pack(box, button);
-}
-
-// Cột: <số vé>|<họ tên>|<số hiệu>|<from>|<to>|<giờ đi>|<ghế>|<hạng>|<trạng thái>|<giá>
-static void add_ticket_card(const cc_response_t *response, size_t row) {
-    ticket_t ticket;
-    memset(&ticket, 0, sizeof(ticket));
-    g_strlcpy(ticket.number, cc_row_field(response, row, 0), sizeof(ticket.number));
-    g_strlcpy(ticket.from, cc_row_field(response, row, 3), sizeof(ticket.from));
-    g_strlcpy(ticket.to, cc_row_field(response, row, 4), sizeof(ticket.to));
-    ticket.depart_at = g_ascii_strtoll(cc_row_field(response, row, 5), NULL, 10);
-    g_strlcpy(ticket.seat_class, cc_row_field(response, row, 7), sizeof(ticket.seat_class));
-
-    char price[48], clock_text[16];
-    cc_format_money(cc_row_field(response, row, 9), price, sizeof(price));
-    format_clock(ticket.depart_at, "%H:%M", clock_text, sizeof(clock_text));
-    const char *const facts[][2] = {
-        { "Hành khách", cc_row_field(response, row, 1) }, { "Khởi hành", clock_text }, { "Ghế", cc_row_field(response, row, 6) },
-        { "Hạng", seat_class_name(ticket.seat_class) }, { "Giá vé", price },
-    };
-    bool is_issued = strcmp(cc_row_field(response, row, 8), "ISSUED") == 0;
-    GtkWidget *foot;
-    GtkWidget *view = ticket_view(ticket.number, cc_row_field(response, row, 2), cc_row_field(response, row, 8), ticket.from, ticket.to,
-                                  ticket.depart_at, facts, G_N_ELEMENTS(facts), G_N_ELEMENTS(facts), &foot);
-    add_ticket_action(foot, "Xem và in vé", "plain", G_CALLBACK(on_detail_clicked), &ticket);
-    if (is_issued) {
-        add_ticket_action(foot, "Đổi chuyến", "plain", G_CALLBACK(on_change_clicked), &ticket);
-        add_ticket_action(foot, "Hủy vé", "danger", G_CALLBACK(on_cancel_clicked), &ticket);
-    }
-    pack(ticket_list, view);
-}
+static contact_form_t contact_form;
 
 static void contact_update_done(const cc_response_t *response, gpointer data) {
-    (void)data;
-    if (report_error(response)) return;
+    bool is_open = contact_form.dialog != NULL && GPOINTER_TO_INT(data) == contact_form.serial;
+    if (response->code == 0 || response->code >= 200) {
+        if (!is_open) {
+            report_error(response);
+            return;
+        }
+        gtk_widget_set_sensitive(contact_form.save, TRUE);
+        const char *text = response->code == 0 ? "Mất kết nối tới server, hãy thử lại"
+                         : response->code == 200 ? "Email hoặc số điện thoại không đúng" : cc_text(response);
+        gtk_label_set_text(GTK_LABEL(contact_form.error), text);
+        gtk_widget_show(contact_form.error);
+        return;
+    }
+    if (is_open) gtk_widget_destroy(contact_form.dialog);
     show_toast("Đã cập nhật thông tin liên hệ của đặt chỗ", false);
     refresh_bookings();
+}
+
+static void on_contact_response(GtkDialog *dialog, int answer, gpointer data) {
+    (void)data;
+    if (answer != GTK_RESPONSE_ACCEPT) {
+        gtk_widget_destroy(GTK_WIDGET(dialog));
+        return;
+    }
+    if (!gtk_widget_get_sensitive(contact_form.save)) return;      // đang gửi
+    char phone[64];
+    size_t length = 0;
+    for (const char *p = entry_text(contact_form.phone); *p != '\0' && length + 1 < sizeof(phone); p++) {
+        if (strchr(" .-", *p) == NULL) phone[length++] = *p;
+    }
+    phone[length] = '\0';
+    gtk_widget_hide(contact_form.error);
+    gtk_widget_set_sensitive(contact_form.save, FALSE);
+    request_async(contact_update_done, GINT_TO_POINTER(contact_form.serial), "BOOKING_CONTACT", contact_form.code,
+                  entry_text(contact_form.email), phone, NULL);
 }
 
 static void on_edit_contact_clicked(GtkButton *button, gpointer data) {
     (void)button; (void)data;
     const booking_row_t *booking = find_booking(selected_code);
-    if (booking == NULL) return;
+    if (booking == NULL || contact_form.dialog != NULL) return;
+    g_strlcpy(contact_form.code, booking->code, sizeof(contact_form.code));
+    contact_form.serial++;
 
-    char *title = g_strdup_printf("Liên hệ đặt chỗ %s", booking->code);
-    GtkWidget *dialog = gtk_dialog_new_with_buttons(title, GTK_WINDOW(app.window), GTK_DIALOG_MODAL,
-                                                    "Hủy", GTK_RESPONSE_CANCEL, "Lưu", GTK_RESPONSE_ACCEPT, NULL);
-    g_free(title);
-    GtkWidget *area = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
-    gtk_container_set_border_width(GTK_CONTAINER(area), 16);
-    gtk_box_set_spacing(GTK_BOX(area), 12);
+    contact_form.dialog = dialog_new("Sửa thông tin liên hệ");
+    g_signal_connect(contact_form.dialog, "destroy", G_CALLBACK(gtk_widget_destroyed), &contact_form.dialog);
+    g_signal_connect(contact_form.dialog, "response", G_CALLBACK(on_contact_response), NULL);
+    GtkWidget *area = gtk_dialog_get_content_area(GTK_DIALOG(contact_form.dialog));
+    gtk_widget_set_size_request(area, 420, -1);
 
-    GtkWidget *email_in = gtk_entry_new();
-    gtk_entry_set_text(GTK_ENTRY(email_in), booking->contact_email);
-    gtk_widget_set_size_request(email_in, 320, -1);
-    GtkWidget *phone_in = gtk_entry_new();
-    gtk_entry_set_text(GTK_ENTRY(phone_in), booking->contact_phone);
-    gtk_entry_set_input_purpose(GTK_ENTRY(phone_in), GTK_INPUT_PURPOSE_PHONE);
+    char *hint_text = g_strdup_printf("Vé và thông báo về sau của đặt chỗ %s sẽ gửi tới đây. Email đăng nhập không đổi.", booking->code);
+    GtkWidget *hint = wrap_label(hint_text, "muted");
+    g_free(hint_text);
+    gtk_label_set_max_width_chars(GTK_LABEL(hint), 52);
+    pack(area, hint);
+    contact_form.email = gtk_entry_new();
+    gtk_entry_set_text(GTK_ENTRY(contact_form.email), booking->contact_email);
+    gtk_entry_set_input_purpose(GTK_ENTRY(contact_form.email), GTK_INPUT_PURPOSE_EMAIL);
+    gtk_entry_set_activates_default(GTK_ENTRY(contact_form.email), TRUE);
+    pack(area, field("Email liên hệ", contact_form.email));
+    contact_form.phone = gtk_entry_new();
+    gtk_entry_set_text(GTK_ENTRY(contact_form.phone), booking->contact_phone);
+    gtk_entry_set_input_purpose(GTK_ENTRY(contact_form.phone), GTK_INPUT_PURPOSE_PHONE);
+    gtk_entry_set_activates_default(GTK_ENTRY(contact_form.phone), TRUE);
+    pack(area, field("Số điện thoại liên hệ", contact_form.phone));
+    contact_form.error = wrap_label("", "small error-text");
+    gtk_widget_set_no_show_all(contact_form.error, TRUE);
+    pack(area, contact_form.error);
 
-    pack(area, field("Email liên hệ *", email_in));
-    pack(area, field("Số điện thoại liên hệ *", phone_in));
-    pack(area, wrap_label("Thay đổi áp dụng cho các email vé và thông báo chuyến bay gửi về sau.", "small muted"));
-    gtk_widget_show_all(dialog);
-
-    if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
-        char email[EMAIL_SIZE], phone[64];
-        g_strlcpy(email, entry_text(email_in), sizeof(email));
-        size_t length = 0;
-        for (const char *p = entry_text(phone_in); *p != '\0' && length + 1 < sizeof(phone); p++) {
-            if (strchr(" .-", *p) == NULL) phone[length++] = *p;
-        }
-        phone[length] = '\0';
-        request_async(contact_update_done, NULL, "BOOKING_CONTACT", booking->code, email, phone, NULL);
-    }
-    gtk_widget_destroy(dialog);
+    dialog_button(contact_form.dialog, "Hủy", GTK_RESPONSE_CANCEL, "plain");
+    contact_form.save = dialog_button(contact_form.dialog, "Lưu", GTK_RESPONSE_ACCEPT, "primary");
+    gtk_dialog_set_default_response(GTK_DIALOG(contact_form.dialog), GTK_RESPONSE_ACCEPT);
+    gtk_widget_show_all(contact_form.dialog);
+    gtk_editable_set_position(GTK_EDITABLE(contact_form.email), -1);      // không bôi đen sẵn địa chỉ đang có
 }
 
 static void update_detail_banner(const booking_row_t *booking) {
@@ -683,7 +373,7 @@ static void update_detail_banner(const booking_row_t *booking) {
     gtk_label_set_text(GTK_LABEL(detail_code_label), booking->code);
 
     clear_children(detail_pill_box);
-    pack(detail_pill_box, order_pill(booking->status, booking->payable_order[0] != '\0'));
+    pack(detail_pill_box, order_pill(booking));
     gtk_widget_show_all(detail_pill_box);
 
     clear_children(detail_meta_row);
@@ -749,7 +439,11 @@ static void tickets_done(const cc_response_t *response, gpointer data) {
         char *title = g_strdup_printf("Vé điện tử (%zu)", response->row_count);
         gtk_label_set_text(GTK_LABEL(tickets_section_title), title);
         g_free(title);
-        for (size_t i = 0; i < response->row_count; i++) add_ticket_card(response, i);
+        for (size_t i = 0; i < response->row_count; i++) {
+            ticket_row_t ticket;
+            ticket_from_row(response, i, &ticket);
+            pack(ticket_list, ticket_card(&ticket));
+        }
     }
     gtk_widget_show_all(ticket_list);
 }
@@ -769,7 +463,7 @@ static void load_tickets(void) {
 
 static GtkWidget *build_filter_bar(void) {
     static const char *const LABELS[BOOKING_FILTER_COUNT] = {
-        "Tất cả", "Đã thanh toán", "Chờ thanh toán", "Hết hạn / Lỗi"
+        "Tất cả", "Đã thanh toán", "Chờ thanh toán", "Đã hủy", "Hết hạn / Lỗi"
     };
     GtkWidget *bar = box_new(GTK_ORIENTATION_HORIZONTAL, 4, "filter-bar");
     for (int i = 0; i < BOOKING_FILTER_COUNT; i++) {

@@ -106,7 +106,7 @@ static void admin_done(const cc_response_t *response, gpointer data) {
     (void)data;
     gtk_widget_set_sensitive(send_button, TRUE);
     if (report_error(response)) return;
-    char *text = g_strdup_printf("Đã cập nhật chuyến bay, %s vé bị ảnh hưởng", cc_field(response, 0));
+    char *text = g_strdup_printf("Đã cập nhật chuyến bay, %s vé bị ảnh hưởng", affected_ticket_count(response));
     show_toast(text, false);
     g_free(text);
     gtk_entry_set_text(GTK_ENTRY(flight_entry), "");
@@ -135,15 +135,23 @@ static void on_send_clicked(GtkButton *button, gpointer data) {
     char *name = g_strdup(chosen.id[0] != '\0' ? chosen.number : entry_text(flight_entry));
     char when[48], unix_text[32];
     format_clock(depart_at, "%H:%M ngày %d/%m/%Y", when, sizeof(when));
-    char *question = is_cancel ? g_strdup_printf("Hủy chuyến %s? Mọi hành khách có vé sẽ được báo, và không hoàn tác được.", name)
-                               : g_strdup_printf("Đổi giờ đi của chuyến %s thành %s và báo cho hành khách?", name, when);
-    if (confirm(question, is_cancel ? "Hủy chuyến" : "Đổi giờ bay")) {
+    char *title = g_strdup_printf(is_cancel ? "Hủy chuyến %s?" : "Đổi giờ bay chuyến %s?", name);
+    char *hint = is_cancel ? g_strdup("Mọi hành khách có vé sẽ được báo. Bạn không thể hoàn tác.")
+                           : g_strdup_printf("Giờ đi mới là %s. Mọi hành khách có vé sẽ được báo.", when);
+    confirm_t question = {
+        .title = title,
+        .hint = hint,
+        .accept_label = is_cancel ? "Hủy chuyến" : "Đổi giờ bay",
+        .is_danger = is_cancel,
+    };
+    if (confirm(&question)) {
         snprintf(unix_text, sizeof(unix_text), "%lld", (long long)depart_at);
         gtk_widget_set_sensitive(send_button, FALSE);
         request_async(admin_done, NULL, "ADMIN_FLIGHT", entry_text(flight_entry), kind, is_cancel ? "" : unix_text,
                       entry_text(reason_entry), NULL);
     }
-    g_free(question);
+    g_free(title);
+    g_free(hint);
     g_free(name);
 }
 
@@ -201,8 +209,8 @@ GtkWidget *build_admin_page(void) {
     GtkWidget *page = box_new(GTK_ORIENTATION_HORIZONTAL, 0, "page");
 
     GtkWidget *left = box_new(GTK_ORIENTATION_VERTICAL, 12, NULL);
-    add_class(left, "padded");
-    pack(left, page_head("Quản trị", "Quay lại", G_CALLBACK(on_page_back)));
+    add_class(left, "page-body");
+    pack(left, text_label("Quản trị", "h2"));
     pack(left, text_label("Chọn chuyến bay (hạng phổ thông còn ghế)", "strong"));
     GtkWidget *row = box_new(GTK_ORIENTATION_HORIZONTAL, 10, NULL);
     from_combo = airport_combo_new("HAN");
@@ -225,7 +233,7 @@ GtkWidget *build_admin_page(void) {
     pack_fill(page, scrolled(left));
 
     GtkWidget *right = box_new(GTK_ORIENTATION_VERTICAL, 12, NULL);
-    add_class(right, "padded");
+    add_class(right, "page-body");
     GtkWidget *card = box_new(GTK_ORIENTATION_VERTICAL, 12, "card");
     pack(card, text_label("Thay đổi chuyến bay", "h2"));
     flight_entry = gtk_entry_new();
@@ -253,5 +261,8 @@ GtkWidget *build_admin_page(void) {
     gtk_widget_set_size_request(right_scroll, 440, -1);
     gtk_box_pack_start(GTK_BOX(page), right_scroll, FALSE, TRUE, 0);
     stack_when_narrow(page, true);
-    return page;
+    GtkWidget *whole = box_new(GTK_ORIENTATION_VERTICAL, 0, "page");
+    pack(whole, page_back("Quay lại", G_CALLBACK(on_page_back)));
+    pack_fill(whole, page);
+    return whole;
 }
