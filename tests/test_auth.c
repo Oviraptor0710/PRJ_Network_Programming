@@ -8,6 +8,9 @@
 #include "fixture.h"
 #include "register_user.h"
 
+#define CASE_PREFIX "AU"
+#include "cases.h"
+
 // Kiểm thử xác thực email, đặt lại mật khẩu, hồ sơ (docs/protocol.md mục 7.1) trên database thật tạo từ db/schema.sql.
 // Chạy từ thư mục gốc của dự án: make test
 
@@ -230,17 +233,105 @@ static void test_profile_and_password(int64_t user_id) {
     close(sockets[1]);
 }
 
+// ---------- Giá trị biên của dữ liệu đăng ký ----------
+
+static char long_text[512];
+static const char *repeat(char c, size_t length) {
+    memset(long_text, c, length);
+    long_text[length] = '\0';
+    return long_text;
+}
+
+// Email dài đúng `length` byte: aaa...@x.vn
+static const char *email_of_length(size_t length) {
+    repeat('a', length - strlen("@x.vn"));
+    strcat(long_text, "@x.vn");
+    return long_text;
+}
+
+// Đăng ký rồi xóa tài khoản. Mỗi lần một email, vì mỗi email chỉ xin được một mã trong 60 giây.
+static status_t register_with(const char *username, const char *password) {
+    static int count = 0;
+    char email[EMAIL_SIZE];
+    snprintf(email, sizeof(email), "bien%d@x.vn", ++count);
+    int64_t user_id;
+    status_t status = register_user(username, email, password, &user_id);
+    run_sql(db_get(), "DELETE FROM users WHERE email LIKE 'bien%@x.vn'");
+    return status;
+}
+
+static void test_username_values(void) {
+    check_case("is_valid_username", "rỗng", register_with("", "matkhau1"), STATUS_INVALID_VALUE);
+    check_case("is_valid_username", "3 ký tự (dưới biên dưới)", register_with("abc", "matkhau1"), STATUS_INVALID_VALUE);
+    check_case("is_valid_username", "4 ký tự (biên dưới)", register_with("abcd", "matkhau1"), STATUS_OK);
+    check_case("is_valid_username", "32 ký tự (biên trên)", register_with(repeat('a', 32), "matkhau1"), STATUS_OK);
+    check_case("is_valid_username", "33 ký tự (trên biên trên)", register_with(repeat('a', 33), "matkhau1"), STATUS_INVALID_VALUE);
+    check_case("is_valid_username", "các ký tự biên 0 9 A Z a z", register_with("09AZaz", "matkhau1"), STATUS_OK);
+    const struct { const char *username, *description; } wrong[] = {
+        { "abc/", "ký tự / (ngay dưới '0')" }, { "abc:", "ký tự : (ngay trên '9')" }, { "abc@", "ký tự @ (ngay dưới 'A')" },
+        { "abc[", "ký tự [ (ngay trên 'Z')" }, { "abc`", "ký tự ` (ngay dưới 'a')" }, { "abc{", "ký tự { (ngay trên 'z')" },
+        { "abc d", "có dấu cách" }
+    };
+    for (size_t i = 0; i < sizeof(wrong) / sizeof(wrong[0]); i++) {
+        check_case("is_valid_username", wrong[i].description, register_with(wrong[i].username, "matkhau1"), STATUS_INVALID_VALUE);
+    }
+}
+
+static void test_password_values(void) {
+    check_case("check_new_password", "rỗng", register_with("abcd", ""), STATUS_WEAK_PASSWORD);
+    check_case("check_new_password", "7 ký tự (dưới biên dưới)", register_with("abcd", repeat('a', 7)), STATUS_WEAK_PASSWORD);
+    check_case("check_new_password", "8 ký tự (biên dưới)", register_with("abcd", repeat('a', 8)), STATUS_OK);
+    check_case("check_new_password", "128 ký tự (biên trên)", register_with("abcd", repeat('a', 128)), STATUS_OK);
+    check_case("check_new_password", "129 ký tự (trên biên trên)", register_with("abcd", repeat('a', 129)), STATUS_INVALID_VALUE);
+    check_case("is_printable_password", "byte 0x20, dấu cách (dưới biên dưới)", register_with("abcd", "matkhau "), STATUS_INVALID_VALUE);
+    check_case("is_printable_password", "byte 0x21 (biên dưới)", register_with("abcd", "matkhau!"), STATUS_OK);
+    check_case("is_printable_password", "byte 0x7E (biên trên)", register_with("abcd", "matkhau~"), STATUS_OK);
+    check_case("is_printable_password", "byte 0x7F (trên biên trên)", register_with("abcd", "matkhau\x7F"), STATUS_INVALID_VALUE);
+}
+
+static void test_email_values(void) {
+    check_case("auth_is_valid_email", "2 ký tự (dưới biên dưới)", auth_is_valid_email("a@"), false);
+    check_case("auth_is_valid_email", "3 ký tự, phần sau @ không có dấu chấm", auth_is_valid_email("a@b"), false);
+    check_case("auth_is_valid_email", "email ngắn nhất hợp lệ", auth_is_valid_email("a@b.c"), true);
+    check_case("auth_is_valid_email", "254 byte (biên trên)", auth_is_valid_email(email_of_length(254)), true);
+    check_case("auth_is_valid_email", "255 byte (trên biên trên)", auth_is_valid_email(email_of_length(255)), false);
+    check_case("auth_is_valid_email", "không có @", auth_is_valid_email("abc.vn"), false);
+    check_case("auth_is_valid_email", "không có gì trước @", auth_is_valid_email("@b.vn"), false);
+    check_case("auth_is_valid_email", "hai dấu @", auth_is_valid_email("a@b@c.vn"), false);
+    check_case("auth_is_valid_email", "dấu chấm ngay sau @", auth_is_valid_email("a@.vn"), false);
+    check_case("auth_is_valid_email", "không có gì sau dấu chấm", auth_is_valid_email("a@b."), false);
+    check_case("auth_is_valid_email", "có dấu cách", auth_is_valid_email("a b@c.vn"), false);
+}
+
+static void test_phone_values(void) {
+    check_case("auth_is_valid_phone", "rỗng (được phép)", auth_is_valid_phone(""), true);
+    check_case("auth_is_valid_phone", "1 chữ số", auth_is_valid_phone("0"), true);
+    check_case("auth_is_valid_phone", "19 chữ số (dưới biên trên)", auth_is_valid_phone(repeat('1', 19)), true);
+    check_case("auth_is_valid_phone", "20 chữ số (biên trên)", auth_is_valid_phone(repeat('1', 20)), true);
+    check_case("auth_is_valid_phone", "21 chữ số (trên biên trên)", auth_is_valid_phone(repeat('1', 21)), false);
+    check_case("auth_is_valid_phone", "chữ số 9 (biên trên của chữ số)", auth_is_valid_phone("9"), true);
+    check_case("auth_is_valid_phone", "ký tự / (ngay dưới '0')", auth_is_valid_phone("/"), false);
+    check_case("auth_is_valid_phone", "ký tự : (ngay trên '9')", auth_is_valid_phone(":"), false);
+    check_case("auth_is_valid_phone", "dấu + ở đầu", auth_is_valid_phone("+84912345678"), true);
+    check_case("auth_is_valid_phone", "dấu + ở giữa", auth_is_valid_phone("84+912"), false);
+    check_case("auth_is_valid_phone", "chỉ có dấu +", auth_is_valid_phone("+"), false);
+}
+
 int main(void) {
     unsetenv("SMTP_HOST");
     fixture_create(TEST_DB);
     if (db_init(TEST_DB) != 0) return 1;
+    test_username_values();
+    test_password_values();
+    test_email_values();
+    test_phone_values();
     int64_t user_id;
     test_verify_email(&user_id);
     test_request();
     test_reset();
     test_limits();
     test_profile_and_password(user_id);
-    if (failures > 0) return 1;
+    if (failures > 0 || case_failures > 0) return 1;
     printf("test_auth: OK\n");
     return 0;
 }

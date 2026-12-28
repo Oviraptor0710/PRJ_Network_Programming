@@ -34,8 +34,9 @@ make db                  # tạo build/flight.db (schema + chuyến bay mẫu 60
 make build/server        # server
 make build/client        # client dòng lệnh
 make build/client_gtk    # client GTK 3
-make test                # test đơn vị (chạy từ thư mục gốc)
+make test                # test đơn vị: chạy hết rồi mới tổng kết test nào sai (chạy từ thư mục gốc)
 make integration         # test tích hợp nhiều client, kèm bản ThreadSanitizer (cần sqlite3)
+make coverage            # test đơn vị kèm độ phủ, xuất báo cáo vào build/unit_test/ (cần python3, gcc 14 trở lên)
 make load                # test chịu tải: 64 đến 2000 client giả lập (cần python3, khoảng 5 phút)
 ```
 
@@ -52,6 +53,8 @@ make load ARGS="--scenario recovery --clients 1000"      # thời gian phục h�
 Mỗi lần chạy lưu hai file cùng tên trong `build/load_test/`: `result-<ngày>-<giờ>.md` là báo cáo như trên terminal, `.json` là số liệu đầy đủ từng giây. `make clean` xóa cả thư mục `build/`, nên hãy chép file cần giữ ra chỗ khác.
 
 Báo cáo có dòng **Chờ khóa ghi SQLite**: thời gian mỗi giao dịch ghi phải đợi đến lượt, và số lần đợi quá 5 giây nên bị lỗi. Số liệu này chỉ được đo trong bản `build/server_load`, `build/server` không ghi.
+
+Cách thiết kế test đơn vị, các giá trị biên và cách đo độ phủ: [docs/unit-test-plan.md](docs/unit-test-plan.md).
 
 Các kịch bản đo chính thức và ngưỡng đạt: [docs/load-test-plan.md](docs/load-test-plan.md).
 
