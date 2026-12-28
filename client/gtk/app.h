@@ -64,6 +64,7 @@ GtkWidget *svg_icon(const char *name, int size, const char *hex_color);
 void svg_icon_set(GtkImage *image, const char *name, int size, const char *hex_color);
 GtkWidget *icon_label(const char *icon_name, const char *text);   // biểu tượng rồi chữ
 GtkWidget *action_button(const char *text, const char *css_class, GCallback callback, gpointer data);
+GtkWidget *code_entry_new(void);                                  // ô nhập mã 6 chữ số gửi qua email
 // Nút quay lại có mũi tên trái; dùng trên nền sáng ("back-btn") hoặc trên ảnh bìa ("hero-btn")
 GtkWidget *back_button(const char *text, const char *css_class, GCallback back);
 // Hàng đầu của trang nền sáng: nút quay lại ở góc trên bên trái cửa sổ, trùng chỗ với nút của page_hero để mọi trang như nhau.

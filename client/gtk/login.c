@@ -4,6 +4,7 @@
 // ---------- Màn hình đăng nhập và đăng ký ----------
 
 static GtkWidget *new_user_entry, *new_email_entry, *new_phone_entry, *new_password_entry, *new_confirm_entry;
+static GtkWidget *new_code_entry, *send_new_code_button;
 static GtkWidget *reset_email_entry, *reset_code_entry, *reset_password_entry, *reset_confirm_entry;
 static GtkWidget *login_button, *register_button, *send_code_button, *reset_button;
 static GtkWidget *forms;                        // "login", "register" hoặc "forgot"
@@ -35,6 +36,7 @@ static void after_register(const cc_response_t *response, gpointer data) {
     (void)data;
     gtk_widget_set_sensitive(register_button, TRUE);
     if (report_login_error(response)) return;
+    gtk_entry_set_text(GTK_ENTRY(new_code_entry), "");
     // Đăng ký xong thì vào luôn, không bắt gõ lại mật khẩu
     gtk_entry_set_text(GTK_ENTRY(app.user_entry), entry_text(new_user_entry));
     show_toast("Đăng ký thành công", false);
@@ -46,9 +48,9 @@ static void after_register(const cc_response_t *response, gpointer data) {
 typedef void (*send_fn)(void);                  // gửi yêu cầu của biểu mẫu đang mở
 
 static GtkWidget *focus_before_connect;
+static send_fn send_after_connect;             // biểu mẫu đang chờ kết nối; mỗi lúc chỉ một, vì lock_forms khóa cả màn hình
 
 // Khóa biểu mẫu và ô địa chỉ trong lúc kết nối: nội dung vừa kiểm tra không bị sửa, và không bấm kết nối hai lần được
-static send_fn send_after_connect;             // biểu mẫu đang chờ kết nối; mỗi lúc chỉ một, vì lock_forms khóa cả màn hình
 static void lock_forms(bool is_locked) {
     if (is_locked) focus_before_connect = gtk_window_get_focus(GTK_WINDOW(app.window));
     gtk_widget_set_sensitive(forms, !is_locked);
@@ -101,16 +103,44 @@ static bool passwords_match(GtkWidget *password_entry, GtkWidget *confirm_entry)
     return false;
 }
 
+static void after_send_new_code(const cc_response_t *response, gpointer data) {
+    (void)data;
+    gtk_widget_set_sensitive(send_new_code_button, TRUE);
+    if (report_login_error(response)) return;
+    show_toast("Mã xác thực sẽ tới hộp thư trong ít phút. Mỗi phút chỉ gửi một mã.", false);
+    gtk_widget_grab_focus(new_code_entry);
+}
+
+static void send_new_code(void) {
+    gtk_widget_set_sensitive(send_new_code_button, FALSE);
+    request_async(after_send_new_code, NULL, "VERIFY_EMAIL", entry_text(new_email_entry), NULL);
+}
+
+static void on_send_new_code_clicked(GtkWidget *widget, gpointer data) {
+    (void)widget; (void)data;
+    if (entry_text(new_email_entry)[0] == '\0') {
+        show_toast("Hãy nhập email", true);
+        gtk_widget_grab_focus(new_email_entry);
+        return;
+    }
+    send_when_connected(send_new_code);
+}
+
 static void send_register(void) {
     gtk_widget_set_sensitive(register_button, FALSE);
     request_async(after_register, NULL, "REGISTER", entry_text(new_user_entry), entry_text(new_email_entry),
-                  entry_text(new_password_entry), entry_text(new_phone_entry), NULL);
+                  entry_text(new_password_entry), entry_text(new_phone_entry), entry_text(new_code_entry), NULL);
 }
 
 static void on_register_clicked(GtkWidget *widget, gpointer data) {
     (void)widget; (void)data;
     if (entry_text(new_user_entry)[0] == '\0' || entry_text(new_email_entry)[0] == '\0') {
         show_toast("Hãy nhập tên đăng nhập và email", true);
+        return;
+    }
+    if (entry_text(new_code_entry)[0] == '\0') {
+        show_toast("Hãy bấm Gửi mã tới email rồi nhập mã đã nhận", true);
+        gtk_widget_grab_focus(new_code_entry);
         return;
     }
     if (passwords_match(new_password_entry, new_confirm_entry)) send_when_connected(send_register);
@@ -232,9 +262,7 @@ static GtkWidget *build_forgot_form(void) {
     pack(form, field("Email đã đăng ký", reset_email_entry));
     send_code_button = action_button("Gửi mã tới email", "plain", G_CALLBACK(on_send_code_clicked), NULL);
     pack(form, send_code_button);
-    reset_code_entry = gtk_entry_new();
-    gtk_entry_set_max_length(GTK_ENTRY(reset_code_entry), 6);
-    gtk_entry_set_input_purpose(GTK_ENTRY(reset_code_entry), GTK_INPUT_PURPOSE_DIGITS);
+    reset_code_entry = code_entry_new();
     reset_password_entry = password_entry_new(G_CALLBACK(on_reset_clicked));
     reset_confirm_entry = password_entry_new(G_CALLBACK(on_reset_clicked));
     pack(form, field("Mã 6 chữ số trong email", reset_code_entry));
@@ -294,6 +322,11 @@ GtkWidget *build_login_page(void) {
     pack(signup, field("Số điện thoại (không bắt buộc)", new_phone_entry));
     pack(signup, field("Mật khẩu (ít nhất 8 ký tự)", new_password_entry));
     pack(signup, field("Nhập lại mật khẩu", new_confirm_entry));
+    send_new_code_button = action_button("Gửi mã tới email", "plain", G_CALLBACK(on_send_new_code_clicked), NULL);
+    pack(signup, send_new_code_button);
+    new_code_entry = code_entry_new();
+    g_signal_connect(new_code_entry, "activate", G_CALLBACK(on_register_clicked), NULL);
+    pack(signup, field("Mã 6 chữ số trong email", new_code_entry));
     register_button = action_button("Tạo tài khoản", "primary", G_CALLBACK(on_register_clicked), NULL);
     pack(signup, register_button);
     gtk_stack_add_titled(GTK_STACK(forms), signup, "register", "Đăng ký");
