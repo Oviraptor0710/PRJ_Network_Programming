@@ -189,7 +189,7 @@ static void print_help(void) {
          "  change_quote <số vé> <flight mới> <hạng> | change <số vé> <flight mới> <hạng> [ghế]\n"
          "  notifications [0|1]            1: chỉ tin chưa đọc (mặc định 1)\n"
          "  notify_read <notification id>\n"
-         "  admin_flight <flight id> <DELAY|RESCHEDULE|CANCEL> <giờ đi mới|-> <lý do>\n"
+         "  set_flight_status <flight id> <DELAY|RESCHEDULE|CANCEL> <giờ đi mới|-> <lý do>\n"
          "  sleep <giây>                   chờ (để nhận tin PUSH trong kịch bản)\n"
          "  help\n"
          "Mọi lệnh khác được gửi nguyên văn tới server (xem docs/protocol.md).");
