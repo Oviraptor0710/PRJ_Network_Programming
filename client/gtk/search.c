@@ -365,15 +365,22 @@ static GtkWidget *build_popular(void) {
     static const struct { const char *code, *css_class, *hint; } PLACES[] = {
         { "DAD", "dad", "Cầu Vàng, Bà Nà" }, { "PQC", "pqc", "Hoàng hôn trên biển" },
         { "SGN", "sgn", "Thành phố về đêm" }, { "HAN", "han", "Nhà hát Lớn" },
+        { "CXR", "cxr", "Thành phố bên bờ biển" }, { "DLI", "dli", "Hồ Xuân Hương" },
+        { "HUI", "hui", "Đại Nội" }, { "UIH", "uih", "Bãi biển Kỳ Co" },
     };
     popular = box_new(GTK_ORIENTATION_VERTICAL, 4, "padded");
     pack(popular, text_label("Điểm đến phổ biến", "h1"));
     pack(popular, text_label("Chọn một thành phố để xem chuyến bay theo ngày đang chọn", "muted"));
-    GtkWidget *row = box_new(GTK_ORIENTATION_HORIZONTAL, 16, NULL);
-    gtk_widget_set_margin_top(row, 12);
-    stack_when_narrow(row, false);
+    GtkWidget *row = NULL;         // bốn ảnh một hàng
     GtkWidget *pair = NULL;        // hai ảnh một nhóm: cửa sổ hẹp thì thành hai hàng, mỗi hàng hai ảnh
     for (size_t i = 0; i < G_N_ELEMENTS(PLACES); i++) {
+        if (i % 4 == 0) {
+            row = box_new(GTK_ORIENTATION_HORIZONTAL, 16, NULL);
+            gtk_box_set_homogeneous(GTK_BOX(row), TRUE);     // các cột thẳng nhau giữa hai hàng
+            gtk_widget_set_margin_top(row, 12);
+            stack_when_narrow(row, false);
+            pack(popular, row);
+        }
         GtkWidget *button = add_class(add_class(gtk_button_new(), "destination"), PLACES[i].css_class);
         gtk_widget_set_size_request(button, -1, 230);
         GtkWidget *texts = box_new(GTK_ORIENTATION_VERTICAL, 0, NULL);
@@ -389,7 +396,6 @@ static GtkWidget *build_popular(void) {
         }
         pack_fill(pair, button);
     }
-    pack(popular, row);
     return popular;
 }
 
