@@ -54,6 +54,8 @@ mkdir -p "$WORK"
 cat db/schema.sql db/seed.sql | sqlite3 "$WORK/flight.db" >/dev/null || { echo "tạo database lỗi"; exit 1; }
 
 export DB_PATH="$WORK/flight.db" LOG_FILE="$WORK/server.log" HTTP_PORT
+# Cổng SMTP đóng: thư không gửi được nhưng nằm trong email_outbox, mã xác thực đọc từ đó
+export SMTP_HOST=127.0.0.1 SMTP_PORT=1 SMTP_FROM=noreply@x.vn
 export VNPAY_TMN_CODE=$TMN VNPAY_HASH_SECRET=$SECRET VNPAY_RETURN_URL="http://localhost:$HTTP_PORT/vnpay/return"
 export VNPAY_REFUND_URL="http://127.0.0.1:1/refund" VNPAY_QUERY_URL="http://127.0.0.1:1/query"   # cổng đóng: lỗi mạng ngay
 export TSAN_OPTIONS="log_path=$WORK/tsan halt_on_error=0"
@@ -115,20 +117,31 @@ check "kết nối vẫn dùng được sau dòng lỗi" 'echo "$OUT" | grep -q 
 
 # ---------- 1. Tài khoản ----------
 echo "-- Tài khoản"
-OUT=$(printf 'REGISTER nguoi1 u1@x.vn matkhau123 -\nREGISTER nguoi1 khac@x.vn matkhau123 -\nREGISTER nguoi2 u2@x.vn matkhau123 -\nREGISTER quantri ad@x.vn matkhau123 -\nLOGIN nguoi1 saimatkhau\nquit\n' | oneshot)
+# email_code EMAIL: mã 6 chữ số trong thư mới nhất gửi tới email đó
+email_code() { db "SELECT substr(body, instr(body, 'email: ') + 7, 6) FROM email_outbox WHERE to_email='$1' ORDER BY id DESC LIMIT 1"; }
+OUT=$(printf 'REGISTER nguoi1 u1@x.vn matkhau123 - 000000\nVERIFY_EMAIL u1@x.vn\nVERIFY_EMAIL khac@x.vn\nVERIFY_EMAIL u2@x.vn\nVERIFY_EMAIL ad@x.vn\nVERIFY_EMAIL u8@x.vn\nquit\n' | oneshot)
+check "chưa xác thực email thì không đăng ký được (206)" 'echo "$OUT" | grep -q "^ERR 206"'
+check "mã xác thực được gửi tới từng email" '[ "$(db "SELECT COUNT(DISTINCT to_email) FROM email_outbox")" -eq 5 ]'
+OUT=$(printf 'REGISTER nguoi1 u1@x.vn matkhau123 - %s\nREGISTER nguoi1 khac@x.vn matkhau123 - %s\nREGISTER nguoi2 u2@x.vn matkhau123 - %s\nREGISTER quantri ad@x.vn matkhau123 - %s\nLOGIN nguoi1 saimatkhau\nquit\n' \
+    "$(email_code u1@x.vn)" "$(email_code khac@x.vn)" "$(email_code u2@x.vn)" "$(email_code ad@x.vn)" | oneshot)
 check "đăng ký thành công" 'echo "$OUT" | grep -q "^OK  100 OK : 1$"'
 check "đăng ký trùng bị từ chối (201)" 'echo "$OUT" | grep -q "^ERR 201"'
 check "sai mật khẩu bị từ chối (203)" 'echo "$OUT" | grep -q "^ERR 203"'
-check "quên mật khẩu khi chưa cấu hình SMTP (902)" 'printf "FORGOT_PASSWORD u1@x.vn\nquit\n" | oneshot | grep -q "^ERR 902"'
+check "email đã có tài khoản không xin được mã (202)" 'printf "VERIFY_EMAIL u1@x.vn\nquit\n" | oneshot | grep -q "^ERR 202"'
+# Đã xin mã ở trên chưa đầy 60 giây nên lệnh register không gửi thư mới, mã cũ vẫn dùng được
+check "register hỏi lại khi gõ nhầm mã" 'printf "register\nnguoi8\nu8@x.vn\n\nmatkhau123\nmatkhau123\nsaimaa\n%s\nLOGIN nguoi8 matkhau123\nquit\n" "$(email_code u8@x.vn)" | oneshot | grep -q "^OK  100 OK : .*nguoi8"'
+check "đổi email phải có mã (206)" 'printf "LOGIN nguoi8 matkhau123\nUPDATE_PROFILE moi8@x.vn||||||\nquit\n" | oneshot | grep -q "^ERR 206"'
+check "quên mật khẩu gửi mã tới email" 'printf "FORGOT_PASSWORD u1@x.vn\nquit\n" | oneshot | grep -q "^OK  100" && [ "$(db "SELECT COUNT(*) FROM email_outbox WHERE subject LIKE \"%mật khẩu%\"")" -eq 1 ]'
 check "đặt lại mật khẩu với mã sai (206)" 'printf "RESET_PASSWORD u1@x.vn 000000 matkhaumoi\nquit\n" | oneshot | grep -q "^ERR 206"'
 check "đăng ký hỏi mật khẩu hai lần" 'printf "register\nnguoi9\nu9@x.vn\n\nmatkhau123\nmatkhau124\nquit\n" | oneshot | grep -q "không giống nhau"'
 check "lệnh cần đăng nhập bị chặn trước khi LOGIN (305)" 'printf "BOOKINGS\nquit\n" | oneshot | grep -q "^ERR 305"'
 check "PROFILE, UPDATE_PROFILE, CHANGE_PASSWORD qua socket" '
-    OUT_P=$(printf "LOGIN nguoi1 matkhau123\nPROFILE\nUPDATE_PROFILE u1@x.vn|0911222333|MR|Nguyen Van Mot|2000-01-01|001204000111\nPROFILE\nCHANGE_PASSWORD matkhau123 matkhaumoi9\nLOGOUT\nLOGIN nguoi1 matkhaumoi9\nCHANGE_PASSWORD matkhaumoi9 matkhau123\nQUIT\n" | oneshot)
+    OUT_P=$(printf "LOGIN nguoi1 matkhau123\nPROFILE\nUPDATE_PROFILE u1@x.vn|0911222333|MR|Nguyen Van Mot|2000-01-01|001204000111|\nPROFILE\nCHANGE_PASSWORD matkhau123 matkhaumoi9\nLOGOUT\nLOGIN nguoi1 matkhaumoi9\nCHANGE_PASSWORD matkhaumoi9 matkhau123\nQUIT\n" | oneshot)
     echo "$OUT_P" | grep -q "0911222333 | MR | Nguyen Van Mot | 2000-01-01 | 001204000111" &&
     [ "$(echo "$OUT_P" | grep -c "^OK  100 OK")" -ge 8 ]
 '
 check "log server không chứa mật khẩu đổi và số giấy tờ hồ sơ" '! grep -qE "matkhaumoi9|001204000111" "$WORK/server.log"'
+check "log server che mã xác thực" '! grep "RECV REGISTER" "$WORK/server.log" | grep -qv "|\*\*\*$"'
 db "UPDATE users SET is_admin = 1 WHERE username = 'quantri'"
 
 # ---------- 2. Tìm kiếm và so sánh ----------
@@ -201,7 +214,7 @@ check "client online nhận PUSH TICKET ngay" 'until_match $BUYER "^<< PUSH TICK
 check "client online nhận PUSH ORDER PAID" 'until_match $BUYER "^<< PUSH ORDER: .*PAID" 5'
 check "chỉ một vé được cấp dù IPN lặp" '[ "$(db "SELECT COUNT(*) FROM tickets")" -eq 1 ]'
 check "ghế thành SOLD" '[ "$(db "SELECT COUNT(*) FROM seats WHERE status=\"SOLD\"")" -eq 1 ]'
-check "email vé nằm trong hàng đợi" '[ "$(db "SELECT COUNT(*) FROM email_outbox")" -eq 1 ]'
+check "email vé nằm trong hàng đợi" '[ "$(db "SELECT COUNT(*) FROM email_outbox WHERE subject NOT LIKE \"Mã %\"")" -eq 1 ]'
 
 # ---------- 5. Vé, hủy vé và hoàn tiền ----------
 echo "-- Quản lý vé"
