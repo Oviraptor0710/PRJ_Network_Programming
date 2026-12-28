@@ -213,25 +213,25 @@ static void test_listing(void) {
     check_int("BOOKINGS người lạ không có dòng", (long long)count, 0);
 
     ticket_info_t tickets[32];
-    check_status("TICKETS", booking_list_tickets(ME, "AAAAAA", tickets, 32, &count), STATUS_OK);
-    check_int("TICKETS số vé", (long long)count, 8);
-    check_status("TICKETS của người khác", booking_list_tickets(ME, "BBBBBB", tickets, 32, &count), STATUS_TICKET_NOT_FOUND);
-    check_status("TICKETS mã không có", booking_list_tickets(ME, "ZZZZZZ", tickets, 32, &count), STATUS_TICKET_NOT_FOUND);
+    check_status("LIST_TICKETS", booking_list_tickets(ME, "AAAAAA", tickets, 32, &count), STATUS_OK);
+    check_int("LIST_TICKETS số vé", (long long)count, 8);
+    check_status("LIST_TICKETS của người khác", booking_list_tickets(ME, "BBBBBB", tickets, 32, &count), STATUS_TICKET_NOT_FOUND);
+    check_status("LIST_TICKETS mã không có", booking_list_tickets(ME, "ZZZZZZ", tickets, 32, &count), STATUS_TICKET_NOT_FOUND);
 
     ticket_info_t ticket;
-    check_status("TICKET", booking_get_ticket(ME, "0000000000001", &ticket), STATUS_OK);
-    check_text("TICKET số vé", ticket.ticket_no, "0000000000001");
-    check_text("TICKET mã đặt chỗ", ticket.booking_code, "AAAAAA");
-    check_text("TICKET họ tên", ticket.full_name, "Nguyen Van An");
-    check_text("TICKET giấy tờ", ticket.identity_number, "079123456789");
-    check_text("TICKET hãng", ticket.airline_name, "Vietnam Airlines");
-    check_text("TICKET số hiệu", ticket.flight_number, "VN100");
-    check_text("TICKET ghế", ticket.seat_no, "1A");
-    check_text("TICKET hạng", ticket.seat_class, "ECONOMY");
-    check_text("TICKET trạng thái", ticket.status, "ISSUED");
-    check_int("TICKET giá", ticket.price, 1000000);
-    check_status("TICKET của người khác", booking_get_ticket(ME, "0000000000005", &ticket), STATUS_TICKET_NOT_FOUND);
-    check_status("TICKET không có", booking_get_ticket(ME, "9999999999999", &ticket), STATUS_TICKET_NOT_FOUND);
+    check_status("TICKET_DETAIL", booking_get_ticket(ME, "0000000000001", &ticket), STATUS_OK);
+    check_text("TICKET_DETAIL số vé", ticket.ticket_no, "0000000000001");
+    check_text("TICKET_DETAIL mã đặt chỗ", ticket.booking_code, "AAAAAA");
+    check_text("TICKET_DETAIL họ tên", ticket.full_name, "Nguyen Van An");
+    check_text("TICKET_DETAIL giấy tờ", ticket.identity_number, "079123456789");
+    check_text("TICKET_DETAIL hãng", ticket.airline_name, "Vietnam Airlines");
+    check_text("TICKET_DETAIL số hiệu", ticket.flight_number, "VN100");
+    check_text("TICKET_DETAIL ghế", ticket.seat_no, "1A");
+    check_text("TICKET_DETAIL hạng", ticket.seat_class, "ECONOMY");
+    check_text("TICKET_DETAIL trạng thái", ticket.status, "ISSUED");
+    check_int("TICKET_DETAIL giá", ticket.price, 1000000);
+    check_status("TICKET_DETAIL của người khác", booking_get_ticket(ME, "0000000000005", &ticket), STATUS_TICKET_NOT_FOUND);
+    check_status("TICKET_DETAIL không có", booking_get_ticket(ME, "9999999999999", &ticket), STATUS_TICKET_NOT_FOUND);
 }
 
 static void test_cancel_quote(void) {
@@ -263,13 +263,13 @@ static void test_cancel_quote(void) {
 
 static void test_cancel(void) {
     cancel_result_t result;
-    check_status("CANCEL còn 5 giờ phổ thông", booking_cancel(ME, "0000000000002", &result), STATUS_CANCEL_NOT_ALLOWED);
-    check_status("CANCEL vé người khác", booking_cancel(ME, "0000000000005", &result), STATUS_TICKET_NOT_FOUND);
+    check_status("CANCEL_TICKET còn 5 giờ phổ thông", booking_cancel(ME, "0000000000002", &result), STATUS_CANCEL_NOT_ALLOWED);
+    check_status("CANCEL_TICKET vé người khác", booking_cancel(ME, "0000000000005", &result), STATUS_TICKET_NOT_FOUND);
     char text[64];
     query_text("SELECT status FROM tickets WHERE ticket_no = '0000000000005'", text, sizeof(text));
     check_text("vé người khác vẫn ISSUED", text, "ISSUED");
 
-    check_status("CANCEL có tiền hoàn", booking_cancel(ME, "0000000000001", &result), STATUS_OK);
+    check_status("CANCEL_TICKET có tiền hoàn", booking_cancel(ME, "0000000000001", &result), STATUS_OK);
     check_text("trạng thái sau hủy", result.new_status, "CANCEL_REQUESTED");
     check_int("tiền hoàn", result.refund, 500000);
     query_text("SELECT status FROM tickets WHERE ticket_no = '0000000000001'", text, sizeof(text));
@@ -281,14 +281,14 @@ static void test_cancel(void) {
                                               "AND reason = 'USER_CANCEL' AND status = 'REQUESTED' AND payment_id = 1"), 1);
     check_int("chưa có thông báo REFUND khi VNPAY chưa trả lời",
               query_int("SELECT COUNT(*) FROM notifications WHERE user_id = 1 AND kind = 'REFUND'"), 0);
-    check_status("CANCEL lần hai", booking_cancel(ME, "0000000000001", &result), STATUS_TICKET_STATE_INVALID);
+    check_status("CANCEL_TICKET lần hai", booking_cancel(ME, "0000000000001", &result), STATUS_TICKET_STATE_INVALID);
     check_int("lần hai không thêm yêu cầu hoàn", query_int("SELECT COUNT(*) FROM refunds"), 1);
 
-    check_status("CANCEL hoàn 0 đồng", booking_cancel(ME, "0000000000007", &result), STATUS_OK);
+    check_status("CANCEL_TICKET hoàn 0 đồng", booking_cancel(ME, "0000000000007", &result), STATUS_OK);
     check_text("hoàn 0 thì REFUNDED", result.new_status, "REFUNDED");
     check_int("hoàn 0 không ghi yêu cầu hoàn", query_int("SELECT COUNT(*) FROM refunds"), 1);
 
-    check_status("CANCEL hãng hủy", booking_cancel(ME, "0000000000004", &result), STATUS_OK);
+    check_status("CANCEL_TICKET hãng hủy", booking_cancel(ME, "0000000000004", &result), STATUS_OK);
     check_int("hãng hủy hoàn đủ", result.refund, 800000);
     check_int("lý do AIRLINE_CHANGE", query_int("SELECT COUNT(*) FROM refunds WHERE reason = 'AIRLINE_CHANGE' AND fee = 0"), 1);
 
@@ -338,7 +338,7 @@ static void test_change(void) {
     change_result_t result;
 
     // Tổng > 0: giữ ghế, tạo đơn CHANGE chờ thanh toán
-    check_status("CHANGE phải trả tiền", booking_change(ME, "0000000000008", third_flight, "ECONOMY", "", &result), STATUS_OK);
+    check_status("CHANGE_TICKET phải trả tiền", booking_change(ME, "0000000000008", third_flight, "ECONOMY", "", &result), STATUS_OK);
     check_true("cần thanh toán", result.payment_required);
     check_int("số tiền đơn", result.amount, 550000);
     check_true("hạn giữ ghế ở tương lai", result.hold_expires_at > (long long)time(NULL));
@@ -372,7 +372,7 @@ static void test_change(void) {
     check_int("lỗi thì không tạo đơn", query_int("SELECT COUNT(*) FROM orders"), orders_before);
 
     // Tổng = 0: đổi ngay
-    check_status("CHANGE miễn phí", booking_change(ME, "0000000000003", third_flight, "BUSINESS", "B2", &result), STATUS_OK);
+    check_status("CHANGE_TICKET miễn phí", booking_change(ME, "0000000000003", third_flight, "BUSINESS", "B2", &result), STATUS_OK);
     check_true("không cần thanh toán", !result.payment_required);
     check_int("số vé mới 13 chữ số", (long long)strlen(result.new_ticket_no), 13);
     query_text("SELECT status FROM tickets WHERE ticket_no = '0000000000003'", text, sizeof(text));
@@ -412,18 +412,18 @@ static void test_airline_change(void) {
     check_int("tổng 0", quote.total, 0);
 
     change_result_t result;
-    check_status("CHANGE do hãng hủy", booking_change(ME, "0000000000010", third_flight, "ECONOMY", "", &result), STATUS_OK);
+    check_status("CHANGE_TICKET do hãng hủy", booking_change(ME, "0000000000010", third_flight, "ECONOMY", "", &result), STATUS_OK);
     check_true("đổi xong ngay", !result.payment_required);
 }
 
-static void test_booking_contact(void) {
-    check_status("BOOKING_CONTACT email sai", booking_update_contact(ME, "AAAAAA", "sai", "0912345678"), STATUS_INVALID_VALUE);
-    check_status("BOOKING_CONTACT điện thoại ngắn", booking_update_contact(ME, "AAAAAA", "moi@x.vn", "12345"), STATUS_INVALID_VALUE);
-    check_status("BOOKING_CONTACT mã sai độ dài", booking_update_contact(ME, "AAA", "moi@x.vn", "0912345678"), STATUS_INVALID_VALUE);
-    check_status("BOOKING_CONTACT đặt chỗ của người khác", booking_update_contact(ME, "BBBBBB", "moi@x.vn", "0912345678"), STATUS_TICKET_NOT_FOUND);
-    check_status("BOOKING_CONTACT không tồn tại", booking_update_contact(ME, "ZZZZZZ", "moi@x.vn", "0912345678"), STATUS_TICKET_NOT_FOUND);
+static void test_update_contact(void) {
+    check_status("UPDATE_CONTACT email sai", booking_update_contact(ME, "AAAAAA", "sai", "0912345678"), STATUS_INVALID_VALUE);
+    check_status("UPDATE_CONTACT điện thoại ngắn", booking_update_contact(ME, "AAAAAA", "moi@x.vn", "12345"), STATUS_INVALID_VALUE);
+    check_status("UPDATE_CONTACT mã sai độ dài", booking_update_contact(ME, "AAA", "moi@x.vn", "0912345678"), STATUS_INVALID_VALUE);
+    check_status("UPDATE_CONTACT đặt chỗ của người khác", booking_update_contact(ME, "BBBBBB", "moi@x.vn", "0912345678"), STATUS_TICKET_NOT_FOUND);
+    check_status("UPDATE_CONTACT không tồn tại", booking_update_contact(ME, "ZZZZZZ", "moi@x.vn", "0912345678"), STATUS_TICKET_NOT_FOUND);
 
-    check_status("BOOKING_CONTACT hợp lệ", booking_update_contact(ME, "AAAAAA", "lienhe@x.vn", "+84987654321"), STATUS_OK);
+    check_status("UPDATE_CONTACT hợp lệ", booking_update_contact(ME, "AAAAAA", "lienhe@x.vn", "+84987654321"), STATUS_OK);
 
     booking_summary_t bookings[8];
     size_t count = 0;
@@ -439,7 +439,7 @@ int main(void) {
         return 1;
     }
     test_listing();
-    test_booking_contact();
+    test_update_contact();
     test_cancel_quote();
     test_change_quote();
     test_cancel();

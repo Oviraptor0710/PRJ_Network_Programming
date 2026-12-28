@@ -79,7 +79,7 @@ Quy ước chung: mọi bảng có khóa chính `id` kiểu `INTEGER PRIMARY KEY
 | `is_admin` | `1` là quản trị viên, `0` là người thường | Đặt trực tiếp trong database sau khi đăng ký (lệnh ở README); mặc định `0` |
 | `created_at` | Lúc tạo tài khoản | Server |
 
-Hồ sơ trong `users` chỉ dùng để hiển thị và điền sẵn cho các lần đặt vé mới; sửa `users` **không** tự động thay đổi dữ liệu trong bảng `passengers` hoặc `bookings` của các đặt chỗ cũ. Muốn sửa thông tin liên hệ của một đặt chỗ đã tạo thì dùng lệnh `BOOKING_CONTACT`.
+Hồ sơ trong `users` chỉ dùng để hiển thị và điền sẵn cho các lần đặt vé mới; sửa `users` **không** tự động thay đổi dữ liệu trong bảng `passengers` hoặc `bookings` của các đặt chỗ cũ. Muốn sửa thông tin liên hệ của một đặt chỗ đã tạo thì dùng lệnh `UPDATE_CONTACT`.
 
 **`airlines`, `airports`**: danh mục có sẵn (dữ liệu mẫu, xem [sample-data.md](sample-data.md))
 
@@ -157,7 +157,7 @@ Hồ sơ trong `users` chỉ dùng để hiển thị và điền sẵn cho các
 
 | Cột | Ý nghĩa | Nguồn / ràng buộc |
 |---|---|---|
-| `id` | `order id` ở protocol.md | Database cấp khi `BOOK`, hoặc khi `CHANGE` phải trả thêm tiền |
+| `id` | `order id` ở protocol.md | Database cấp khi `BOOK`, hoặc khi `CHANGE_TICKET` phải trả thêm tiền |
 | `booking_id` | Đơn thuộc lần đặt nào | Khóa ngoại; một lần đặt có thể có nhiều đơn |
 | `kind` | `BOOKING` (đặt mới) hoặc `CHANGE` (đổi vé) | Server đặt theo lệnh tạo đơn |
 | `status` | `HOLD` (đang giữ ghế, chưa tạo link), `PENDING_PAYMENT` (đã tạo link thanh toán), `VERIFYING` (đang hỏi lại VNPAY kết quả), `PAID`, `FAILED`, `EXPIRED` | Mặc định `HOLD`; chuyển trạng thái theo [business-rules.md](business-rules.md) |
@@ -174,7 +174,7 @@ Hồ sơ trong `users` chỉ dùng để hiển thị và điền sẵn cho các
 | `seat_class` | Hạng đã chọn | Người dùng chọn |
 | `fare_price` | Giá vé chặng này **tại lúc đặt** | Chép từ `flight_fares.price`; giữ nguyên dù giá sau này đổi (mục 1) |
 | `change_fee` | Phí đổi vé, mặc định `0` | Server tính ở đơn `CHANGE` |
-| `replaces_ticket_id` | Vé cũ bị thay thế; `NULL` nếu không phải đơn `CHANGE` | Từ `CHANGE` |
+| `replaces_ticket_id` | Vé cũ bị thay thế; `NULL` nếu không phải đơn `CHANGE` | Từ `CHANGE_TICKET` |
 
 **`tickets`**: vé đã cấp, chỉ tạo khi đơn `PAID`
 
@@ -227,7 +227,7 @@ Hồ sơ trong `users` chỉ dùng để hiển thị và điền sẵn cho các
 | `message` | Nội dung hiện cho người dùng | Server soạn |
 | `flight_id`, `ticket_id` | Chuyến hoặc vé liên quan; `NULL` nếu không có | Khóa ngoại |
 | `created_at` | Lúc tạo | Server |
-| `read_at` | Lúc đọc; `NULL` nghĩa là chưa đọc | Đặt khi `NOTIFY_READ` |
+| `read_at` | Lúc đọc; `NULL` nghĩa là chưa đọc | Đặt khi `MARK_READ` |
 
 **`email_outbox`**: hàng đợi email, luồng nền gửi dần và gửi lại khi lỗi
 

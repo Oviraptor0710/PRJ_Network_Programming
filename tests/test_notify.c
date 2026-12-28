@@ -5,7 +5,7 @@
 #include "db.h"
 #include "notify.h"
 
-// Kiểm thử NOTIFICATIONS và NOTIFY_READ (docs/protocol.md mục 7.5) trên database thật tạo từ db/schema.sql.
+// Kiểm thử NOTIFICATIONS và MARK_READ (docs/protocol.md mục 7.5) trên database thật tạo từ db/schema.sql.
 // Chạy từ thư mục gốc của dự án: make test
 
 #define TEST_DB_PATH "build/test_notify.db"

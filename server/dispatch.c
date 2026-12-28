@@ -136,25 +136,25 @@ void dispatch_command(client_t *client, char *fields[], size_t field_count) {
     else if (strcmp(command, "BOOKINGS") == 0) {
         booking_handle_bookings(client, &request, field_count);
     }
-    else if (strcmp(command, "BOOKING_CONTACT") == 0) {
+    else if (strcmp(command, "UPDATE_CONTACT") == 0) {
         booking_handle_contact(client, &request, fields, field_count);
     }
-    else if (strcmp(command, "TICKETS") == 0) {
+    else if (strcmp(command, "LIST_TICKETS") == 0) {
         booking_handle_tickets(client, &request, fields, field_count);
     }
-    else if (strcmp(command, "TICKET") == 0) {
+    else if (strcmp(command, "TICKET_DETAIL") == 0) {
         booking_handle_ticket(client, &request, fields, field_count);
     }
     else if (strcmp(command, "CANCEL_QUOTE") == 0) {
         booking_handle_cancel_quote(client, &request, fields, field_count);
     }
-    else if (strcmp(command, "CANCEL") == 0) {
+    else if (strcmp(command, "CANCEL_TICKET") == 0) {
         booking_handle_cancel(client, &request, fields, field_count);
     }
     else if (strcmp(command, "CHANGE_QUOTE") == 0) {
         booking_handle_change_quote(client, &request, fields, field_count);
     }
-    else if (strcmp(command, "CHANGE") == 0) {
+    else if (strcmp(command, "CHANGE_TICKET") == 0) {
         booking_handle_change(client, &request, fields, field_count);
     }
     else if (strcmp(command, "PAY") == 0) {
@@ -166,7 +166,7 @@ void dispatch_command(client_t *client, char *fields[], size_t field_count) {
     else if (strcmp(command, "NOTIFICATIONS") == 0) {
         notify_handle_list(client, &request, fields, field_count);
     }
-    else if (strcmp(command, "NOTIFY_READ") == 0) {
+    else if (strcmp(command, "MARK_READ") == 0) {
         notify_handle_read(client, &request, fields, field_count);
     }
     else if (strcmp(command, "SET_FLIGHT_STATUS") == 0) {

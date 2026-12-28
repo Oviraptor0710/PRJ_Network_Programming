@@ -175,7 +175,7 @@ Kiểm thử thanh toán: test đơn vị và `tests/integration.sh` tự ký IP
 
 ## ADR-014. Đối tượng yêu cầu `request_t` truyền cho handler
 
-**Bối cảnh.** Phản hồi `RES|<id>|<code>|...` không mang tên lệnh, nhưng log phải che trường nhạy cảm theo lệnh (protocol.md mục 11): token ở `LOGIN`, link ở `PAY`, số giấy tờ ở `TICKET`. Cần cách để chỗ gửi phản hồi và chỗ ghi log biết phản hồi này thuộc lệnh nào.
+**Bối cảnh.** Phản hồi `RES|<id>|<code>|...` không mang tên lệnh, nhưng log phải che trường nhạy cảm theo lệnh (protocol.md mục 11): token ở `LOGIN`, link ở `PAY`, số giấy tờ ở `TICKET_DETAIL`. Cần cách để chỗ gửi phản hồi và chỗ ghi log biết phản hồi này thuộc lệnh nào.
 
 **Các phương án.**
 1. Lưu "tên lệnh đang xử lý" trong `client_t`. Gọn, nhưng là trạng thái ngầm: chỉ đúng khi mọi phản hồi gửi đồng bộ trong lúc xử lý đúng dòng đó, và quên cập nhật thì sai âm thầm.

@@ -30,7 +30,7 @@ static status_t ticket_status_code(status_t status) {
     return status == STATUS_NOT_FOUND ? STATUS_TICKET_NOT_FOUND : status;
 }
 
-// ---------- BOOKINGS, TICKETS, TICKET ----------
+// ---------- BOOKINGS, LIST_TICKETS, TICKET_DETAIL ----------
 
 status_t booking_list(int64_t user_id, booking_summary_t rows[], size_t max_rows, size_t *row_count) {
     sqlite3 *db = db_get();

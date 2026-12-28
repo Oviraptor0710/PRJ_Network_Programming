@@ -22,7 +22,7 @@ static notification_row_t notifications[MAX_NOTIFICATION_ROWS];
 static size_t notification_count;
 static notify_filter_t active_filter = NOTIFY_FILTER_ALL;
 static int notifications_serial;
-static int mark_all_pending;       // số lệnh NOTIFY_READ còn đang chạy khi bấm "Đánh dấu tất cả đã đọc"
+static int mark_all_pending;       // số lệnh MARK_READ còn đang chạy khi bấm "Đánh dấu tất cả đã đọc"
 
 static void render_notifications(void);
 
@@ -91,7 +91,7 @@ static void mark_read_done(const cc_response_t *response, gpointer data) {
 static void on_mark_read_clicked(GtkWidget *button, gpointer data) {
     (void)data;
     gtk_widget_set_sensitive(button, FALSE);
-    request_async(mark_read_done, NULL, "NOTIFY_READ", (const char *)g_object_get_data(G_OBJECT(button), "id"), NULL);
+    request_async(mark_read_done, NULL, "MARK_READ", (const char *)g_object_get_data(G_OBJECT(button), "id"), NULL);
 }
 
 static void on_open_booking_clicked(GtkWidget *button, gpointer data) {
@@ -99,7 +99,7 @@ static void on_open_booking_clicked(GtkWidget *button, gpointer data) {
     const char *code = g_object_get_data(G_OBJECT(button), "code");
     const char *unread_id = g_object_get_data(G_OBJECT(button), "unread_id");
     if (unread_id != NULL && unread_id[0] != '\0') {
-        request_async(mark_read_done, NULL, "NOTIFY_READ", unread_id, NULL);
+        request_async(mark_read_done, NULL, "MARK_READ", unread_id, NULL);
     }
     if (code != NULL) select_booking(code);
 }
@@ -121,7 +121,7 @@ static void on_mark_all_clicked(GtkButton *button, gpointer data) {
         if (!notifications[i].is_unread) continue;
         queued++;
         mark_all_pending++;
-        request_async(mark_all_item_done, NULL, "NOTIFY_READ", notifications[i].id, NULL);
+        request_async(mark_all_item_done, NULL, "MARK_READ", notifications[i].id, NULL);
     }
     if (queued > 0) gtk_widget_set_sensitive(mark_all_button, FALSE);
 }

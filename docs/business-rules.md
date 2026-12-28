@@ -39,7 +39,7 @@ Hầu hết các lệnh (trừ đăng ký, đăng nhập, đặt lại mật kh�
 
 #### Thông tin phải nhập
 
-- **Liên hệ (một lần cho cả đặt chỗ)**: email và số điện thoại (**đều bắt buộc**). Client điền sẵn theo tài khoản, người đặt hộ sửa lại được. Email không cần trùng email đăng ký và không xác thực bằng mã: ghế chỉ được giữ 15 phút, và vé luôn xem lại được trong tài khoản. Sau khi đã đặt chỗ, chủ tài khoản vẫn có thể cập nhật lại email và số điện thoại liên hệ của đặt chỗ đó qua `BOOKING_CONTACT` (áp dụng cho các email vé/thông báo gửi sau đó).
+- **Liên hệ (một lần cho cả đặt chỗ)**: email và số điện thoại (**đều bắt buộc**). Client điền sẵn theo tài khoản, người đặt hộ sửa lại được. Email không cần trùng email đăng ký và không xác thực bằng mã: ghế chỉ được giữ 15 phút, và vé luôn xem lại được trong tài khoản. Sau khi đã đặt chỗ, chủ tài khoản vẫn có thể cập nhật lại email và số điện thoại liên hệ của đặt chỗ đó qua `UPDATE_CONTACT` (áp dụng cho các email vé/thông báo gửi sau đó).
 - **Mỗi hành khách**: danh xưng, họ tên, ngày sinh, số căn cước hoặc hộ chiếu. Tất cả đều bắt buộc.
 
 ### 3.2. Giữ ghế

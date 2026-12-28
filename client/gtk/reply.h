@@ -109,7 +109,7 @@ typedef struct {
 } booking_row_t;
 void booking_from_row(const cc_response_t *response, size_t row, booking_row_t *booking);
 
-// TICKETS
+// LIST_TICKETS
 typedef struct {
     char number[24];
     char passenger[FULL_NAME_SIZE];
@@ -123,7 +123,7 @@ typedef struct {
 } ticket_row_t;
 void ticket_from_row(const cc_response_t *response, size_t row, ticket_row_t *ticket);
 
-// TICKET
+// TICKET_DETAIL
 typedef struct {
     char number[24];
     char booking_code[16];
@@ -146,7 +146,7 @@ typedef struct {
 } cancel_quote_t;
 void cancel_quote_from_reply(const cc_response_t *response, cancel_quote_t *quote);
 
-// CANCEL
+// CANCEL_TICKET
 typedef struct {
     bool is_refund_pending;        // đã gửi yêu cầu hoàn tiền sang VNPAY, chưa có kết quả
     char refund[AMOUNT_TEXT_SIZE];
@@ -159,7 +159,7 @@ typedef struct {
 } change_quote_t;
 void change_quote_from_reply(const cc_response_t *response, change_quote_t *quote);
 
-// CHANGE: mã đơn phải trả để đổi xong (trỏ vào response), hoặc NULL nếu vé mới đã được cấp ngay
+// CHANGE_TICKET: mã đơn phải trả để đổi xong (trỏ vào response), hoặc NULL nếu vé mới đã được cấp ngay
 const char *change_order_id(const cc_response_t *response);
 
 // ---------- Thông báo ----------

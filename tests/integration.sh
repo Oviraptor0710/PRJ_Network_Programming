@@ -189,9 +189,9 @@ say $LOSER "PAY $ORDER"
 check "không trả được đơn của người khác (223)" 'until_match $LOSER "^ERR 223" 5'
 check "đơn vẫn HOLD" '[ "$(db "SELECT status FROM orders WHERE id=$ORDER")" = HOLD ]'
 BOOKING=$(db "SELECT b.code FROM bookings b JOIN orders o ON o.booking_id=b.id WHERE o.id=$ORDER")
-say $LOSER "BOOKING_CONTACT $BOOKING hack@x.vn 0999888777"
+say $LOSER "UPDATE_CONTACT $BOOKING hack@x.vn 0999888777"
 check "không sửa được liên hệ đặt chỗ của người khác (240)" 'until_match $LOSER "^ERR 240" 5'
-say $BUYER "BOOKING_CONTACT $BOOKING buyer.new@x.vn 0988777666"
+say $BUYER "UPDATE_CONTACT $BOOKING buyer.new@x.vn 0988777666"
 check "chủ đặt chỗ cập nhật liên hệ thành công" 'until_match $BUYER "^OK  100 OK$" 5 && [ "$(db "SELECT contact_email || \"|\" || contact_phone FROM bookings WHERE code=\"$BOOKING\"")" = "buyer.new@x.vn|0988777666" ]'
 say $BUYER "PAY $ORDER"
 check "PAY trả link VNPAY có chữ ký" 'until_match $BUYER "vnp_TxnRef=.*vnp_SecureHash=" 5'
@@ -219,16 +219,16 @@ check "email vé nằm trong hàng đợi" '[ "$(db "SELECT COUNT(*) FROM email_
 # ---------- 5. Vé, hủy vé và hoàn tiền ----------
 echo "-- Quản lý vé"
 TICKET=$(db "SELECT ticket_no FROM tickets LIMIT 1")
-say $BUYER "TICKETS $BOOKING"
+say $BUYER "LIST_TICKETS $BOOKING"
 until_match $BUYER "$TICKET" 5
-check "TICKETS liệt kê vé ISSUED" 'grep -q "$TICKET.*ISSUED" "$WORK/$BUYER.out"'
+check "LIST_TICKETS liệt kê vé ISSUED" 'grep -q "$TICKET.*ISSUED" "$WORK/$BUYER.out"'
 say $BUYER "EXPORT $TICKET $WORK/ve.html"
 until_match $BUYER "Đã ghi vé ra" 5
 check "xuất vé ra HTML có số vé" 'grep -q "$TICKET" "$WORK/ve.html"'
 say $BUYER "CANCEL_QUOTE $TICKET"
 until_match $BUYER "^OK  100 OK : 500000" 5
 check "báo giá hủy: phí 500.000 đ" 'grep -q "^OK  100 OK : 500000" "$WORK/$BUYER.out"'
-say $BUYER "CANCEL $TICKET"
+say $BUYER "CANCEL_TICKET $TICKET"
 check "hủy vé: CANCEL_REQUESTED" 'until_match $BUYER "^OK  100 OK : CANCEL_REQUESTED" 5'
 check "ghế được nhả ngay" '[ "$(db "SELECT COUNT(*) FROM seats WHERE status=\"SOLD\"")" -eq 0 ]'
 sleep 7   # việc nền hoàn tiền chạy mỗi 5 giây; VNPAY (cổng đóng) lỗi mạng nên yêu cầu ở lại hàng đợi

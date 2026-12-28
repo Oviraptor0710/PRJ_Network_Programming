@@ -262,11 +262,11 @@ Nhiều trường xuất hiện ở nhiều lệnh. Bảng này nói mỗi trư�
 | `<id>` (`request id`) | Số nguyên đánh dấu một yêu cầu | **Client** tự tạo: bắt đầu từ 1, tăng 1 sau mỗi yêu cầu (mục 5.3). Server chép nguyên vào phản hồi (`RES`, `ROW`); chỉ dùng `0` khi không đọc được request id của yêu cầu (mục 4). Tin `PUSH` không có | Khớp phản hồi với đúng yêu cầu, nhất là khi gửi nhiều yêu cầu liền nhau. Không lưu vào database, không có nghĩa nghiệp vụ, chỉ có giá trị trong một kết nối |
 | `user id` | Số định danh người dùng | **Server** cấp khi `REGISTER` (khóa chính bảng `users`); client nhận trong phản hồi `REGISTER` và `LOGIN` | Client biết mình là ai; các lệnh sau không gửi lại vì server đã gắn kết nối với người dùng (mục 5.2) |
 | `token` | Chuỗi bí mật 32 ký tự hex đại diện một phiên đăng nhập | **Server** sinh ngẫu nhiên ở `LOGIN`/`RESUME` (mục 5.2) | Chỉ để gửi lại cho `RESUME` sau khi rớt mạng; không gắn vào các lệnh khác; không ghi vào log |
-| `flight id` | Số định danh một chuyến bay cụ thể (một giờ bay của một số hiệu), khác với số hiệu `VN213` vốn lặp lại hằng ngày | **Server**, khóa chính bảng `flights`. Client lấy từ cột `flight id` của `ROW` trong `SEARCH` | Chọn chuyến cho `SEATMAP`, `BOOK`, `CHANGE_QUOTE`, `CHANGE`, `SET_FLIGHT_STATUS` |
-| `mã đặt chỗ` | Mã 6 ký tự cho cả một lần đặt (có thể nhiều hành khách, khứ hồi), người dùng đọc và nhớ được, ví dụ `K7Q2MX` | **Server** sinh ngẫu nhiên khi `BOOK` thành công, dùng bảng chữ bỏ `I`, `O`, `0`, `1` để khỏi nhầm; trùng thì sinh lại. Client nhận trong phản hồi `BOOK` hoặc `BOOKINGS` | Xem các vé của lần đặt đó (`TICKETS`) |
-| `order id` | Số định danh một **đơn thanh toán** (đặt mới `BOOKING` hoặc đổi vé `CHANGE`) | **Server** tạo khi `BOOK`, hoặc khi `CHANGE` phải trả thêm tiền (phản hồi `PAYMENT_REQUIRED`) | `PAY` để lấy link thanh toán, `ORDER` để hỏi trạng thái. Một mã đặt chỗ có thể có nhiều đơn (đặt, rồi đổi vé) |
-| `số vé` | Số 13 chữ số của **một vé**: một hành khách trên một chặng | **Server** cấp khi đơn được thanh toán xong (vé thành `ISSUED`); chưa thanh toán thì chưa có. Client lấy từ `TICKETS` | `TICKET`, `CANCEL_QUOTE`, `CANCEL`, `CHANGE_QUOTE`, `CHANGE` |
-| `notification id` | Số định danh một thông báo | **Server** tạo khi lưu thông báo; client lấy từ `NOTIFICATIONS` hoặc từ tin `PUSH` | `NOTIFY_READ` để đánh dấu đã đọc |
+| `flight id` | Số định danh một chuyến bay cụ thể (một giờ bay của một số hiệu), khác với số hiệu `VN213` vốn lặp lại hằng ngày | **Server**, khóa chính bảng `flights`. Client lấy từ cột `flight id` của `ROW` trong `SEARCH` | Chọn chuyến cho `SEATMAP`, `BOOK`, `CHANGE_QUOTE`, `CHANGE_TICKET`, `SET_FLIGHT_STATUS` |
+| `mã đặt chỗ` | Mã 6 ký tự cho cả một lần đặt (có thể nhiều hành khách, khứ hồi), người dùng đọc và nhớ được, ví dụ `K7Q2MX` | **Server** sinh ngẫu nhiên khi `BOOK` thành công, dùng bảng chữ bỏ `I`, `O`, `0`, `1` để khỏi nhầm; trùng thì sinh lại. Client nhận trong phản hồi `BOOK` hoặc `BOOKINGS` | Xem các vé của lần đặt đó (`LIST_TICKETS`) |
+| `order id` | Số định danh một **đơn thanh toán** (đặt mới `BOOKING` hoặc đổi vé `CHANGE`) | **Server** tạo khi `BOOK`, hoặc khi `CHANGE_TICKET` phải trả thêm tiền (phản hồi `PAYMENT_REQUIRED`) | `PAY` để lấy link thanh toán, `ORDER` để hỏi trạng thái. Một mã đặt chỗ có thể có nhiều đơn (đặt, rồi đổi vé) |
+| `số vé` | Số 13 chữ số của **một vé**: một hành khách trên một chặng | **Server** cấp khi đơn được thanh toán xong (vé thành `ISSUED`); chưa thanh toán thì chưa có. Client lấy từ `LIST_TICKETS` | `TICKET_DETAIL`, `CANCEL_QUOTE`, `CANCEL_TICKET`, `CHANGE_QUOTE`, `CHANGE_TICKET` |
+| `notification id` | Số định danh một thông báo | **Server** tạo khi lưu thông báo; client lấy từ `NOTIFICATIONS` hoặc từ tin `PUSH` | `MARK_READ` để đánh dấu đã đọc |
 | `username`, `email`, `password`, `phone` | Thông tin tài khoản | **Người dùng nhập** | Đăng ký, đăng nhập. Mật khẩu chỉ đi trên đường truyền ở `REGISTER`/`LOGIN`/`RESET_PASSWORD`, server băm trước khi lưu, bị che khi ghi log (mục 11) |
 | `from`, `to`, `mã hãng` | Mã sân bay (3 chữ, `HAN`), mã hãng (2 chữ, `VN`) theo IATA | **Người dùng chọn** từ danh mục có sẵn trong database (`airports`, `airlines`) | Điều kiện tìm kiếm; cũng có trong kết quả |
 | `hạng` | Hạng ghế `ECONOMY` hoặc `BUSINESS` | **Người dùng chọn** | Giá, số ghế, quy tắc hủy và đổi đều phụ thuộc hạng |
@@ -403,26 +403,26 @@ RES|<id>|100|OK|<order id>|<BOOKING/CHANGE>|<trạng thái>|<số tiền>|<hạn
 | Lệnh | Phản hồi thành công |
 |---|---|
 | `BOOKINGS\|<id>` | `101`, mỗi `ROW`: `<mã đặt chỗ>\|<ONE_WAY/ROUND_TRIP>\|<ngày tạo>\|<from>\|<to>\|<giờ đi chặng đầu>\|<trạng thái đơn gần nhất>\|[order id chờ trả]\|[số tiền]\|[hạn giữ ghế]\|<email liên hệ>\|[điện thoại liên hệ]\|<số vé>\|<số vé đã hủy>` |
-| `BOOKING_CONTACT\|<id>\|<mã đặt chỗ>\|<email liên hệ>\|<điện thoại liên hệ>` | `100\|OK` |
-| `TICKETS\|<id>\|<mã đặt chỗ>` | `101`, mỗi `ROW`: `<số vé>\|<họ tên>\|<số hiệu chuyến>\|<from>\|<to>\|<giờ đi>\|<ghế>\|<hạng>\|<trạng thái vé>\|<giá>` |
-| `TICKET\|<id>\|<số vé>` | `100\|OK\|<số vé>\|<mã đặt chỗ>\|<họ tên>\|<số giấy tờ>\|<tên hãng>\|<số hiệu>\|<from>\|<to>\|<giờ đi>\|<giờ đến>\|<ghế>\|<hạng>\|<giá>\|<trạng thái>\|<giờ cấp>`. Đủ thông tin để in vé |
+| `UPDATE_CONTACT\|<id>\|<mã đặt chỗ>\|<email liên hệ>\|<điện thoại liên hệ>` | `100\|OK` |
+| `LIST_TICKETS\|<id>\|<mã đặt chỗ>` | `101`, mỗi `ROW`: `<số vé>\|<họ tên>\|<số hiệu chuyến>\|<from>\|<to>\|<giờ đi>\|<ghế>\|<hạng>\|<trạng thái vé>\|<giá>` |
+| `TICKET_DETAIL\|<id>\|<số vé>` | `100\|OK\|<số vé>\|<mã đặt chỗ>\|<họ tên>\|<số giấy tờ>\|<tên hãng>\|<số hiệu>\|<from>\|<to>\|<giờ đi>\|<giờ đến>\|<ghế>\|<hạng>\|<giá>\|<trạng thái>\|<giờ cấp>`. Đủ thông tin để in vé |
 | `CANCEL_QUOTE\|<id>\|<số vé>` | `100\|OK\|<phí hoàn>\|<số tiền được hoàn>`. Chỉ báo giá, không đổi gì |
-| `CANCEL\|<id>\|<số vé>` | `100\|OK\|<trạng thái vé mới>\|<số tiền hoàn>` |
+| `CANCEL_TICKET\|<id>\|<số vé>` | `100\|OK\|<trạng thái vé mới>\|<số tiền hoàn>` |
 | `CHANGE_QUOTE\|<id>\|<số vé>\|<flight id mới>\|<hạng mới>` | `100\|OK\|<phí đổi>\|<chênh lệch>\|<tổng phải trả>` |
-| `CHANGE\|<id>\|<số vé>\|<flight id mới>\|<hạng mới>\|[ghế]` | Tổng = 0: `100\|DONE\|<số vé mới>`. Tổng > 0: `100\|PAYMENT_REQUIRED\|<order id>\|<số tiền>\|<hạn giữ ghế>`, sau đó client gọi `PAY` |
+| `CHANGE_TICKET\|<id>\|<số vé>\|<flight id mới>\|<hạng mới>\|[ghế]` | Tổng = 0: `100\|DONE\|<số vé mới>`. Tổng > 0: `100\|PAYMENT_REQUIRED\|<order id>\|<số tiền>\|<hạn giữ ghế>`, sau đó client gọi `PAY` |
 
 Tất cả lệnh ở mục 7.4 cần phiên AUTHENTICATED và chỉ làm việc với vé, đặt chỗ của chính người đăng nhập (vé của người khác nhận `240`). Số tiền tính theo [business-rules.md](business-rules.md) mục 4; đơn vị tiền xem mục 9.
 
-- **`BOOKINGS`**: danh sách các đặt chỗ của người dùng. Mỗi dòng là một `mã đặt chỗ`; `from`, `to`, `giờ đi` lấy từ chặng đầu. Muốn xem vé của đặt chỗ nào thì gửi tiếp `TICKETS`. Ba trường `order id chờ trả`, `số tiền`, `hạn giữ ghế` là đơn đang `HOLD` hoặc `PENDING_PAYMENT` và còn hạn của đặt chỗ đó (đặt mới hoặc đổi vé), để client cho thanh toán lại mà người dùng không phải nhớ mã đơn; không có đơn chờ trả thì cả ba rỗng. Có nhiều đơn chờ thì trả đơn hết hạn sớm nhất. Tiếp theo là `email liên hệ` và `điện thoại liên hệ` hiện tại của đặt chỗ. `số vé` là số vé đã cấp, không tính vé cũ đã đổi sang vé khác (`0` khi chưa thanh toán); `số vé đã hủy` bằng `số vé` nghĩa là cả đặt chỗ đã hủy.
-- **`BOOKING_CONTACT`**: cập nhật `email liên hệ` và `điện thoại liên hệ` của một đặt chỗ đã tạo. Cả hai trường đều **bắt buộc**, kiểm tra cùng quy tắc với lệnh `BOOK` (`email` đúng dạng; `điện thoại` 8–20 ký tự, chữ số, có thể bắt đầu bằng `+`). Chỉ chủ sở hữu đặt chỗ mới sửa được; mã đặt chỗ không tồn tại hoặc của người khác nhận `240`, sai định dạng nhận `200`. Thay đổi áp dụng cho các email vé và thông báo gửi về sau cho đặt chỗ đó.
-- **`TICKETS`**: danh sách vé thuộc một đặt chỗ, mỗi dòng một vé (một hành khách trên một chặng; khứ hồi có hai vé cho mỗi người). Đây là dạng tóm tắt để hiện danh sách.
-- **`TICKET`**: chi tiết một vé, đủ để in vé điện tử. `giờ cấp` là lúc đơn được thanh toán xong và vé chuyển sang `ISSUED`. Lỗi: `240`.
-- **`CANCEL_QUOTE`**: hỏi trước "nếu hủy vé này thì sao" mà **không** đổi gì. Trả `phí hoàn` (0 khi hãng hủy hoặc trễ chuyến) và `số tiền được hoàn` = giá vé − phí, tối thiểu 0. Client nên hiện cho người dùng xác nhận trước khi gửi `CANCEL`. Lỗi: `240`, `241` (quá hạn hủy, hoặc vé phổ thông còn dưới 24 giờ), `245` (vé không còn `ISSUED`).
-- **`CANCEL`**: hủy vé thật, với con số đúng như `CANCEL_QUOTE` tại thời điểm gọi (có thể khác nếu đã qua mốc 24 giờ). Ghế được nhả ngay. `trạng thái vé mới` là `CANCEL_REQUESTED` khi cần hoàn tiền qua VNPAY, hoặc `REFUNDED` khi số tiền hoàn bằng 0. Kết quả hoàn tiền thật đến sau bằng `PUSH|REFUND`. Lỗi như `CANCEL_QUOTE`, thêm `225` khi vé đang có một đơn đổi chờ thanh toán.
+- **`BOOKINGS`**: danh sách các đặt chỗ của người dùng. Mỗi dòng là một `mã đặt chỗ`; `from`, `to`, `giờ đi` lấy từ chặng đầu. Muốn xem vé của đặt chỗ nào thì gửi tiếp `LIST_TICKETS`. Ba trường `order id chờ trả`, `số tiền`, `hạn giữ ghế` là đơn đang `HOLD` hoặc `PENDING_PAYMENT` và còn hạn của đặt chỗ đó (đặt mới hoặc đổi vé), để client cho thanh toán lại mà người dùng không phải nhớ mã đơn; không có đơn chờ trả thì cả ba rỗng. Có nhiều đơn chờ thì trả đơn hết hạn sớm nhất. Tiếp theo là `email liên hệ` và `điện thoại liên hệ` hiện tại của đặt chỗ. `số vé` là số vé đã cấp, không tính vé cũ đã đổi sang vé khác (`0` khi chưa thanh toán); `số vé đã hủy` bằng `số vé` nghĩa là cả đặt chỗ đã hủy.
+- **`UPDATE_CONTACT`**: cập nhật `email liên hệ` và `điện thoại liên hệ` của một đặt chỗ đã tạo. Cả hai trường đều **bắt buộc**, kiểm tra cùng quy tắc với lệnh `BOOK` (`email` đúng dạng; `điện thoại` 8–20 ký tự, chữ số, có thể bắt đầu bằng `+`). Chỉ chủ sở hữu đặt chỗ mới sửa được; mã đặt chỗ không tồn tại hoặc của người khác nhận `240`, sai định dạng nhận `200`. Thay đổi áp dụng cho các email vé và thông báo gửi về sau cho đặt chỗ đó.
+- **`LIST_TICKETS`**: danh sách vé thuộc một đặt chỗ, mỗi dòng một vé (một hành khách trên một chặng; khứ hồi có hai vé cho mỗi người). Đây là dạng tóm tắt để hiện danh sách.
+- **`TICKET_DETAIL`**: chi tiết một vé, đủ để in vé điện tử. `giờ cấp` là lúc đơn được thanh toán xong và vé chuyển sang `ISSUED`. Lỗi: `240`.
+- **`CANCEL_QUOTE`**: hỏi trước "nếu hủy vé này thì sao" mà **không** đổi gì. Trả `phí hoàn` (0 khi hãng hủy hoặc trễ chuyến) và `số tiền được hoàn` = giá vé − phí, tối thiểu 0. Client nên hiện cho người dùng xác nhận trước khi gửi `CANCEL_TICKET`. Lỗi: `240`, `241` (quá hạn hủy, hoặc vé phổ thông còn dưới 24 giờ), `245` (vé không còn `ISSUED`).
+- **`CANCEL_TICKET`**: hủy vé thật, với con số đúng như `CANCEL_QUOTE` tại thời điểm gọi (có thể khác nếu đã qua mốc 24 giờ). Ghế được nhả ngay. `trạng thái vé mới` là `CANCEL_REQUESTED` khi cần hoàn tiền qua VNPAY, hoặc `REFUNDED` khi số tiền hoàn bằng 0. Kết quả hoàn tiền thật đến sau bằng `PUSH|REFUND`. Lỗi như `CANCEL_QUOTE`, thêm `225` khi vé đang có một đơn đổi chờ thanh toán.
 - **`CHANGE_QUOTE`**: hỏi trước việc đổi sang chuyến `flight id mới` và `hạng mới`, không đổi gì. `phí đổi` là phí cố định theo hạng; `chênh lệch` là max(0, giá mới − giá cũ), không bao giờ âm vì giá thấp hơn không được hoàn; `tổng phải trả` = phí đổi + chênh lệch. Lỗi: `243` khác tuyến, `244` hạng thấp hơn, `242` quá hạn đổi, `220`/`221` hết ghế, `211` chuyến mới không đặt được, `210` không có chuyến mới, `200` đổi sang đúng chuyến và hạng đang có.
-- **`CHANGE`**: đổi vé thật. `ghế` rỗng thì server chọn ghế trống đầu tiên. Khi tổng phải trả bằng 0 thì đổi ngay (`DONE`, vé cũ thành `EXCHANGED`, vé mới `ISSUED`). Khi lớn hơn 0 thì server giữ ghế mới và tạo đơn `CHANGE` (`PAYMENT_REQUIRED`); client gọi `PAY` với `order id` đó. Nếu đơn hết hạn hoặc thất bại thì vé cũ giữ nguyên. Lỗi thêm: `220` ghế chọn đã có người giữ, `222` đã có 2 đơn chờ thanh toán, `225` vé đã có một đơn đổi chờ thanh toán.
+- **`CHANGE_TICKET`**: đổi vé thật. `ghế` rỗng thì server chọn ghế trống đầu tiên. Khi tổng phải trả bằng 0 thì đổi ngay (`DONE`, vé cũ thành `EXCHANGED`, vé mới `ISSUED`). Khi lớn hơn 0 thì server giữ ghế mới và tạo đơn `CHANGE` (`PAYMENT_REQUIRED`); client gọi `PAY` với `order id` đó. Nếu đơn hết hạn hoặc thất bại thì vé cũ giữ nguyên. Lỗi thêm: `220` ghế chọn đã có người giữ, `222` đã có 2 đơn chờ thanh toán, `225` vé đã có một đơn đổi chờ thanh toán.
 
-Hủy vé có thể kéo theo gọi API hoàn tiền của VNPAY, việc này chậm. Server trả lời `CANCEL` **ngay sau khi** ghi trạng thái `CANCEL_REQUESTED` vào database; luồng nền gọi VNPAY sau đó (mỗi 5 giây một lượt), kết quả hoàn tiền đến sau bằng `PUSH|REFUND`.
+Hủy vé có thể kéo theo gọi API hoàn tiền của VNPAY, việc này chậm. Server trả lời `CANCEL_TICKET` **ngay sau khi** ghi trạng thái `CANCEL_REQUESTED` vào database; luồng nền gọi VNPAY sau đó (mỗi 5 giây một lượt), kết quả hoàn tiền đến sau bằng `PUSH|REFUND`.
 
 Trường hợp hãng hủy hoặc đổi lịch chuyến, `CANCEL_QUOTE`/`CHANGE_QUOTE` tự trả phí 0 theo business-rules; client không cần lệnh riêng.
 
@@ -431,12 +431,12 @@ Trường hợp hãng hủy hoặc đổi lịch chuyến, `CANCEL_QUOTE`/`CHANG
 | Lệnh | Phản hồi thành công |
 |---|---|
 | `NOTIFICATIONS\|<id>\|<chỉ chưa đọc 0/1>` | `101`, mỗi `ROW`: `<notification id>\|<ORDER/TICKET/FLIGHT/REFUND/ACCOUNT>\|<giờ tạo>\|<đã đọc 0/1>\|<nội dung>` |
-| `NOTIFY_READ\|<id>\|<notification id>` | `100\|OK` |
+| `MARK_READ\|<id>\|<notification id>` | `100\|OK` |
 
 Cả hai lệnh cần phiên AUTHENTICATED.
 
 - **`NOTIFICATIONS`**: lấy danh sách thông báo của người dùng. `chỉ chưa đọc` = `1` thì chỉ trả thông báo chưa đọc, `0` thì trả tất cả. Loại thông báo cho biết nguồn: `ORDER` (đơn), `TICKET` (vé), `FLIGHT` (hãng đổi hoặc hủy chuyến), `REFUND` (hoàn tiền), `ACCOUNT` (tài khoản). Đây là kho lưu; tin `PUSH` (mục 8) chỉ là bản báo ngay lúc đang online của cùng thông báo.
-- **`NOTIFY_READ`**: đánh dấu một thông báo là đã đọc. Chỉ đánh dấu được thông báo của chính người dùng; thông báo không có hoặc của người khác nhận `250`. Đánh dấu lại tin đã đọc vẫn trả `100|OK`. `notification id` sai định dạng nhận `200`.
+- **`MARK_READ`**: đánh dấu một thông báo là đã đọc. Chỉ đánh dấu được thông báo của chính người dùng; thông báo không có hoặc của người khác nhận `250`. Đánh dấu lại tin đã đọc vẫn trả `100|OK`. `notification id` sai định dạng nhận `200`.
 
 Sau khi đăng nhập, client **NÊN** gọi `NOTIFICATIONS|<id>|1` để nhận các thông báo phát sinh lúc offline.
 
@@ -457,7 +457,7 @@ Server ghi `flight_events`, cập nhật chuyến, rồi gửi `PUSH|FLIGHT` cho
 
 ## 8. Tin đẩy (PUSH)
 
-Tin đẩy không có `request id` và không cần trả lời. Client **PHẢI** bỏ qua loại tin đẩy không biết. Mỗi tin (trừ `SESSION`) có `notification id` để client gọi `NOTIFY_READ`.
+Tin đẩy không có `request id` và không cần trả lời. Client **PHẢI** bỏ qua loại tin đẩy không biết. Mỗi tin (trừ `SESSION`) có `notification id` để client gọi `MARK_READ`.
 
 | Tin | Khi nào |
 |---|---|
@@ -469,7 +469,7 @@ Tin đẩy không có `request id` và không cần trả lời. Client **PHẢI
 
 Tin đẩy được gửi **nhiều nhất một lần** và không bảo đảm đến nơi. Server bỏ tin nếu người dùng không online, nếu khóa gửi của kết nối bận quá 50 ms, hoặc nếu bộ đệm gửi đầy vì client đọc chậm. Nếu chỉ gửi được một phần của tin, server đóng kết nối, vì phần còn thiếu làm hỏng các dòng sau; client kết nối lại bằng `RESUME`. Trừ `SESSION`, nội dung luôn có trong bảng `notifications` nên client đọc lại được bằng `NOTIFICATIONS`.
 
-Tin đẩy chỉ mang thông tin tóm tắt. Muốn xem chi tiết, client gửi yêu cầu (`TICKETS`, `ORDER`...). Cách này giữ dòng ngắn và để database là nơi duy nhất có dữ liệu đầy đủ.
+Tin đẩy chỉ mang thông tin tóm tắt. Muốn xem chi tiết, client gửi yêu cầu (`LIST_TICKETS`, `ORDER`...). Cách này giữ dòng ngắn và để database là nơi duy nhất có dữ liệu đầy đủ.
 
 ## 9. Kiểu dữ liệu
 
@@ -506,11 +506,11 @@ C: PAY|5|55
 S: RES|5|100|OK|https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_Amount=250000000&vnp_OrderInfo=Thanh%2520toan%2520don%252055&vnp_TxnRef=55-1797300100|1797301000
 S: PUSH|ORDER|55|PAID|301|Đơn 55 đã thanh toán
 S: PUSH|TICKET|K7Q2MX|55|2|302
-C: TICKETS|6|K7Q2MX
+C: LIST_TICKETS|6|K7Q2MX
 S: RES|6|101|OK|2
 S: ROW|6|7380000000001|Nguyễn Văn An|VJ123|HAN|SGN|1797382800|12A|ECONOMY|ISSUED|1250000
 S: ROW|6|7380000000002|Trần Thị Bình|VJ123|HAN|SGN|1797382800|12B|ECONOMY|ISSUED|1250000
-C: CANCEL|7|7380000000002
+C: CANCEL_TICKET|7|7380000000002
 S: RES|7|241|Vé phổ thông chỉ được hủy trước giờ bay ít nhất 24 giờ
 C: SEARCH|8|HAN|HAN|2026-12-16||1|ECONOMY||
 S: RES|8|200|Điểm đi và điểm đến phải khác nhau
@@ -543,7 +543,7 @@ Các trường **PHẢI** được thay bằng `***` trước khi ghi:
 | Phản hồi `100` của `PROFILE` | 11 (số giấy tờ) |
 | Phản hồi `100` của `PAY` | 4 (link thanh toán VNPAY) |
 | `BOOK` | `11 + 6k` với mỗi hành khách thứ `k` (đếm `k` từ 0): số giấy tờ |
-| Phản hồi `100` của `TICKET` | 7 (số giấy tờ) |
+| Phản hồi `100` của `TICKET_DETAIL` | 7 (số giấy tờ) |
 
 Lý do che hai trường mới:
 

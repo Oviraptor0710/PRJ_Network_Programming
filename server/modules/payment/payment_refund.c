@@ -16,7 +16,7 @@
 
 // ---------- Hoàn tiền qua API refund của VNPAY (docs/business-rules.md mục 4.4, 5) ----------
 //
-// Hủy vé (CANCEL) chỉ ghi dòng refunds REQUESTED và đặt vé CANCEL_REQUESTED, rồi trả lời client ngay. Việc nền ở đây
+// Hủy vé (CANCEL_TICKET) chỉ ghi dòng refunds REQUESTED và đặt vé CANCEL_REQUESTED, rồi trả lời client ngay. Việc nền ở đây
 // gửi yêu cầu sang VNPAY: không giữ transaction trong lúc gọi mạng. Trạng thái:
 //   refunds: REQUESTED -> SENT (đã nhận việc, đang gọi VNPAY) -> SUCCESS hoặc REJECTED
 //   tickets: CANCEL_REQUESTED -> REFUNDING -> REFUNDED hoặc REFUND_REJECTED
