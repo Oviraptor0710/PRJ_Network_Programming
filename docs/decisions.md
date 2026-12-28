@@ -170,7 +170,7 @@ Kiểm thử thanh toán: test đơn vị và `tests/integration.sh` tự ký IP
 
 ## ADR-013. Dữ liệu mẫu
 
-**Quyết định.** Sân bay thật, ghi sẵn trong `db/seed.sql`; lịch bay sinh theo ngày tương đối (21 ngày kể từ ngày mai so với lúc chạy `make db`); giá sinh theo công thức, chặn trên bằng giá trần của Thông tư 44/2024/TT-BGTVT. Chi tiết và lý do ở [sample-data.md](sample-data.md).
+**Quyết định.** Sân bay và đường bay thật, lấy một lần từ OurAirports và Wikipedia rồi lưu trong `data/*.csv`; `db/seed.sql` sinh từ các file đó. Lịch bay tự đặt, sinh theo ngày tương đối (60 ngày kể từ ngày mai so với lúc chạy `make db`); giá sinh theo công thức, chặn trên bằng giá trần của Thông tư 44/2024/TT-BGTVT. Chi tiết và lý do ở [sample-data.md](sample-data.md).
 
 ## ADR-014. Đối tượng yêu cầu `request_t` truyền cho handler
 

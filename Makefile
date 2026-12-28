@@ -61,9 +61,16 @@ integration:
 	bash tests/integration.sh
 	bash tests/integration.sh --tsan
 
-.PHONY: db run test tsan clean client gtk integration load
+.PHONY: db sample-data run test tsan clean client gtk integration load
 gtk: build/client_gtk
 client: build/client
+
+# Sinh lại data/*.csv và db/seed.sql (docs/sample-data.md); chỉ tải mạng khi data/raw/ còn thiếu file
+sample-data:
+	python3 scripts/sample_data/fetch_sources.py
+	python3 scripts/sample_data/extract_routes.py
+	python3 scripts/sample_data/make_schedule.py
+	python3 scripts/sample_data/build_seed.py
 
 # Tạo database từ db/schema.sql rồi nạp dữ liệu chuyến bay mẫu db/seed.sql (xóa file cũ)
 db:
