@@ -25,7 +25,7 @@ static const char *account_error_text(status_t status) {
         case STATUS_BAD_CREDENTIALS: return "Sai tên đăng nhập hoặc mật khẩu";
         case STATUS_WEAK_PASSWORD: return "Mật khẩu phải có ít nhất 8 ký tự";
         case STATUS_SESSION_INVALID: return "Phiên không hợp lệ hoặc đã hết hạn";
-        case STATUS_RESET_CODE_INVALID: return "Mã đặt lại mật khẩu sai hoặc đã hết hạn";
+        case STATUS_EMAIL_CODE_INVALID: return "Mã trong email sai hoặc đã hết hạn";
         case STATUS_GATEWAY_UNAVAILABLE: return "Server chưa cấu hình gửi email";
         case STATUS_DATABASE_BUSY: return "Cơ sở dữ liệu đang bận, thử lại sau";
         default: return "Lỗi hệ thống";

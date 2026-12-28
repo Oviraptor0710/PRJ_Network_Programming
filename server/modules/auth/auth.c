@@ -1,5 +1,4 @@
 #include <ctype.h>
-#include <pthread.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -7,6 +6,7 @@
 #include <openssl/evp.h>
 #include <openssl/rand.h>
 #include "auth.h"
+#include "auth_code.h"
 #include "auth_repo.h"
 #include "config.h"
 #include "db.h"
@@ -15,23 +15,6 @@
 #include "session.h"
 
 #define PBKDF2_ITERATIONS 100000
-
-// Mã đặt lại mật khẩu (docs/business-rules.md mục 1)
-#define RESET_CODE_TTL_SECONDS (10 * 60)
-#define RESET_CODE_COOLDOWN_SECONDS 60       // giữa hai lần gửi mã cho cùng một tài khoản
-#define MAX_RESET_ATTEMPTS 5
-#define MAX_RESET_CODES 256                  // số tài khoản có mã cùng lúc; đầy thì bỏ mã cũ nhất
-
-// Mã chỉ nằm trong bộ nhớ như phiên đăng nhập: khởi động lại server thì phải xin mã mới
-typedef struct {
-    int64_t user_id;                // 0: ô trống
-    time_t created_at;
-    int attempts;                   // số lần nhập sai
-    char code[RESET_CODE_SIZE];
-} reset_code_t;
-
-static reset_code_t reset_codes[MAX_RESET_CODES];
-static pthread_mutex_t reset_codes_lock = PTHREAD_MUTEX_INITIALIZER;
 
 // ---------- Kiểm tra giá trị ----------
 
@@ -125,7 +108,7 @@ static bool is_valid_profile_update(const auth_profile_update_t *update) {
     return true;
 }
 
-// ---------- Mật khẩu và token ----------
+// ---------- Mật khẩu ----------
 
 // Băm mật khẩu bằng PBKDF2-HMAC-SHA256. Trả false nếu OpenSSL lỗi.
 static bool hash_password(const char *password, const unsigned char *salt, unsigned char *hash) {
@@ -140,6 +123,19 @@ static status_t make_password_hash(const char *password, unsigned char salt[SALT
         return STATUS_INTERNAL_ERROR;
     }
     return STATUS_OK;
+}
+
+// ---------- Gửi mã qua email ----------
+
+static bool can_send_email(void) {
+    return config_smtp_host() != NULL && config_smtp_from() != NULL;
+}
+
+// Xếp thư chứa mã vào hàng đợi của mailer; không xếp được thì hủy mã để cho xin lại ngay
+static status_t queue_code_email(sqlite3 *db, code_purpose_t purpose, const char *email, const char *subject, const char *body) {
+    status_t status = mailer_queue_email(db, email, subject, body, (int64_t)time(NULL));
+    if (status != STATUS_OK) auth_code_forget(purpose, email);
+    return status;
 }
 
 // ---------- REGISTER ----------
@@ -194,69 +190,9 @@ status_t auth_login(const char *username, const char *password, conn_t *conn, se
 
 // ---------- Đặt lại mật khẩu ----------
 
-// 6 chữ số ngẫu nhiên. Bỏ các giá trị ở phần dư cuối để mọi mã có xác suất bằng nhau.
-static bool make_reset_code(char out[RESET_CODE_SIZE]) {
-    uint32_t value;
-    do {
-        if (RAND_bytes((unsigned char *)&value, sizeof(value)) != 1) return false;
-    } while (value >= UINT32_MAX - UINT32_MAX % 1000000);
-    snprintf(out, RESET_CODE_SIZE, "%06u", (unsigned)(value % 1000000));
-    return true;
-}
-
-// Gọi khi đang giữ reset_codes_lock.
-static reset_code_t *find_reset_code(int64_t user_id) {
-    for (int i = 0; i < MAX_RESET_CODES; i++) {
-        if (reset_codes[i].user_id == user_id) return &reset_codes[i];
-    }
-    return NULL;
-}
-
-// Ghi nhớ mã mới, thay mã cũ của tài khoản. Trả false nếu vừa gửi mã chưa đầy RESET_CODE_COOLDOWN_SECONDS.
-static bool store_reset_code(int64_t user_id, const char *code, time_t now) {
-    pthread_mutex_lock(&reset_codes_lock);
-    reset_code_t *slot = find_reset_code(user_id);
-    bool accepted = slot == NULL || now - slot->created_at >= RESET_CODE_COOLDOWN_SECONDS;
-    if (accepted) {
-        if (slot == NULL) {
-            slot = &reset_codes[0];
-            for (int i = 1; i < MAX_RESET_CODES; i++) {   // ô trống có created_at 0 nên luôn được chọn trước
-                if (reset_codes[i].created_at < slot->created_at) slot = &reset_codes[i];
-            }
-        }
-        slot->user_id = user_id;
-        slot->created_at = now;
-        slot->attempts = 0;
-        snprintf(slot->code, sizeof(slot->code), "%s", code);
-    }
-    pthread_mutex_unlock(&reset_codes_lock);
-    return accepted;
-}
-
-static void forget_reset_code(int64_t user_id) {
-    pthread_mutex_lock(&reset_codes_lock);
-    reset_code_t *slot = find_reset_code(user_id);
-    if (slot != NULL) memset(slot, 0, sizeof(*slot));
-    pthread_mutex_unlock(&reset_codes_lock);
-}
-
-// Mã sai thì tính một lần nhập sai. Không xóa mã đã sai đủ số lần, để không xin được ngay mã mới mà đoán tiếp.
-static bool reset_code_matches(int64_t user_id, const char *code, time_t now) {
-    if (strlen(code) != RESET_CODE_SIZE - 1) return false;
-    bool matches = false;
-    pthread_mutex_lock(&reset_codes_lock);
-    reset_code_t *slot = find_reset_code(user_id);
-    if (slot != NULL && slot->attempts < MAX_RESET_ATTEMPTS && now - slot->created_at < RESET_CODE_TTL_SECONDS) {
-        matches = CRYPTO_memcmp(slot->code, code, RESET_CODE_SIZE - 1) == 0;
-        if (!matches) slot->attempts++;
-    }
-    pthread_mutex_unlock(&reset_codes_lock);
-    return matches;
-}
-
 status_t auth_request_password_reset(const char *email) {
     if (!auth_is_valid_email(email)) return STATUS_INVALID_VALUE;
-    if (config_smtp_host() == NULL || config_smtp_from() == NULL) return STATUS_GATEWAY_UNAVAILABLE;
+    if (!can_send_email()) return STATUS_GATEWAY_UNAVAILABLE;
     char email_lower[EMAIL_SIZE];
     lower_email(email, email_lower);
 
@@ -268,20 +204,18 @@ status_t auth_request_password_reset(const char *email) {
     if (status == STATUS_NOT_FOUND) return STATUS_OK;
     if (status != STATUS_OK) return status;
 
-    char code[RESET_CODE_SIZE];
-    if (!make_reset_code(code)) return STATUS_INTERNAL_ERROR;
-    time_t now = time(NULL);
-    if (!store_reset_code(user_id, code, now)) return STATUS_OK;
+    char code[EMAIL_CODE_SIZE];
+    bool is_too_soon = false;
+    status = auth_code_create(CODE_FOR_RESET_PASSWORD, email_lower, code, &is_too_soon);
+    if (status != STATUS_OK || is_too_soon) return status;
 
     char body[512];
     snprintf(body, sizeof(body),
              "Tên đăng nhập của bạn: %s\n"
              "Mã đặt lại mật khẩu: %s\n\n"
              "Mã có hiệu lực trong %d phút. Nếu bạn không yêu cầu, hãy bỏ qua email này; mật khẩu không thay đổi.\n",
-             username, code, RESET_CODE_TTL_SECONDS / 60);
-    status = mailer_queue_email(db, email_lower, "Mã đặt lại mật khẩu", body, (int64_t)now);
-    if (status != STATUS_OK) forget_reset_code(user_id);   // thư không được gửi: cho xin lại ngay
-    return status;
+             username, code, EMAIL_CODE_TTL_SECONDS / 60);
+    return queue_code_email(db, CODE_FOR_RESET_PASSWORD, email_lower, "Mã đặt lại mật khẩu", body);
 }
 
 status_t auth_reset_password(const char *email, const char *code, const char *new_password) {
@@ -297,16 +231,16 @@ status_t auth_reset_password(const char *email, const char *code, const char *ne
     int64_t user_id;
     char username[USERNAME_SIZE];
     status = auth_repo_find_user_by_email(db, email_lower, &user_id, username);
-    if (status == STATUS_NOT_FOUND) return STATUS_RESET_CODE_INVALID;
+    if (status == STATUS_NOT_FOUND) return STATUS_EMAIL_CODE_INVALID;
     if (status != STATUS_OK) return status;
-    if (!reset_code_matches(user_id, code, time(NULL))) return STATUS_RESET_CODE_INVALID;
+    if (!auth_code_matches(CODE_FOR_RESET_PASSWORD, email_lower, code)) return STATUS_EMAIL_CODE_INVALID;
 
     unsigned char salt[SALT_BYTES], hash[HASH_BYTES];
     status = make_password_hash(new_password, salt, hash);
     if (status == STATUS_OK) status = auth_repo_update_password(db, user_id, hash, salt);
     if (status != STATUS_OK) return status;   // mã vẫn còn dùng được để thử lại
 
-    forget_reset_code(user_id);
+    auth_code_forget(CODE_FOR_RESET_PASSWORD, email_lower);
     // Người đang dùng mật khẩu cũ phải đăng nhập lại
     session_kick_user(user_id, "Mat khau vua duoc dat lai");
     log_info("auth: đặt lại mật khẩu user_id=%lld", (long long)user_id);
@@ -370,7 +304,9 @@ status_t auth_change_password(int64_t user_id, const char *old_password, const c
     OPENSSL_cleanse(new_hash, sizeof(new_hash));
 
     if (status == STATUS_OK) {
-        forget_reset_code(user_id);
+        // Mã đặt lại mật khẩu đang chờ (nếu có) không được đổi tiếp mật khẩu vừa đặt
+        auth_profile_t profile;
+        if (auth_get_profile(user_id, &profile) == STATUS_OK) auth_code_forget(CODE_FOR_RESET_PASSWORD, profile.email);
         log_info("auth: đổi mật khẩu user_id=%lld", (long long)user_id);
     }
     return status;

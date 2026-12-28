@@ -20,7 +20,7 @@
 #define MIN_PASSWORD_LEN 8         // docs/business-rules.md
 #define EMAIL_SIZE 255             // email dài nhất 254 byte theo RFC 5321
 #define PASSWORD_SIZE 129          // tối đa 128 byte, chặn mật khẩu khổng lồ
-#define RESET_CODE_SIZE 7          // mã đặt lại mật khẩu gồm 6 chữ số
+#define EMAIL_CODE_SIZE 7          // mã gửi qua email (xác thực, đặt lại mật khẩu) gồm 6 chữ số
 #define FULL_NAME_SIZE 151         // 150 byte, khoảng 50 chữ tiếng Việt có dấu
 #define TITLE_SIZE 4               // danh xưng: "MR" hoặc "MS"
 #define DATE_SIZE 11               // ngày dạng "YYYY-MM-DD"

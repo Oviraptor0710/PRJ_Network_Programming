@@ -212,7 +212,7 @@ Server **KHÔNG ĐƯỢC** đóng kết nối vì lỗi 2xx, 3xx hay 9xx; client
 | 203 | `BAD_CREDENTIALS` | Sai tên đăng nhập hoặc mật khẩu (không nói rõ sai cái nào) |
 | 204 | `WEAK_PASSWORD` | Mật khẩu dưới 8 ký tự |
 | 205 | `SESSION_INVALID` | Token `RESUME` sai hoặc hết hạn |
-| 206 | `RESET_CODE_INVALID` | Mã đặt lại mật khẩu sai, hết hạn, đã nhập sai 5 lần, hoặc email không có tài khoản (không nói rõ) |
+| 206 | `EMAIL_CODE_INVALID` | Mã đặt lại mật khẩu sai, hết hạn, đã nhập sai 5 lần, hoặc email không có tài khoản (không nói rõ) |
 | **Chuyến bay** | | |
 | 210 | `FLIGHT_NOT_FOUND` | Không có chuyến |
 | 211 | `FLIGHT_NOT_BOOKABLE` | Chuyến đã hủy, đã bay hoặc còn dưới 3 giờ |

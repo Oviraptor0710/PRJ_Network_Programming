@@ -57,7 +57,7 @@ status_t auth_login(const char *username, const char *password, conn_t *conn, se
 status_t auth_request_password_reset(const char *email);
 
 // Đổi mật khẩu bằng mã đã gửi qua email. Thành công thì mã hết hiệu lực và phiên đang mở của tài khoản bị ngắt.
-// Lỗi: STATUS_RESET_CODE_INVALID (mã sai, hết hạn, đã sai 5 lần, hoặc email không có tài khoản: không nói rõ),
+// Lỗi: STATUS_EMAIL_CODE_INVALID (mã sai, hết hạn, đã sai 5 lần, hoặc email không có tài khoản: không nói rõ),
 // STATUS_INVALID_VALUE, STATUS_WEAK_PASSWORD, STATUS_DATABASE_BUSY, STATUS_INTERNAL_ERROR.
 status_t auth_reset_password(const char *email, const char *code, const char *new_password);
 

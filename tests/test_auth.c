@@ -23,15 +23,15 @@ time_t time(time_t *out) {
 }
 
 // Mã 6 chữ số trong email mới nhất của hàng đợi
-static void latest_code(char out[RESET_CODE_SIZE]) {
+static void latest_code(char out[EMAIL_CODE_SIZE]) {
     char body[1024];
     query_text("SELECT body FROM email_outbox ORDER BY id DESC LIMIT 1", body, sizeof(body));
     const char *label = strstr(body, "mật khẩu: ");
-    snprintf(out, RESET_CODE_SIZE, "%s", label == NULL ? "?" : label + strlen("mật khẩu: "));
+    snprintf(out, EMAIL_CODE_SIZE, "%s", label == NULL ? "?" : label + strlen("mật khẩu: "));
 }
 
-static void wrong_code(const char *code, char out[RESET_CODE_SIZE]) {
-    snprintf(out, RESET_CODE_SIZE, "%s", code);
+static void wrong_code(const char *code, char out[EMAIL_CODE_SIZE]) {
+    snprintf(out, EMAIL_CODE_SIZE, "%s", code);
     out[0] = out[0] == '9' ? '0' : (char)(out[0] + 1);
 }
 
@@ -59,16 +59,16 @@ static void test_reset(void) {
     session_user_t user;
     check_int("đăng nhập bằng mật khẩu cũ", auth_login("hien1", "matkhaucu", &conn, &user), STATUS_OK);
 
-    char code[RESET_CODE_SIZE], bad[RESET_CODE_SIZE];
+    char code[EMAIL_CODE_SIZE], bad[EMAIL_CODE_SIZE];
     latest_code(code);
     wrong_code(code, bad);
-    check_int("mã sai", auth_reset_password("hien@x.vn", bad, "matkhaumoi"), STATUS_RESET_CODE_INVALID);
-    check_int("mã thiếu số", auth_reset_password("hien@x.vn", "123", "matkhaumoi"), STATUS_RESET_CODE_INVALID);
-    check_int("email lạ trả cùng mã lỗi", auth_reset_password("la@x.vn", code, "matkhaumoi"), STATUS_RESET_CODE_INVALID);
-    check_int("mã của người khác", auth_reset_password("a@x.vn", code, "matkhaumoi"), STATUS_RESET_CODE_INVALID);
+    check_int("mã sai", auth_reset_password("hien@x.vn", bad, "matkhaumoi"), STATUS_EMAIL_CODE_INVALID);
+    check_int("mã thiếu số", auth_reset_password("hien@x.vn", "123", "matkhaumoi"), STATUS_EMAIL_CODE_INVALID);
+    check_int("email lạ trả cùng mã lỗi", auth_reset_password("la@x.vn", code, "matkhaumoi"), STATUS_EMAIL_CODE_INVALID);
+    check_int("mã của người khác", auth_reset_password("a@x.vn", code, "matkhaumoi"), STATUS_EMAIL_CODE_INVALID);
     check_int("mật khẩu mới quá ngắn", auth_reset_password("hien@x.vn", code, "ngan"), STATUS_WEAK_PASSWORD);
     check_int("đổi mật khẩu", auth_reset_password("Hien@x.vn", code, "matkhaumoi"), STATUS_OK);
-    check_int("mã chỉ dùng một lần", auth_reset_password("hien@x.vn", code, "matkhaukhac"), STATUS_RESET_CODE_INVALID);
+    check_int("mã chỉ dùng một lần", auth_reset_password("hien@x.vn", code, "matkhaukhac"), STATUS_EMAIL_CODE_INVALID);
 
     char line[128] = "";
     ssize_t length = recv(sockets[1], line, sizeof(line) - 1, MSG_DONTWAIT);
@@ -83,12 +83,12 @@ static void test_reset(void) {
 }
 
 static void test_limits(void) {
-    char code[RESET_CODE_SIZE], bad[RESET_CODE_SIZE];
+    char code[EMAIL_CODE_SIZE], bad[EMAIL_CODE_SIZE];
     check_int("xin mã mới", auth_request_password_reset("hien@x.vn"), STATUS_OK);
     latest_code(code);
     wrong_code(code, bad);
     for (int i = 0; i < 5; i++) auth_reset_password("hien@x.vn", bad, "matkhauxxx");
-    check_int("sai 5 lần thì mã đúng cũng hỏng", auth_reset_password("hien@x.vn", code, "matkhauxxx"), STATUS_RESET_CODE_INVALID);
+    check_int("sai 5 lần thì mã đúng cũng hỏng", auth_reset_password("hien@x.vn", code, "matkhauxxx"), STATUS_EMAIL_CODE_INVALID);
 
     long long count = query_int("SELECT count(*) FROM email_outbox");
     auth_request_password_reset("hien@x.vn");
@@ -99,7 +99,7 @@ static void test_limits(void) {
 
     latest_code(code);
     clock_offset += 601;
-    check_int("quá 10 phút thì mã hết hạn", auth_reset_password("hien@x.vn", code, "matkhauxxx"), STATUS_RESET_CODE_INVALID);
+    check_int("quá 10 phút thì mã hết hạn", auth_reset_password("hien@x.vn", code, "matkhauxxx"), STATUS_EMAIL_CODE_INVALID);
 }
 
 static void test_profile_and_password(int64_t user_id) {
