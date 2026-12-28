@@ -34,6 +34,7 @@ extern app_t app;
 void show_toast(const char *text, bool is_error);
 void show_toast_with_view(const char *text, bool is_error, void (*view)(void));   // thêm nút "Xem", bấm thì ẩn báo ngắn rồi gọi view
 GtkWidget *build_toast(void);
+void show_focus_for_keyboard_only(GtkWidget *window);   // viền xanh quanh nút chỉ hiện khi dùng bàn phím, bấm chuột thì ẩn
 // Khung hộp thoại dùng chung: nền trắng, tiêu đề và nút đóng (trả GTK_RESPONSE_CANCEL) ở trên, nút hành động ở dưới bên phải
 GtkWidget *dialog_new(const char *title);
 GtkWidget *dialog_button(GtkWidget *dialog, const char *text, int answer, const char *css_class);

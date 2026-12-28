@@ -70,8 +70,31 @@ static void on_dialog_closed(GtkButton *button, gpointer dialog) {
     gtk_dialog_response(GTK_DIALOG(dialog), GTK_RESPONSE_CANCEL);
 }
 
+static void on_window_pressed(GtkGestureMultiPress *gesture, int press_count, double x, double y, gpointer window) {
+    (void)gesture; (void)press_count; (void)x; (void)y;
+    gtk_window_set_focus_visible(GTK_WINDOW(window), FALSE);
+}
+
+static gboolean on_window_key(GtkWidget *window, GdkEventKey *event, gpointer data) {
+    (void)event; (void)data;
+    gtk_window_set_focus_visible(GTK_WINDOW(window), TRUE);
+    return GDK_EVENT_PROPAGATE;
+}
+
+void show_focus_for_keyboard_only(GtkWidget *window) {
+    // CAPTURE: cửa sổ biết cú bấm trước nút bên trong, kể cả khi nút nhận luôn cú bấm đó
+    GtkGesture *press = gtk_gesture_multi_press_new(window);
+    gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(press), GTK_PHASE_CAPTURE);
+    gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(press), 0);     // mọi nút chuột
+    g_signal_connect(press, "pressed", G_CALLBACK(on_window_pressed), window);
+    g_object_set_data_full(G_OBJECT(window), "focus-press", press, g_object_unref);
+    g_signal_connect(window, "key-press-event", G_CALLBACK(on_window_key), NULL);
+    gtk_window_set_focus_visible(GTK_WINDOW(window), FALSE);
+}
+
 GtkWidget *dialog_new(const char *title) {
     GtkWidget *dialog = add_class(gtk_dialog_new(), "app-dialog");
+    show_focus_for_keyboard_only(dialog);
     gtk_window_set_title(GTK_WINDOW(dialog), title);
     gtk_window_set_transient_for(GTK_WINDOW(dialog), GTK_WINDOW(app.window));
     gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);

@@ -429,6 +429,7 @@ static void on_activate(GtkApplication *gtk_app, gpointer data) {
     app.client = cc_create(on_push, on_closed, NULL);
     app.window = gtk_application_window_new(gtk_app);
     gtk_window_set_title(GTK_WINDOW(app.window), "Đặt vé máy bay");
+    show_focus_for_keyboard_only(app.window);
     GdkPixbuf *win_icon = icon_pixbuf("airplane-tilt-fill", 48, "#2563eb");
     if (win_icon != NULL) {
         gtk_window_set_icon(GTK_WINDOW(app.window), win_icon);
