@@ -131,9 +131,9 @@ typedef void (*done_fn)(const cc_response_t *response, gpointer data);
 void request_start(done_fn done, gpointer data, const char *command, const char *const args[], size_t count);
 // Như request_start, đối số liệt kê và kết thúc bằng NULL
 void request_async(done_fn done, gpointer data, const char *command, ...) G_GNUC_NULL_TERMINATED;
-// Kết nối tới server trên luồng phụ rồi gọi done trên luồng giao diện. Mỗi lúc chỉ một lần kết nối: nơi gọi khóa nút trong khi chờ.
-typedef void (*connected_fn)(bool is_connected, gpointer data);
-void connect_async(const char *host, int port, connected_fn done, gpointer data);
+// Kết nối tới server trên luồng phụ rồi gọi connect_done trên luồng giao diện. Mỗi lúc chỉ một lần kết nối: nơi gọi khóa nút trong khi chờ.
+void connect_async(const char *host, int port);
+void connect_done(bool is_connected);            // định nghĩa ở login.c, request.c gọi khi kết nối xong
 // Phản hồi lỗi: báo người dùng bằng text của server; trả true nếu là lỗi
 bool report_error(const cc_response_t *response);
 

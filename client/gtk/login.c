@@ -48,6 +48,7 @@ typedef void (*send_fn)(void);                  // gửi yêu cầu của biểu
 static GtkWidget *focus_before_connect;
 
 // Khóa biểu mẫu và ô địa chỉ trong lúc kết nối: nội dung vừa kiểm tra không bị sửa, và không bấm kết nối hai lần được
+static send_fn send_after_connect;             // biểu mẫu đang chờ kết nối; mỗi lúc chỉ một, vì lock_forms khóa cả màn hình
 static void lock_forms(bool is_locked) {
     if (is_locked) focus_before_connect = gtk_window_get_focus(GTK_WINDOW(app.window));
     gtk_widget_set_sensitive(forms, !is_locked);
@@ -55,11 +56,9 @@ static void lock_forms(bool is_locked) {
     if (!is_locked && focus_before_connect != NULL) gtk_widget_grab_focus(focus_before_connect);
 }
 
-static void connect_done(bool is_connected, gpointer data) {
-    send_fn send_request = *(send_fn *)data;
-    g_free(data);
+void connect_done(bool is_connected) {
     lock_forms(false);
-    if (is_connected) send_request();
+    if (is_connected) send_after_connect();
     else show_toast("Không kết nối được tới server. Kiểm tra địa chỉ trong Cài đặt kết nối.", true);
 }
 
@@ -74,10 +73,9 @@ static void send_when_connected(send_fn send_request) {
         show_toast("Cổng server không hợp lệ, hãy sửa trong Cài đặt kết nối", true);
         return;
     }
-    send_fn *next = g_new(send_fn, 1);          // con trỏ hàm không ép thẳng sang gpointer được
-    *next = send_request;
+    send_after_connect = send_request;
     lock_forms(true);
-    connect_async(entry_text(app.host_entry), (int)port, connect_done, next);
+    connect_async(entry_text(app.host_entry), (int)port);
 }
 
 // ---------- Đăng nhập và đăng ký ----------
