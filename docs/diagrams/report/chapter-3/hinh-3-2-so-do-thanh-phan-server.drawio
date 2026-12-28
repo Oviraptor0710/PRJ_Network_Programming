@@ -1,6 +1,6 @@
 <mxfile host="Electron">
   <diagram id="hinh-3-2" name="Hình 3.2 Sơ đồ thành phần phía server">
-    <mxGraphModel dx="1400" dy="860" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="990" pageHeight="670" math="0" shadow="0">
+    <mxGraphModel dx="1400" dy="860" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="990" pageHeight="750" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -8,7 +8,7 @@
           <mxGeometry x="330" y="10" width="340" height="40" as="geometry" />
         </mxCell>
         <mxCell id="modules" parent="1" vertex="1" value="server/modules/" style="html=1;fontFamily=Arial;whiteSpace=wrap;strokeWidth=1.5;rounded=1;arcSize=3;verticalAlign=top;align=left;spacingLeft=12;spacingTop=2;fontStyle=1;fontSize=17;dashed=1;fillColor=none;strokeColor=#82B366;fontColor=#2D6A3E;">
-          <mxGeometry x="15" y="90" width="960" height="376" as="geometry" />
+          <mxGeometry x="15" y="90" width="960" height="456" as="geometry" />
         </mxCell>
         <mxCell id="flight" parent="1" vertex="1" value='&lt;b&gt;&lt;font face="Courier New"&gt;flight&lt;/font&gt;&lt;/b&gt;&lt;br&gt;chuyến bay, ghế' style="html=1;fontFamily=Arial;whiteSpace=wrap;strokeWidth=1.5;fontColor=#111827;rounded=1;arcSize=12;fontSize=15;fillColor=#D5E8D4;strokeColor=#82B366;">
           <mxGeometry x="220" y="154" width="170" height="56" as="geometry" />
@@ -16,7 +16,7 @@
         <mxCell id="notify" parent="1" vertex="1" value='&lt;b&gt;&lt;font face="Courier New"&gt;notify&lt;/font&gt;&lt;/b&gt;&lt;br&gt;lưu thông báo' style="html=1;fontFamily=Arial;whiteSpace=wrap;strokeWidth=1.5;fontColor=#111827;rounded=1;arcSize=12;fontSize=15;fillColor=#D5E8D4;strokeColor=#82B366;">
           <mxGeometry x="610" y="154" width="170" height="56" as="geometry" />
         </mxCell>
-        <mxCell id="admin" parent="1" vertex="1" value='&lt;b&gt;&lt;font face="Courier New"&gt;admin&lt;/font&gt;&lt;/b&gt;&lt;br&gt;đổi giờ, hủy chuyến' style="html=1;fontFamily=Arial;whiteSpace=wrap;strokeWidth=1.5;fontColor=#111827;rounded=1;arcSize=12;fontSize=15;fillColor=#D5E8D4;strokeColor=#82B366;">
+        <mxCell id="flight_operations" parent="1" vertex="1" value='&lt;b&gt;&lt;font face="Courier New"&gt;flight_operations&lt;/font&gt;&lt;/b&gt;&lt;br&gt;đổi giờ, hủy chuyến' style="html=1;fontFamily=Arial;whiteSpace=wrap;strokeWidth=1.5;fontColor=#111827;rounded=1;arcSize=12;fontSize=15;fillColor=#D5E8D4;strokeColor=#82B366;">
           <mxGeometry x="30" y="262" width="160" height="56" as="geometry" />
         </mxCell>
         <mxCell id="booking" parent="1" vertex="1" value='&lt;b&gt;&lt;font face="Courier New"&gt;booking&lt;/font&gt;&lt;/b&gt;&lt;br&gt;đơn đặt vé, cấp vé, hủy và đổi vé' style="html=1;fontFamily=Arial;whiteSpace=wrap;strokeWidth=1.5;fontColor=#111827;rounded=1;arcSize=12;fontSize=15;fillColor=#D5E8D4;strokeColor=#82B366;">
@@ -28,11 +28,14 @@
         <mxCell id="mailer" parent="1" vertex="1" value='&lt;b&gt;&lt;font face="Courier New"&gt;mailer&lt;/font&gt;&lt;/b&gt;&lt;br&gt;hàng đợi email' style="html=1;fontFamily=Arial;whiteSpace=wrap;strokeWidth=1.5;fontColor=#111827;rounded=1;arcSize=12;fontSize=15;fillColor=#D5E8D4;strokeColor=#82B366;">
           <mxGeometry x="220" y="370" width="170" height="56" as="geometry" />
         </mxCell>
-        <mxCell id="auth" parent="1" vertex="1" value='&lt;b&gt;&lt;font face="Courier New"&gt;auth&lt;/font&gt;&lt;/b&gt;&lt;br&gt;tài khoản, phiên' style="html=1;fontFamily=Arial;whiteSpace=wrap;strokeWidth=1.5;fontColor=#111827;rounded=1;arcSize=12;fontSize=15;fillColor=#D5E8D4;strokeColor=#82B366;">
+        <mxCell id="auth" parent="1" vertex="1" value='&lt;b&gt;&lt;font face="Courier New"&gt;auth&lt;/font&gt;&lt;/b&gt;&lt;br&gt;tài khoản' style="html=1;fontFamily=Arial;whiteSpace=wrap;strokeWidth=1.5;fontColor=#111827;rounded=1;arcSize=12;fontSize=15;fillColor=#D5E8D4;strokeColor=#82B366;">
           <mxGeometry x="430" y="370" width="140" height="56" as="geometry" />
         </mxCell>
         <mxCell id="push" parent="1" vertex="1" value='&lt;b&gt;&lt;font face="Courier New"&gt;push&lt;/font&gt;&lt;/b&gt;&lt;br&gt;tin đẩy tới client' style="html=1;fontFamily=Arial;whiteSpace=wrap;strokeWidth=1.5;fontColor=#111827;rounded=1;arcSize=12;fontSize=15;fillColor=#D5E8D4;strokeColor=#82B366;">
           <mxGeometry x="610" y="370" width="170" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="session" parent="1" vertex="1" value='&lt;b&gt;&lt;font face="Courier New"&gt;session&lt;/font&gt;&lt;/b&gt;&lt;br&gt;phiên đăng nhập, bảng client đang kết nối' style="html=1;fontFamily=Arial;whiteSpace=wrap;strokeWidth=1.5;fontColor=#111827;rounded=1;arcSize=12;fontSize=15;fillColor=#D5E8D4;strokeColor=#82B366;">
+          <mxGeometry x="430" y="478" width="350" height="54" as="geometry" />
         </mxCell>
         <mxCell id="e-dispatch-modules" parent="1" edge="1" source="dispatch" target="modules" value="" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=left;exitX=0.50000;exitY=1.00000;exitDx=0;exitDy=0;entryX=0.50521;entryY=0.00000;entryDx=0;entryDy=0;">
           <mxGeometry x="0" relative="1" as="geometry"><mxPoint x="0" y="0" as="offset" /></mxGeometry>
@@ -52,16 +55,16 @@
         <mxCell id="e-booking-push" parent="1" edge="1" source="booking" target="push" value="" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=left;exitX=0.91176;exitY=1.00000;exitDx=0;exitDy=0;entryX=0.17647;entryY=0.00000;entryDx=0;entryDy=0;">
           <mxGeometry x="0" relative="1" as="geometry"><mxPoint x="0" y="0" as="offset" /></mxGeometry>
         </mxCell>
-        <mxCell id="e-admin-booking" parent="1" edge="1" source="admin" target="booking" value="" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=left;exitX=1.00000;exitY=0.50000;exitDx=0;exitDy=0;entryX=0.00000;entryY=0.50000;entryDx=0;entryDy=0;">
+        <mxCell id="e-flight-operations-booking" parent="1" edge="1" source="flight_operations" target="booking" value="" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=left;exitX=1.00000;exitY=0.50000;exitDx=0;exitDy=0;entryX=0.00000;entryY=0.50000;entryDx=0;entryDy=0;">
           <mxGeometry x="0" relative="1" as="geometry"><mxPoint x="0" y="0" as="offset" /></mxGeometry>
         </mxCell>
         <mxCell id="e-payment-booking" parent="1" edge="1" source="payment" target="booking" value="" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=left;exitX=0.00000;exitY=0.50000;exitDx=0;exitDy=0;entryX=1.00000;entryY=0.50000;entryDx=0;entryDy=0;">
           <mxGeometry x="0" relative="1" as="geometry"><mxPoint x="0" y="0" as="offset" /></mxGeometry>
         </mxCell>
-        <mxCell id="e-admin-flight" parent="1" edge="1" source="admin" target="flight" value="" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=left;exitX=1.00000;exitY=0.25000;exitDx=0;exitDy=0;entryX=0.26471;entryY=1.00000;entryDx=0;entryDy=0;">
+        <mxCell id="e-flight-operations-flight" parent="1" edge="1" source="flight_operations" target="flight" value="" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=left;exitX=1.00000;exitY=0.25000;exitDx=0;exitDy=0;entryX=0.26471;entryY=1.00000;entryDx=0;entryDy=0;">
           <mxGeometry x="0" relative="1" as="geometry"><Array as="points"><mxPoint x="265" y="276" /></Array><mxPoint x="0" y="0" as="offset" /></mxGeometry>
         </mxCell>
-        <mxCell id="e-admin-mailer" parent="1" edge="1" source="admin" target="mailer" value="" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=left;exitX=1.00000;exitY=0.75000;exitDx=0;exitDy=0;entryX=0.26471;entryY=0.00000;entryDx=0;entryDy=0;">
+        <mxCell id="e-flight-operations-mailer" parent="1" edge="1" source="flight_operations" target="mailer" value="" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=left;exitX=1.00000;exitY=0.75000;exitDx=0;exitDy=0;entryX=0.26471;entryY=0.00000;entryDx=0;entryDy=0;">
           <mxGeometry x="0" relative="1" as="geometry"><Array as="points"><mxPoint x="265" y="304" /></Array><mxPoint x="0" y="0" as="offset" /></mxGeometry>
         </mxCell>
         <mxCell id="e-payment-notify" parent="1" edge="1" source="payment" target="notify" value="" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=left;exitX=0.00000;exitY=0.25000;exitDx=0;exitDy=0;entryX=0.73529;entryY=1.00000;entryDx=0;entryDy=0;">
@@ -70,20 +73,23 @@
         <mxCell id="e-payment-push" parent="1" edge="1" source="payment" target="push" value="" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=left;exitX=0.00000;exitY=0.75000;exitDx=0;exitDy=0;entryX=0.73529;entryY=0.00000;entryDx=0;entryDy=0;">
           <mxGeometry x="0" relative="1" as="geometry"><Array as="points"><mxPoint x="735" y="304" /></Array><mxPoint x="0" y="0" as="offset" /></mxGeometry>
         </mxCell>
-        <mxCell id="e-admin-notify" parent="1" edge="1" source="admin" target="notify" value="" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=left;exitX=0.50000;exitY=0.00000;exitDx=0;exitDy=0;entryX=0.50000;entryY=0.00000;entryDx=0;entryDy=0;">
+        <mxCell id="e-flight-operations-notify" parent="1" edge="1" source="flight_operations" target="notify" value="" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=left;exitX=0.50000;exitY=0.00000;exitDx=0;exitDy=0;entryX=0.50000;entryY=0.00000;entryDx=0;entryDy=0;">
           <mxGeometry x="0" relative="1" as="geometry"><Array as="points"><mxPoint x="110" y="132" /><mxPoint x="695" y="132" /></Array><mxPoint x="0" y="0" as="offset" /></mxGeometry>
         </mxCell>
-        <mxCell id="e-admin-push" parent="1" edge="1" source="admin" target="push" value="" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=left;exitX=0.50000;exitY=1.00000;exitDx=0;exitDy=0;entryX=0.50000;entryY=1.00000;entryDx=0;entryDy=0;">
-          <mxGeometry x="0" relative="1" as="geometry"><Array as="points"><mxPoint x="110" y="448" /><mxPoint x="695" y="448" /></Array><mxPoint x="0" y="0" as="offset" /></mxGeometry>
+        <mxCell id="e-flight-operations-push" parent="1" edge="1" source="flight_operations" target="push" value="" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=left;exitX=0.50000;exitY=1.00000;exitDx=0;exitDy=0;entryX=0.23529;entryY=1.00000;entryDx=0;entryDy=0;">
+          <mxGeometry x="0" relative="1" as="geometry"><Array as="points"><mxPoint x="110" y="448" /><mxPoint x="650" y="448" /></Array><mxPoint x="0" y="0" as="offset" /></mxGeometry>
         </mxCell>
         <mxCell id="e-auth-mailer" parent="1" edge="1" source="auth" target="mailer" value="" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=left;exitX=0.00000;exitY=0.50000;exitDx=0;exitDy=0;entryX=1.00000;entryY=0.50000;entryDx=0;entryDy=0;">
           <mxGeometry x="0" relative="1" as="geometry"><mxPoint x="0" y="0" as="offset" /></mxGeometry>
         </mxCell>
-        <mxCell id="e-push-auth" parent="1" edge="1" source="push" target="auth" value="" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=left;exitX=0.00000;exitY=0.50000;exitDx=0;exitDy=0;entryX=1.00000;entryY=0.50000;entryDx=0;entryDy=0;">
+        <mxCell id="e-push-session" parent="1" edge="1" source="push" target="session" value="" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=left;exitX=0.76471;exitY=1.00000;exitDx=0;exitDy=0;entryX=0.88571;entryY=0.00000;entryDx=0;entryDy=0;">
+          <mxGeometry x="0" relative="1" as="geometry"><mxPoint x="0" y="0" as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="e-auth-session" parent="1" edge="1" source="auth" target="session" value="" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=left;exitX=0.50000;exitY=1.00000;exitDx=0;exitDy=0;entryX=0.20000;entryY=0.00000;entryDx=0;entryDy=0;">
           <mxGeometry x="0" relative="1" as="geometry"><mxPoint x="0" y="0" as="offset" /></mxGeometry>
         </mxCell>
         <mxCell id="core" parent="1" vertex="1" value='&lt;b&gt;&lt;font face="Courier New"&gt;server/core/&lt;/font&gt;&lt;/b&gt;: TCP server, HTTP server, HTTPS client, kết nối TLS,&lt;br&gt;database, log, cấu hình, bộ chạy việc nền' style="html=1;fontFamily=Arial;whiteSpace=wrap;strokeWidth=1.5;fontColor=#111827;rounded=1;arcSize=12;fontSize=15;fillColor=#F5F5F5;strokeColor=#666666;">
-          <mxGeometry x="200" y="522" width="600" height="56" as="geometry" />
+          <mxGeometry x="200" y="602" width="600" height="56" as="geometry" />
         </mxCell>
         <mxCell id="e-modules-core" parent="1" edge="1" source="modules" target="core" value="gọi hàm" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=right;exitX=0.38021;exitY=1.00000;exitDx=0;exitDy=0;entryX=0.30000;entryY=0.00000;entryDx=0;entryDy=0;">
           <mxGeometry x="0" relative="1" as="geometry"><mxPoint x="-6" y="0" as="offset" /></mxGeometry>
@@ -92,7 +98,7 @@
           <mxGeometry x="0" relative="1" as="geometry"><mxPoint x="6" y="0" as="offset" /></mxGeometry>
         </mxCell>
         <mxCell id="common" parent="1" vertex="1" value='&lt;b&gt;&lt;font face="Courier New"&gt;common/&lt;/font&gt;&lt;/b&gt;: tách trường, ghép dòng, mã trạng thái, giới hạn kích thước' style="html=1;fontFamily=Arial;whiteSpace=wrap;strokeWidth=1.5;fontColor=#111827;rounded=1;arcSize=12;fontSize=15;fillColor=#FFF2CC;strokeColor=#D6B656;">
-          <mxGeometry x="200" y="618" width="600" height="40" as="geometry" />
+          <mxGeometry x="200" y="698" width="600" height="40" as="geometry" />
         </mxCell>
         <mxCell id="e-core-common" parent="1" edge="1" source="core" target="common" value="" style="html=1;fontFamily=Arial;fontColor=#111827;fontSize=15;strokeColor=#374151;strokeWidth=1.5;endArrow=block;endFill=1;rounded=0;align=left;exitX=0.50000;exitY=1.00000;exitDx=0;exitDy=0;entryX=0.50000;entryY=0.00000;entryDx=0;entryDy=0;">
           <mxGeometry x="0" relative="1" as="geometry"><mxPoint x="0" y="0" as="offset" /></mxGeometry>
