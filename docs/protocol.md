@@ -112,7 +112,7 @@ Ví dụ: lý do `Thời tiết xấu | bão số 9` gửi thành `Thời tiết
 |---|---|---|
 | Độ dài một dòng, **sau khi** thoát ký tự, tính cả LF | 4096 byte | Server trả `RES\|0\|303\|...`, bỏ dữ liệu đến LF tiếp theo rồi đọc tiếp |
 | Số trường trong một dòng (tính cả tên lệnh và `request id`) | 64 | `302` |
-| Tên lệnh (và loại tin đẩy) | 15 byte | `300` |
+| Tên lệnh (và loại tin đẩy) | 17 byte | `300` |
 | Số dòng `ROW` trong một phản hồi | 200 | Server cắt bớt và báo trong `text` |
 | `request id` | 1 … 2147483647 (vừa kiểu `int32_t`) | `300` |
 | Số yêu cầu đang chờ phản hồi trên một kết nối | 16 | Client **KHÔNG ĐƯỢC** gửi thêm khi đã có 16 yêu cầu chưa được trả lời |
@@ -139,7 +139,7 @@ mọi trạng thái ── QUIT, hoặc bị đẩy ra (PUSH|SESSION|KICKED) ─
 | `READY` | `PING`, `VERIFY_EMAIL`, `REGISTER`, `LOGIN`, `RESUME`, `FORGOT_PASSWORD`, `RESET_PASSWORD`, `SEARCH`, `COMPARE`, `SEATMAP`, `QUIT` | `305` |
 | `AUTHENTICATED` | Mọi lệnh trừ `HELLO`, `REGISTER`, `LOGIN`, `RESUME`, `FORGOT_PASSWORD`, `RESET_PASSWORD` | `307` |
 
-Lệnh bắt đầu bằng `ADMIN_` còn yêu cầu tài khoản quản trị; người thường gửi thì nhận `306`.
+Lệnh `SET_FLIGHT_STATUS` còn yêu cầu tài khoản quản trị; người thường gửi thì nhận `306`.
 
 ### 5.2. Phiên đăng nhập gắn với kết nối
 
@@ -262,7 +262,7 @@ Nhiều trường xuất hiện ở nhiều lệnh. Bảng này nói mỗi trư�
 | `<id>` (`request id`) | Số nguyên đánh dấu một yêu cầu | **Client** tự tạo: bắt đầu từ 1, tăng 1 sau mỗi yêu cầu (mục 5.3). Server chép nguyên vào phản hồi (`RES`, `ROW`); chỉ dùng `0` khi không đọc được request id của yêu cầu (mục 4). Tin `PUSH` không có | Khớp phản hồi với đúng yêu cầu, nhất là khi gửi nhiều yêu cầu liền nhau. Không lưu vào database, không có nghĩa nghiệp vụ, chỉ có giá trị trong một kết nối |
 | `user id` | Số định danh người dùng | **Server** cấp khi `REGISTER` (khóa chính bảng `users`); client nhận trong phản hồi `REGISTER` và `LOGIN` | Client biết mình là ai; các lệnh sau không gửi lại vì server đã gắn kết nối với người dùng (mục 5.2) |
 | `token` | Chuỗi bí mật 32 ký tự hex đại diện một phiên đăng nhập | **Server** sinh ngẫu nhiên ở `LOGIN`/`RESUME` (mục 5.2) | Chỉ để gửi lại cho `RESUME` sau khi rớt mạng; không gắn vào các lệnh khác; không ghi vào log |
-| `flight id` | Số định danh một chuyến bay cụ thể (một giờ bay của một số hiệu), khác với số hiệu `VN213` vốn lặp lại hằng ngày | **Server**, khóa chính bảng `flights`. Client lấy từ cột `flight id` của `ROW` trong `SEARCH` | Chọn chuyến cho `SEATMAP`, `BOOK`, `CHANGE_QUOTE`, `CHANGE`, `ADMIN_FLIGHT` |
+| `flight id` | Số định danh một chuyến bay cụ thể (một giờ bay của một số hiệu), khác với số hiệu `VN213` vốn lặp lại hằng ngày | **Server**, khóa chính bảng `flights`. Client lấy từ cột `flight id` của `ROW` trong `SEARCH` | Chọn chuyến cho `SEATMAP`, `BOOK`, `CHANGE_QUOTE`, `CHANGE`, `SET_FLIGHT_STATUS` |
 | `mã đặt chỗ` | Mã 6 ký tự cho cả một lần đặt (có thể nhiều hành khách, khứ hồi), người dùng đọc và nhớ được, ví dụ `K7Q2MX` | **Server** sinh ngẫu nhiên khi `BOOK` thành công, dùng bảng chữ bỏ `I`, `O`, `0`, `1` để khỏi nhầm; trùng thì sinh lại. Client nhận trong phản hồi `BOOK` hoặc `BOOKINGS` | Xem các vé của lần đặt đó (`TICKETS`) |
 | `order id` | Số định danh một **đơn thanh toán** (đặt mới `BOOKING` hoặc đổi vé `CHANGE`) | **Server** tạo khi `BOOK`, hoặc khi `CHANGE` phải trả thêm tiền (phản hồi `PAYMENT_REQUIRED`) | `PAY` để lấy link thanh toán, `ORDER` để hỏi trạng thái. Một mã đặt chỗ có thể có nhiều đơn (đặt, rồi đổi vé) |
 | `số vé` | Số 13 chữ số của **một vé**: một hành khách trên một chặng | **Server** cấp khi đơn được thanh toán xong (vé thành `ISSUED`); chưa thanh toán thì chưa có. Client lấy từ `TICKETS` | `TICKET`, `CANCEL_QUOTE`, `CANCEL`, `CHANGE_QUOTE`, `CHANGE` |
@@ -301,7 +301,7 @@ Phiên bản giao thức hiện tại là `1`. Server trả `304` nếu client g
 - **`PING`**: kiểm tra kết nối còn sống và đo độ trễ, không đổi trạng thái. Server trả `PONG` kèm giờ server.
 - **`VERIFY_EMAIL`**: xin mã xác thực gửi tới một email **chưa có tài khoản**, để dùng trong `REGISTER` hoặc khi đổi email bằng `UPDATE_PROFILE`. Vừa xin mã chưa đầy 60 giây vẫn nhận `100` nhưng không có thư mới, mã trước vẫn dùng được. `100` nghĩa là thư đã vào hàng đợi, không bảo đảm thư đã tới nơi. Lỗi: `200` email sai dạng, `202` email đã có tài khoản, `902` server chưa cấu hình SMTP.
 - **`REGISTER`**: tạo tài khoản mới, kèm mã của `VERIFY_EMAIL` cho đúng email đó. **Không** tự đăng nhập; client phải gửi tiếp `LOGIN`. `phone` được để rỗng. Mã chỉ bị hủy khi tạo xong tài khoản, nên gặp `201` thì đổi tên rồi gửi lại cùng mã. Lỗi: `206` mã không dùng được, `201` trùng tên đăng nhập, `202` trùng email, `204` mật khẩu dưới 8 ký tự, `200` sai định dạng (ví dụ email).
-- **`LOGIN`**: đăng nhập bằng tên đăng nhập và mật khẩu. Thành công thì kết nối chuyển sang `AUTHENTICATED` và server trả `token` để dùng cho `RESUME`. Cột `<is admin 0/1>` cho client biết có hiện chức năng quản trị hay không; `<email>` và `[phone]` của tài khoản để client điền sẵn thông tin liên hệ khi đặt vé. Lỗi: `203` sai tên hoặc mật khẩu, `307` kết nối này đã đăng nhập. Nếu tài khoản đang đăng nhập ở kết nối khác thì kết nối cũ bị đẩy ra (mục 5.2).
+- **`LOGIN`**: đăng nhập bằng tên đăng nhập và mật khẩu. Thành công thì kết nối chuyển sang `AUTHENTICATED` và server trả `token` để dùng cho `RESUME`. Cột `<is admin 0/1>` cho client biết có hiện chức năng điều hành bay hay không; `<email>` và `[phone]` của tài khoản để client điền sẵn thông tin liên hệ khi đặt vé. Lỗi: `203` sai tên hoặc mật khẩu, `307` kết nối này đã đăng nhập. Nếu tài khoản đang đăng nhập ở kết nối khác thì kết nối cũ bị đẩy ra (mục 5.2).
 - **`RESUME`**: đăng nhập lại bằng `token` của lần `LOGIN` trước, dùng khi rớt mạng và client kết nối lại. Phải `HELLO` trước. Thành công thì trả token **mới** (token cũ bị hủy). Lỗi `205` nếu token sai, hết hạn (24 giờ), đã `LOGOUT`, hoặc server đã khởi động lại.
 - **`FORGOT_PASSWORD`**: xin mã đặt lại mật khẩu, gửi tới email của tài khoản. Email không có tài khoản, hoặc vừa xin mã chưa đầy 60 giây, vẫn nhận `100` nhưng không có thư, để người ngoài không dò được email nào đã đăng ký. Lỗi: `200` email sai dạng, `902` server chưa cấu hình SMTP.
 - **`RESET_PASSWORD`**: đổi mật khẩu bằng mã trong email. **Không** tự đăng nhập. Phiên đang mở của tài khoản bị ngắt và token cũ mất hiệu lực. Lỗi: `206` mã không dùng được, `204` mật khẩu dưới 8 ký tự, `200` sai định dạng.
@@ -440,9 +440,9 @@ Cả hai lệnh cần phiên AUTHENTICATED.
 
 Sau khi đăng nhập, client **NÊN** gọi `NOTIFICATIONS|<id>|1` để nhận các thông báo phát sinh lúc offline.
 
-### 7.6. Quản trị
+### 7.6. Điều hành bay
 
-**`ADMIN_FLIGHT|<id>|<flight id>|<DELAY/RESCHEDULE/CANCEL>|[giờ đi mới]|<lý do>`** — phiên AUTHENTICATED, tài khoản quản trị. `giờ đi mới` bắt buộc với `DELAY`, `RESCHEDULE`; để rỗng với `CANCEL`.
+**`SET_FLIGHT_STATUS|<id>|<flight id>|<DELAY/RESCHEDULE/CANCEL>|[giờ đi mới]|<lý do>`** — phiên AUTHENTICATED, tài khoản quản trị. `giờ đi mới` bắt buộc với `DELAY`, `RESCHEDULE`; để rỗng với `CANCEL`.
 
 ```
 RES|<id>|100|OK|<số vé bị ảnh hưởng>

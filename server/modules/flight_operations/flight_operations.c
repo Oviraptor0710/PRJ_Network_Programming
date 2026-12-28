@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include "admin.h"
+#include "flight_operations.h"
 #include "booking.h"
 #include "db.h"
 #include "flight.h"
@@ -14,19 +14,19 @@
 #define VIETNAM_UTC_OFFSET_SECONDS (7 * 60 * 60)
 #define MESSAGE_BUFFER_SIZE 768   // lý do 255 byte + phần cố định; notify_create cắt xuống 511 byte nếu cần
 
-static const char *change_name(admin_flight_change_t change) {
+static const char *change_name(flight_operations_change_t change) {
     switch (change) {
-        case ADMIN_FLIGHT_DELAY: return "DELAY";
-        case ADMIN_FLIGHT_RESCHEDULE: return "RESCHEDULE";
+        case FLIGHT_OPERATIONS_DELAY: return "DELAY";
+        case FLIGHT_OPERATIONS_RESCHEDULE: return "RESCHEDULE";
         default: return "CANCEL";
     }
 }
 
 // Giá trị của flight_events.kind và flights.status
-static const char *event_name(admin_flight_change_t change) {
+static const char *event_name(flight_operations_change_t change) {
     switch (change) {
-        case ADMIN_FLIGHT_DELAY: return "DELAYED";
-        case ADMIN_FLIGHT_RESCHEDULE: return "RESCHEDULED";
+        case FLIGHT_OPERATIONS_DELAY: return "DELAYED";
+        case FLIGHT_OPERATIONS_RESCHEDULE: return "RESCHEDULED";
         default: return "CANCELLED";
     }
 }
@@ -39,17 +39,17 @@ static void format_vietnam_time(int64_t unix_time, char *out, size_t out_size) {
     strftime(out, out_size, "%H:%M %d/%m/%Y", &parts);
 }
 
-static void build_message(const flight_schedule_t *flight, admin_flight_change_t change, int64_t new_depart_at,
+static void build_message(const flight_schedule_t *flight, flight_operations_change_t change, int64_t new_depart_at,
                           const char *reason, char *out, size_t out_size) {
     char old_time[32], new_time[32];
     format_vietnam_time(flight->depart_at, old_time, sizeof(old_time));
     format_vietnam_time(new_depart_at, new_time, sizeof(new_time));
     switch (change) {
-        case ADMIN_FLIGHT_DELAY:
+        case FLIGHT_OPERATIONS_DELAY:
             snprintf(out, out_size, "Chuyến %s bị hoãn: giờ đi mới %s (giờ cũ %s). Lý do: %s",
                      flight->flight_number, new_time, old_time, reason);
             break;
-        case ADMIN_FLIGHT_RESCHEDULE:
+        case FLIGHT_OPERATIONS_RESCHEDULE:
             snprintf(out, out_size, "Chuyến %s đổi giờ đi từ %s sang %s. Lý do: %s",
                      flight->flight_number, old_time, new_time, reason);
             break;
@@ -66,7 +66,7 @@ static bool is_same_user_as_previous(const booking_affected_user_t *users, size_
 }
 
 // Phần việc trong transaction. Lỗi ở đâu cũng trả về, người gọi ROLLBACK.
-static status_t change_in_transaction(sqlite3 *db, int64_t flight_id, admin_flight_change_t change,
+static status_t change_in_transaction(sqlite3 *db, int64_t flight_id, flight_operations_change_t change,
                                       int64_t new_depart_at, const char *reason, int64_t now,
                                       flight_schedule_t *flight, booking_affected_user_t **users, size_t *user_count,
                                       int *ticket_count) {
@@ -78,14 +78,14 @@ static status_t change_in_transaction(sqlite3 *db, int64_t flight_id, admin_flig
         || flight->depart_at <= now) {
         return STATUS_FLIGHT_NOT_BOOKABLE;
     }
-    if (change == ADMIN_FLIGHT_DELAY && new_depart_at <= flight->depart_at) return STATUS_INVALID_VALUE;
-    if (change == ADMIN_FLIGHT_RESCHEDULE && (new_depart_at == flight->depart_at || new_depart_at <= now)) {
+    if (change == FLIGHT_OPERATIONS_DELAY && new_depart_at <= flight->depart_at) return STATUS_INVALID_VALUE;
+    if (change == FLIGHT_OPERATIONS_RESCHEDULE && (new_depart_at == flight->depart_at || new_depart_at <= now)) {
         return STATUS_INVALID_VALUE;
     }
 
     status = booking_list_affected_users(db, flight_id, users, user_count, ticket_count);
     if (status != STATUS_OK) return status;
-    status = flight_apply_change(db, flight, event_name(change), change == ADMIN_FLIGHT_CANCEL ? 0 : new_depart_at,
+    status = flight_apply_change(db, flight, event_name(change), change == FLIGHT_OPERATIONS_CANCEL ? 0 : new_depart_at,
                                  reason, now);
     if (status != STATUS_OK) return status;
 
@@ -105,8 +105,8 @@ static status_t change_in_transaction(sqlite3 *db, int64_t flight_id, admin_flig
     return STATUS_OK;
 }
 
-status_t admin_change_flight(int64_t flight_id, admin_flight_change_t change, int64_t new_depart_at,
-                             const char *reason, int64_t now, int *ticket_count, int *pushed_count) {
+status_t flight_operations_set_status(int64_t flight_id, flight_operations_change_t change, int64_t new_depart_at,
+                                      const char *reason, int64_t now, int *ticket_count, int *pushed_count) {
     *ticket_count = 0;
     *pushed_count = 0;
     sqlite3 *db = db_get();
@@ -131,7 +131,7 @@ status_t admin_change_flight(int64_t flight_id, admin_flight_change_t change, in
     for (size_t i = 0; i < user_count; i++) {
         if (is_same_user_as_previous(users, i)) continue;
         if (push_flight(users[i].user_id, flight.flight_id, flight.flight_number, change_name(change),
-                        flight.depart_at, change == ADMIN_FLIGHT_CANCEL ? 0 : new_depart_at,
+                        flight.depart_at, change == FLIGHT_OPERATIONS_CANCEL ? 0 : new_depart_at,
                         users[i].notification_id, reason)) {
             (*pushed_count)++;
         }

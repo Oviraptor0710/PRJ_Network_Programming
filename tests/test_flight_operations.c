@@ -3,15 +3,15 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <sqlite3.h>
-#include "admin.h"
+#include "flight_operations.h"
 #include "auth.h"
 #include "db.h"
 #include "register_user.h"
 
-// Kiểm thử ADMIN_FLIGHT (docs/protocol.md mục 7.6) và tin PUSH (mục 8) trên database thật tạo từ db/schema.sql.
+// Kiểm thử SET_FLIGHT_STATUS (docs/protocol.md mục 7.6) và tin PUSH (mục 8) trên database thật tạo từ db/schema.sql.
 // Chạy từ thư mục gốc của dự án: make test
 
-#define TEST_DB_PATH "build/test_admin.db"
+#define TEST_DB_PATH "build/test_flight_operations.db"
 #define SCHEMA_PATH "db/schema.sql"
 
 // Giờ Unix cố định cho cả bài test
@@ -176,7 +176,7 @@ static void read_pushed(int socket, char *out, size_t out_size) {
 static void test_delay_with_online_user(int buyer_peer) {
     int tickets = -1, pushed = -1;
     check_status("delay: thành công",
-                 admin_change_flight(1, ADMIN_FLIGHT_DELAY, DEPART + 3600, "Thời tiết xấu | bão", NOW, &tickets, &pushed),
+                 flight_operations_set_status(1, FLIGHT_OPERATIONS_DELAY, DEPART + 3600, "Thời tiết xấu | bão", NOW, &tickets, &pushed),
                  STATUS_OK);
     check_int("delay: số vé bị ảnh hưởng (không tính vé đã hoàn)", tickets, 5);
     check_int("delay: chỉ người 1 đang online", pushed, 1);
@@ -208,19 +208,19 @@ static void test_delay_with_online_user(int buyer_peer) {
 
 static void test_validation(void) {
     int tickets, pushed;
-    check_status("delay: giờ sớm hơn", admin_change_flight(6, ADMIN_FLIGHT_DELAY, DEPART - 1, "x", NOW, &tickets, &pushed),
+    check_status("delay: giờ sớm hơn", flight_operations_set_status(6, FLIGHT_OPERATIONS_DELAY, DEPART - 1, "x", NOW, &tickets, &pushed),
                  STATUS_INVALID_VALUE);
-    check_status("delay: cùng giờ", admin_change_flight(6, ADMIN_FLIGHT_DELAY, DEPART, "x", NOW, &tickets, &pushed),
+    check_status("delay: cùng giờ", flight_operations_set_status(6, FLIGHT_OPERATIONS_DELAY, DEPART, "x", NOW, &tickets, &pushed),
                  STATUS_INVALID_VALUE);
-    check_status("reschedule: cùng giờ", admin_change_flight(6, ADMIN_FLIGHT_RESCHEDULE, DEPART, "x", NOW, &tickets, &pushed),
+    check_status("reschedule: cùng giờ", flight_operations_set_status(6, FLIGHT_OPERATIONS_RESCHEDULE, DEPART, "x", NOW, &tickets, &pushed),
                  STATUS_INVALID_VALUE);
-    check_status("reschedule: giờ đã qua", admin_change_flight(6, ADMIN_FLIGHT_RESCHEDULE, NOW, "x", NOW, &tickets, &pushed),
+    check_status("reschedule: giờ đã qua", flight_operations_set_status(6, FLIGHT_OPERATIONS_RESCHEDULE, NOW, "x", NOW, &tickets, &pushed),
                  STATUS_INVALID_VALUE);
-    check_status("không có chuyến", admin_change_flight(999, ADMIN_FLIGHT_CANCEL, 0, "x", NOW, &tickets, &pushed),
+    check_status("không có chuyến", flight_operations_set_status(999, FLIGHT_OPERATIONS_CANCEL, 0, "x", NOW, &tickets, &pushed),
                  STATUS_FLIGHT_NOT_FOUND);
-    check_status("chuyến đã hủy", admin_change_flight(3, ADMIN_FLIGHT_CANCEL, 0, "x", NOW, &tickets, &pushed),
+    check_status("chuyến đã hủy", flight_operations_set_status(3, FLIGHT_OPERATIONS_CANCEL, 0, "x", NOW, &tickets, &pushed),
                  STATUS_FLIGHT_NOT_BOOKABLE);
-    check_status("chuyến đã quá giờ đi", admin_change_flight(5, ADMIN_FLIGHT_DELAY, 5000, "x", NOW + 600, &tickets, &pushed),
+    check_status("chuyến đã quá giờ đi", flight_operations_set_status(5, FLIGHT_OPERATIONS_DELAY, 5000, "x", NOW + 600, &tickets, &pushed),
                  STATUS_FLIGHT_NOT_BOOKABLE);
     check_int("lỗi: không ghi flight_events cho chuyến 6", query_int("SELECT COUNT(*) FROM flight_events WHERE flight_id = 6"), 0);
 }
@@ -231,7 +231,7 @@ static void test_conflict_rolls_back(void) {
     long long notifications_before = query_int("SELECT COUNT(*) FROM notifications");
     // Chuyến 4 cùng số hiệu VN213 đã có giờ đi 107200
     check_status("trùng số hiệu và giờ đi",
-                 admin_change_flight(1, ADMIN_FLIGHT_RESCHEDULE, DEPART + 7200, "x", NOW, &tickets, &pushed),
+                 flight_operations_set_status(1, FLIGHT_OPERATIONS_RESCHEDULE, DEPART + 7200, "x", NOW, &tickets, &pushed),
                  STATUS_INVALID_VALUE);
     check_int("trùng: không ghi thêm flight_events", query_int("SELECT COUNT(*) FROM flight_events"), events_before);
     check_int("trùng: không tạo thêm thông báo", query_int("SELECT COUNT(*) FROM notifications"), notifications_before);
@@ -241,7 +241,7 @@ static void test_conflict_rolls_back(void) {
 
 static void test_cancel_offline_user(void) {
     int tickets = -1, pushed = -1;
-    check_status("cancel: thành công", admin_change_flight(2, ADMIN_FLIGHT_CANCEL, 0, "Hãng ngừng khai thác", NOW, &tickets, &pushed),
+    check_status("cancel: thành công", flight_operations_set_status(2, FLIGHT_OPERATIONS_CANCEL, 0, "Hãng ngừng khai thác", NOW, &tickets, &pushed),
                  STATUS_OK);
     check_int("cancel: số vé", tickets, 1);
     check_int("cancel: người 2 offline nên không có tin đẩy", pushed, 0);
@@ -252,14 +252,14 @@ static void test_cancel_offline_user(void) {
               query_int("SELECT COUNT(*) FROM flight_events WHERE flight_id = 2 AND kind = 'CANCELLED' AND new_depart_at IS NULL"), 1);
     check_int("cancel: người 2 có thông báo để xem khi đăng nhập lại",
               query_int("SELECT COUNT(*) FROM notifications WHERE user_id = 2 AND kind = 'FLIGHT'"), 1);
-    check_status("cancel: hủy lần hai", admin_change_flight(2, ADMIN_FLIGHT_CANCEL, 0, "x", NOW, &tickets, &pushed),
+    check_status("cancel: hủy lần hai", flight_operations_set_status(2, FLIGHT_OPERATIONS_CANCEL, 0, "x", NOW, &tickets, &pushed),
                  STATUS_FLIGHT_NOT_BOOKABLE);
 }
 
 static void test_flight_without_tickets(void) {
     int tickets = -1, pushed = -1;
     long long notifications_before = query_int("SELECT COUNT(*) FROM notifications");
-    check_status("không có vé: đổi lịch", admin_change_flight(6, ADMIN_FLIGHT_RESCHEDULE, DEPART - 500, "Đổi lịch bay", NOW, &tickets, &pushed),
+    check_status("không có vé: đổi lịch", flight_operations_set_status(6, FLIGHT_OPERATIONS_RESCHEDULE, DEPART - 500, "Đổi lịch bay", NOW, &tickets, &pushed),
                  STATUS_OK);
     check_int("không có vé: 0 vé", tickets, 0);
     check_int("không có vé: không tạo thông báo", query_int("SELECT COUNT(*) FROM notifications"), notifications_before);
@@ -295,9 +295,9 @@ int main(void) {
     test_flight_without_tickets();
 
     if (failures == 0) {
-        printf("test_admin: tất cả đạt\n");
+        printf("test_flight_operations: tất cả đạt\n");
         return 0;
     }
-    printf("test_admin: %d lỗi\n", failures);
+    printf("test_flight_operations: %d lỗi\n", failures);
     return 1;
 }

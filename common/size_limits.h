@@ -9,7 +9,7 @@
 #define MAX_LINE_SIZE 4096         // một dòng giao thức
 #define MAX_FIELD_COUNT 64              // số trường tối đa trên một dòng
 #define RECV_BUFFER_SIZE 8192      // gấp đôi một dòng, chứa phần dư khi một lần recv nhận nhiều dòng
-#define COMMAND_NAME_SIZE 16       // tên lệnh/loại tin đẩy tối đa 15 byte (dài nhất hiện có: FORGOT_PASSWORD, 15)
+#define COMMAND_NAME_SIZE 18       // tên lệnh/loại tin đẩy tối đa 17 byte (dài nhất hiện có: SET_FLIGHT_STATUS, 17)
 #define REQUEST_ID_SIZE 11         // request id 1..2147483647, tối đa 10 chữ số
 #define RESPONSE_CODE_SIZE 4       // mã phản hồi 3 chữ số
 #define PEER_ADDRESS_SIZE 48       // "255.255.255.255:65535" là 21 byte; dư cho IPv6 sau này

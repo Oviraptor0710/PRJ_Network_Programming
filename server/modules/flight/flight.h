@@ -85,7 +85,7 @@ status_t flight_compare(const char *origin, const char *destination, int64_t day
 status_t flight_seatmap(int64_t flight_id, const char *seat_class, flight_seat_t rows[], size_t max_rows,
                         size_t *row_count);
 
-// Dưới đây là các hàm dùng chung một transaction với module gọi (booking hoặc admin mở transaction rồi truyền db xuống).
+// Dưới đây là các hàm dùng chung một transaction với module gọi (booking hoặc flight_operations mở transaction rồi truyền db xuống).
 
 // Đọc chuyến, không xét còn bán được hay không. Lỗi: STATUS_FLIGHT_NOT_FOUND.
 status_t flight_get(sqlite3 *db, int64_t flight_id, flight_schedule_t *flight);

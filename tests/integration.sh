@@ -254,10 +254,10 @@ sleep 1
 ipn "$(db "SELECT txn_ref FROM payments WHERE order_id=$ORDER2")" "$(db "SELECT amount FROM orders WHERE id=$ORDER2")" 00 00 >/dev/null
 sleep 1
 NEWTIME=$(db "SELECT depart_at + 14400 FROM flights WHERE id=$FLIGHT2")
-say admin "ADMIN_FLIGHT $FLIGHT2|DELAY|$NEWTIME|Thoi tiet xau"
+say admin "SET_FLIGHT_STATUS $FLIGHT2|DELAY|$NEWTIME|Thoi tiet xau"
 check "người có vé nhận PUSH FLIGHT khi online" 'until_match $BUYER "^<< PUSH FLIGHT:" 5'
-say $BUYER "ADMIN_FLIGHT $FLIGHT2|CANCEL||x"
-check "người thường không dùng được lệnh quản trị (306)" 'until_match $BUYER "^ERR 306" 5'
+say $BUYER "SET_FLIGHT_STATUS $FLIGHT2|CANCEL||x"
+check "người thường không dùng được lệnh điều hành bay (306)" 'until_match $BUYER "^ERR 306" 5'
 check "thông báo FLIGHT được lưu cho người offline" '[ "$(db "SELECT COUNT(*) FROM notifications WHERE kind=\"FLIGHT\"")" -ge 1 ]'
 
 # ---------- 7. Kết quả ----------
