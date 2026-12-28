@@ -244,8 +244,8 @@ void booking_handle_tickets(client_t *client, const request_t *request, char *fi
         int64_to_text(ticket->price, price, sizeof(price));
         const char *row[] = { "ROW", request->id, ticket->ticket_no, ticket->full_name, ticket->flight_number,
                               ticket->origin, ticket->destination, depart_at, ticket->seat_no, ticket->seat_class,
-                              ticket->status, price };
-        list_reply_add(&reply, row, 12);
+                              ticket->status, price, ticket->can_cancel ? "1" : "0" };
+        list_reply_add(&reply, row, 13);
     }
     list_reply_send(&reply);
     free(rows);

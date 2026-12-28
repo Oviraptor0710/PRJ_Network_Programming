@@ -405,7 +405,7 @@ RES|<id>|100|OK|<order id>|<BOOKING/CHANGE>|<trạng thái>|<số tiền>|<hạn
 |---|---|
 | `BOOKINGS\|<id>` | `101`, mỗi `ROW`: `<mã đặt chỗ>\|<ONE_WAY/ROUND_TRIP>\|<ngày tạo>\|<from>\|<to>\|<giờ đi chặng đầu>\|<trạng thái đơn gần nhất>\|[order id chờ trả]\|[số tiền]\|[hạn giữ ghế]\|<email liên hệ>\|[điện thoại liên hệ]\|<số vé>\|<số vé đã hủy>` |
 | `UPDATE_CONTACT\|<id>\|<mã đặt chỗ>\|<email liên hệ>\|<điện thoại liên hệ>` | `100\|OK` |
-| `LIST_TICKETS\|<id>\|<mã đặt chỗ>` | `101`, mỗi `ROW`: `<số vé>\|<họ tên>\|<số hiệu chuyến>\|<from>\|<to>\|<giờ đi>\|<ghế>\|<hạng>\|<trạng thái vé>\|<giá>` |
+| `LIST_TICKETS\|<id>\|<mã đặt chỗ>` | `101`, mỗi `ROW`: `<số vé>\|<họ tên>\|<số hiệu chuyến>\|<from>\|<to>\|<giờ đi>\|<ghế>\|<hạng>\|<trạng thái vé>\|<giá>\|<hủy được 0/1>` |
 | `TICKET_DETAIL\|<id>\|<số vé>` | `100\|OK\|<số vé>\|<mã đặt chỗ>\|<họ tên>\|<số giấy tờ>\|<tên hãng>\|<số hiệu>\|<from>\|<to>\|<giờ đi>\|<giờ đến>\|<ghế>\|<hạng>\|<giá>\|<trạng thái>\|<giờ cấp>`. Đủ thông tin để in vé |
 | `CANCEL_QUOTE\|<id>\|<số vé>` | `100\|OK\|<phí hoàn>\|<số tiền được hoàn>`. Chỉ báo giá, không đổi gì |
 | `CANCEL_TICKET\|<id>\|<số vé>` | `100\|OK\|<trạng thái vé mới>\|<số tiền hoàn>` |
@@ -416,7 +416,7 @@ Tất cả lệnh ở mục 7.4 cần phiên AUTHENTICATED và chỉ làm việc
 
 - **`BOOKINGS`**: danh sách các đặt chỗ của người dùng. Mỗi dòng là một `mã đặt chỗ`; `from`, `to`, `giờ đi` lấy từ chặng đầu. Muốn xem vé của đặt chỗ nào thì gửi tiếp `LIST_TICKETS`. Ba trường `order id chờ trả`, `số tiền`, `hạn giữ ghế` là đơn đang `HOLD` hoặc `PENDING_PAYMENT` và còn hạn của đặt chỗ đó (đặt mới hoặc đổi vé), để client cho thanh toán lại mà người dùng không phải nhớ mã đơn; không có đơn chờ trả thì cả ba rỗng. Có nhiều đơn chờ thì trả đơn hết hạn sớm nhất. Tiếp theo là `email liên hệ` và `điện thoại liên hệ` hiện tại của đặt chỗ. `số vé` là số vé đã cấp, không tính vé cũ đã đổi sang vé khác (`0` khi chưa thanh toán); `số vé đã hủy` bằng `số vé` nghĩa là cả đặt chỗ đã hủy.
 - **`UPDATE_CONTACT`**: cập nhật `email liên hệ` và `điện thoại liên hệ` của một đặt chỗ đã tạo. Cả hai trường đều **bắt buộc**, kiểm tra cùng quy tắc với lệnh `BOOK` (`email` đúng dạng; `điện thoại` 8–20 ký tự, chữ số, có thể bắt đầu bằng `+`). Chỉ chủ sở hữu đặt chỗ mới sửa được; mã đặt chỗ không tồn tại hoặc của người khác nhận `240`, sai định dạng nhận `200`. Thay đổi áp dụng cho các email vé và thông báo gửi về sau cho đặt chỗ đó.
-- **`LIST_TICKETS`**: danh sách vé thuộc một đặt chỗ, mỗi dòng một vé (một hành khách trên một chặng; khứ hồi có hai vé cho mỗi người). Đây là dạng tóm tắt để hiện danh sách.
+- **`LIST_TICKETS`**: danh sách vé thuộc một đặt chỗ, mỗi dòng một vé (một hành khách trên một chặng; khứ hồi có hai vé cho mỗi người). Đây là dạng tóm tắt để hiện danh sách. `hủy được` là `1` khi vé còn trong hạn hủy lúc hỏi (cùng cách tính với `CANCEL_QUOTE`), để client không hiện nút hủy cho vé đã quá hạn. Đây chỉ là gợi ý cho giao diện: `CANCEL_TICKET` vẫn kiểm tra lại, và vẫn báo `225` khi vé đang có đơn đổi chờ thanh toán.
 - **`TICKET_DETAIL`**: chi tiết một vé, đủ để in vé điện tử. `giờ cấp` là lúc đơn được thanh toán xong và vé chuyển sang `ISSUED`. Lỗi: `240`.
 - **`CANCEL_QUOTE`**: hỏi trước "nếu hủy vé này thì sao" mà **không** đổi gì. Trả `phí hoàn` (0 khi hãng hủy, đổi lịch hoặc hoãn từ 3 giờ sau khi khách đặt vé) và `số tiền được hoàn` = giá vé − phí, tối thiểu 0. Client nên hiện cho người dùng xác nhận trước khi gửi `CANCEL_TICKET`. Lỗi: `240`, `241` (quá hạn hủy, hoặc vé phổ thông còn dưới 24 giờ), `245` (vé không còn `ISSUED`).
 - **`CANCEL_TICKET`**: hủy vé thật, với con số đúng như `CANCEL_QUOTE` tại thời điểm gọi (có thể khác nếu đã qua mốc 24 giờ). Ghế được nhả ngay. `trạng thái vé mới` là `CANCEL_REQUESTED` khi cần hoàn tiền qua VNPAY, hoặc `REFUNDED` khi số tiền hoàn bằng 0. Kết quả hoàn tiền thật đến sau bằng `PUSH|REFUND`. Lỗi như `CANCEL_QUOTE`, thêm `225` khi vé đang có một đơn đổi chờ thanh toán.
@@ -509,8 +509,8 @@ S: PUSH|TICKET|K7Q2MX|55|2|301
 S: PUSH|ORDER|55|PAID|301|Đơn 55 (mã đặt chỗ K7Q2MX) đã thanh toán, đã cấp 2 vé
 C: LIST_TICKETS|6|K7Q2MX
 S: RES|6|101|OK|2
-S: ROW|6|7380000000001|Nguyễn Văn An|VJ123|HAN|SGN|1797382800|12A|ECONOMY|ISSUED|1250000
-S: ROW|6|7380000000002|Trần Thị Bình|VJ123|HAN|SGN|1797382800|12B|ECONOMY|ISSUED|1250000
+S: ROW|6|7380000000001|Nguyễn Văn An|VJ123|HAN|SGN|1797382800|12A|ECONOMY|ISSUED|1250000|1
+S: ROW|6|7380000000002|Trần Thị Bình|VJ123|HAN|SGN|1797382800|12B|ECONOMY|ISSUED|1250000|1
 C: CANCEL_TICKET|7|7380000000002
 S: RES|7|241|Vé phổ thông chỉ được hủy trước giờ bay ít nhất 24 giờ
 C: SEARCH|8|HAN|HAN|2026-12-16||1|ECONOMY||

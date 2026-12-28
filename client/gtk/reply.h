@@ -120,6 +120,7 @@ typedef struct {
     char seat_class[12];
     char status[24];
     char price[AMOUNT_TEXT_SIZE];
+    bool can_cancel;               // còn trong hạn hủy lúc server trả lời
 } ticket_row_t;
 void ticket_from_row(const cc_response_t *response, size_t row, ticket_row_t *ticket);
 

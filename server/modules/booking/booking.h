@@ -102,6 +102,7 @@ typedef struct {
     int64_t price;
     char status[TICKET_STATUS_SIZE];
     int64_t issued_at;
+    bool can_cancel;   // chỉ booking_list_tickets điền: còn trong hạn hủy lúc hỏi; đơn đổi đang chờ thì CANCEL_TICKET vẫn từ chối
 } ticket_info_t;
 
 // Mọi vé của một đặt chỗ (kể cả vé đã hủy hoặc đã đổi), xếp theo hành khách rồi giờ bay.
