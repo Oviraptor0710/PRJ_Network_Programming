@@ -36,7 +36,7 @@ CLIENT_CORE = client/client_core/client_core.c client/client_core/client_format.
 CLIENT_CFLAGS = -std=gnu11 -Wall -Wextra -Wpedantic -Wshadow -g -O0 -pthread -Icommon -Iclient/client_core
 
 # Client dòng lệnh (dùng client_core, cùng lõi với client GTK)
-build/client: client/cli/main.c $(CLIENT_CORE) client/client_core/client_core.h
+build/client: client/cli/main.c $(CLIENT_CORE) client/client_core/client_core.h common/protocol.h
 	mkdir -p build
 	$(CC) $(CLIENT_CFLAGS) client/cli/main.c $(CLIENT_CORE) -o build/client
 
@@ -52,7 +52,7 @@ build/gtk_assets.c: $(GTK_ASSETS)/assets.gresource.xml $(GTK_ASSETS)/style.css $
 build/gtk_assets.o: build/gtk_assets.c
 	$(CC) -c build/gtk_assets.c -o build/gtk_assets.o `pkg-config --cflags gio-2.0`
 
-build/client_gtk: $(GTK_SRC) build/gtk_assets.o client/gtk/app.h client/gtk/reply.h client/gtk/tickets_internal.h $(CLIENT_CORE) client/client_core/client_core.h
+build/client_gtk: $(GTK_SRC) build/gtk_assets.o client/gtk/app.h client/gtk/reply.h client/gtk/tickets_internal.h $(CLIENT_CORE) client/client_core/client_core.h common/protocol.h
 	mkdir -p build
 	$(CC) $(CLIENT_CFLAGS) $(GTK_SRC) build/gtk_assets.o $(CLIENT_CORE) -Iclient/gtk -o build/client_gtk `pkg-config --cflags --libs gtk+-3.0 fontconfig`
 
@@ -182,11 +182,11 @@ build/test_mailer: tests/test_mailer.c tests/fixture.h $(SRC) $(HDR) db/schema.s
 	$(CC) $(CFLAGS) tests/test_mailer.c $(TEST_SRC) -o build/test_mailer $(LDLIBS)
 
 # Kiểm thử client_core (định dạng, vé HTML, tự kết nối lại); chạy từ thư mục gốc dự án
-build/test_client_core: tests/test_client_core.c $(CLIENT_CORE) client/client_core/client_core.h
+build/test_client_core: tests/test_client_core.c $(CLIENT_CORE) client/client_core/client_core.h common/protocol.h
 	mkdir -p build
 	$(CC) $(CLIENT_CFLAGS) tests/test_client_core.c $(CLIENT_CORE) -o build/test_client_core
 
 # Kiểm thử việc đổi phản hồi thành struct của client GTK (không cần GTK); chạy từ thư mục gốc dự án
-build/test_reply: tests/test_reply.c client/gtk/reply.c client/gtk/reply.h $(CLIENT_CORE) client/client_core/client_core.h
+build/test_reply: tests/test_reply.c client/gtk/reply.c client/gtk/reply.h $(CLIENT_CORE) client/client_core/client_core.h common/protocol.h
 	mkdir -p build
 	$(CC) $(CLIENT_CFLAGS) -Iclient/gtk tests/test_reply.c client/gtk/reply.c $(CLIENT_CORE) -o build/test_reply
