@@ -49,7 +49,7 @@ static void trip_done(const cc_response_t *response, gpointer data) {
         char depart[64];
         format_clock(booking.depart_at, "Khởi hành %H:%M, %d/%m/%Y", depart, sizeof(depart));
         gtk_label_set_text(GTK_LABEL(trip_label), depart);
-        // Ảnh thành phố đến cho đủ 10 sân bay; sân bay lạ thì dùng ảnh bìa chung
+        // Ảnh thành phố đến; sân bay chưa có ảnh riêng thì dùng ảnh bìa chung
         set_city_cover_class(cover, booking.destination);
         clear_children(path_box);
         pack(path_box, place_column(booking.origin));

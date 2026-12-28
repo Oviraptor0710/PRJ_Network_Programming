@@ -99,8 +99,8 @@ Tất cả được khai báo tập trung ở đầu `client/gtk/assets/style.cs
   - **Regular / Fill** cho thanh điều hướng, nút bấm, ô nhập (`16–20px`).
   - **Duotone** cho thông báo (`28px`), trạng thái thanh toán (`40px`) và trạng thái trống (`48px`).
   - Luôn nạp qua `svg_icon()` / `svg_icon_set()` để render ở độ phân giải **HiDPI 2x** (`scale = 2`).
-- **Logo hãng bay (`client/gtk/assets/airlines/`):** dùng vector `.svg` (hoặc PNG gốc đã cắt sát viền) qua `airline_badge()` với HiDPI 2x, nằm trong khung trắng `.airline-logo` cố định.
-- **Ảnh địa danh (`city-*.jpg`):** đủ 10/10 sân bay trong hệ thống (`960px`, JPEG), luôn có lớp phủ tối phía dưới để chữ trắng đạt độ tương phản cao.
+- **Logo hãng bay (`client/gtk/assets/airlines/`):** dùng vector `.svg` (hoặc PNG gốc đã cắt sát viền) qua `airline_badge()` với HiDPI 2x, nằm trong khung trắng `.airline-logo` cố định. Hãng chưa có logo (Bamboo Airways, Sun PhuQuoc Airways) hiện mã hãng trên nền màu.
+- **Ảnh địa danh (`city-*.jpg`):** có cho 10 trong 22 sân bay (`960px`, JPEG), sân bay khác dùng ảnh bìa chung, luôn có lớp phủ tối phía dưới để chữ trắng đạt độ tương phản cao.
 
 ---
 

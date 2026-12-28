@@ -6,10 +6,14 @@
 
 // ---------- Danh mục ----------
 
-// Giao thức chưa có lệnh lấy danh mục sân bay; bảng này khớp với airports trong db/seed.sql, thêm sân bay thì sửa cả hai nơi
+// Giao thức chưa có lệnh lấy danh mục sân bay; bảng này khớp với data/airports.csv, thêm sân bay thì sửa cả hai nơi
 static const struct { const char *code, *city; } AIRPORTS[] = {
-    { "HAN", "Hà Nội" }, { "SGN", "TP. Hồ Chí Minh" }, { "DAD", "Đà Nẵng" }, { "CXR", "Nha Trang" }, { "PQC", "Phú Quốc" },
-    { "HPH", "Hải Phòng" }, { "VII", "Vinh" }, { "HUI", "Huế" }, { "DLI", "Đà Lạt" }, { "VCA", "Cần Thơ" },
+    { "HAN", "Hà Nội" }, { "SGN", "TP. Hồ Chí Minh" }, { "DAD", "Đà Nẵng" }, { "CXR", "Nha Trang" },
+    { "PQC", "Phú Quốc" }, { "HPH", "Hải Phòng" }, { "VII", "Vinh" }, { "HUI", "Huế" },
+    { "DLI", "Đà Lạt" }, { "VCA", "Cần Thơ" }, { "UIH", "Quy Nhơn" }, { "BMV", "Buôn Ma Thuột" },
+    { "PXU", "Pleiku" }, { "THD", "Thanh Hóa" }, { "VDO", "Hạ Long" }, { "VDH", "Đồng Hới" },
+    { "DIN", "Điện Biên Phủ" }, { "VCL", "Tam Kỳ" }, { "TBB", "Tuy Hòa" }, { "CAH", "Cà Mau" },
+    { "VCS", "Côn Đảo" }, { "VKG", "Rạch Giá" },
 };
 
 const char *city_name(const char *airport_code) {

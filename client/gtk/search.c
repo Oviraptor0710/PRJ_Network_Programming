@@ -25,6 +25,8 @@ static char seat_class[12];
 static flight_t outbound_flight;
 static int search_serial;          // tăng mỗi lần tải lại; phản hồi mang số cũ thì bỏ
 static int airline_serial;         // như trên, cho lần so sánh hãng
+static int airline_columns = 1;    // số thẻ hãng trên một hàng
+static int airline_chip_count;     // số thẻ hãng đã xếp
 
 static void load_flights(void);
 static void load_airlines(void);
@@ -142,7 +144,9 @@ static void add_airline_chip(const char *code, const char *title, const char *li
     g_object_set_data_full(G_OBJECT(button), "airline", g_strdup(code), g_free);
     g_signal_connect(button, "clicked", G_CALLBACK(on_airline_clicked), NULL);
     set_class(button, "active", strcmp(legs[current_leg].airline, code) == 0);
-    pack_fill(airline_chips, button);
+    int index = airline_chip_count++;
+    gtk_widget_set_hexpand(button, TRUE);
+    gtk_grid_attach(GTK_GRID(airline_chips), button, index % airline_columns, index / airline_columns, 1, 1);
 }
 
 static void airlines_done(const cc_response_t *response, gpointer data) {
@@ -162,6 +166,10 @@ static void airlines_done(const cc_response_t *response, gpointer data) {
         load_flights();
     }
     if (total == 0) return;
+    // Tối đa 4 thẻ một hàng; nhiều hãng hơn thì chia hàng 3 thẻ để chữ không bị ép hẹp
+    int chips = (int)response->row_count + 1;
+    airline_columns = chips <= 4 ? chips : 3;
+    airline_chip_count = 0;
     char price[48], average[48], duration[48], earliest[16];
     format_money(lowest, price, sizeof(price));
     char *line = g_strdup_printf("Từ %s", price);
@@ -419,7 +427,10 @@ static GtkWidget *build_results(void) {
     pack(tools, sort_combo);
     pack(results, head);
 
-    airline_chips = box_new(GTK_ORIENTATION_HORIZONTAL, 10, NULL);
+    airline_chips = gtk_grid_new();
+    gtk_grid_set_row_spacing(GTK_GRID(airline_chips), 10);
+    gtk_grid_set_column_spacing(GTK_GRID(airline_chips), 10);
+    gtk_grid_set_column_homogeneous(GTK_GRID(airline_chips), TRUE);
     pack(results, airline_chips);
     flight_list = box_new(GTK_ORIENTATION_VERTICAL, 10, NULL);
     pack(results, flight_list);
@@ -442,7 +453,7 @@ GtkWidget *build_search_page(void) {
     intro = box_new(GTK_ORIENTATION_VERTICAL, 6, NULL);
     gtk_widget_set_margin_top(intro, 12);
     pack(intro, title);
-    GtkWidget *hint = add_class(gtk_label_new("Chuyến bay nội địa của Vietnam Airlines, Vietjet Air và Vietravel Airlines"), "tagline");
+    GtkWidget *hint = add_class(gtk_label_new("So sánh chuyến bay nội địa của 5 hãng hàng không Việt Nam"), "tagline");
     gtk_widget_set_margin_bottom(hint, 22);
     pack(intro, hint);
     pack(hero, intro);

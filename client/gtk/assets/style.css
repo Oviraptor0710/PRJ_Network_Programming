@@ -164,6 +164,7 @@ button.booking-item.selected .pnr-chip { background-color: @blue-soft; border-co
 .airline.vn { background-image: linear-gradient(135deg, #0e7490, #155e75); }
 .airline.vj { background-image: linear-gradient(135deg, #ef4444, #b91c1c); }
 .airline.vu { background-image: linear-gradient(135deg, #8b5cf6, #6d28d9); }
+.airline.qh { background-image: linear-gradient(135deg, #16a34a, #15803d); }
 .avatar { background-color: @blue-tint; color: @blue; border-radius: 18px; padding: 10px; }
 
 /* Đường bay giữa giờ đi và giờ đến */
