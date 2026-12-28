@@ -148,7 +148,7 @@ Mỗi commit có một mục đích rõ ràng, build được và có cách ki�
 | 22 | 18–19/12 | B | feat(ticket): issue e-tickets by message and email | Chỉ đơn PAID có mã vé; client nhận `PUSH|TICKET`; email qua SMTP/TLS, lỗi thì thử lại. |
 | 23 | 19/12 | A | feat(vnpay): reconcile pending orders with querydr | Đơn VERIFYING được đối soát qua HTTPS; mất IPN không làm đơn bị đánh dấu thất bại. |
 | 24 | 19/12 | B | feat(ticket): list, inspect and export printable tickets | Chỉ chủ tài khoản xem được vé; xuất file HTML in được, có mã vé và thông tin chuyến. |
-| 25 | 19–20/12 | A | feat(notification): publish flight changes and push to holders | Admin đổi lịch/trễ/hủy chuyến; người có vé nhận ngay nếu online, nhận lại khi đăng nhập nếu offline. |
+| 25 | 19–20/12 | A | feat(notification): publish flight changes and push to holders | Người điều hành bay đổi lịch/trễ/hủy chuyến; người có vé nhận ngay nếu online, nhận lại khi đăng nhập nếu offline. |
 | 26 | 19–20/12 | B | feat(ui): add search, comparison, seat and booking screens | Tìm, so sánh, chọn ghế trên sơ đồ, nhập hành khách, mở VNPAY. |
 | 27 | 20–21/12 | A | feat(ticket): cancel by rules and track refunds | Hủy đúng quy tắc; gửi refund sandbox; trạng thái đang xử lý/đã hoàn/bị từ chối. |
 | 28 | 21/12 | A | feat(ticket): exchange tickets with fare difference | Báo giá đổi; giá cao hơn thì thanh toán chênh lệch qua VNPAY; cập nhật ghế/vé. |
@@ -179,7 +179,7 @@ Không cắt: framing, log, IPN idempotent, querydr, tin PUSH, giao diện cho c
 | Đặt vé và thanh toán (3) | 15, 16, 20, 21, 23 | Giữ ghế có hạn; VNPAY Sandbox xác nhận qua IPN/querydr trước khi cấp vé. |
 | Mã vé điện tử (2) | 22 | Mã vé duy nhất, gửi qua tin nhắn trong ứng dụng và email. |
 | Quản lý vé (3) | 24, 27, 28 | Xem chi tiết, hủy, đổi, in; trạng thái hoàn tiền rõ ràng. |
-| Thông báo chuyến bay (3) | 25 | Admin đổi lịch/trễ/hủy; người có vé nhận ngay hoặc sau khi đăng nhập. |
+| Thông báo chuyến bay (3) | 25 | Người điều hành bay đổi lịch/trễ/hủy; người có vé nhận ngay hoặc sau khi đăng nhập. |
 | Giao diện (3) | 17, 26, 29 | Mọi luồng chính làm được trên GTK, không phải gõ lệnh. |
 | Tính năng nâng cao (5) | 15, 19, 21/23 | Chọn ghế theo sơ đồ; server đa luồng có quy tắc khóa rõ ràng, kiểm chứng bằng ThreadSanitizer; SMTP và HTTPS tự cài trên socket + OpenSSL; IPN idempotent và đối soát. |
 

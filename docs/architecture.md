@@ -32,7 +32,7 @@ Tầng nghiệp vụ vẫn nhận và truyền `sqlite3 *db` để nhiều modul
 grep -rl 'sqlite3_[a-z]*(' server --include='*.c'
 ```
 
-Module không có lệnh hoặc không có bảng thì không có tầng tương ứng: `admin` không có repo, `mailer` không có handler, `push` và `session` chỉ có một file.
+Module không có lệnh hoặc không có bảng thì không có tầng tương ứng: `flight_operations` không có repo, `mailer` không có handler, `push` và `session` chỉ có một file.
 
 ## 2. Cấu trúc thư mục
 
@@ -59,7 +59,8 @@ server/
     notify/      notifications
     push/        ghép và gửi tin PUSH|
     mailer/      email_outbox, gửi SMTP
-    admin/       lệnh quản trị ADMIN_FLIGHT; không có bảng riêng
+    flight_operations/
+                 điều hành bay, lệnh SET_FLIGHT_STATUS; không có bảng riêng
   client.c       handle_client: vòng recv → framer → codec_split → dispatch_command cho một kết nối
   dispatch.c     chọn handler theo tên lệnh bằng chuỗi if/else (xem mục 5); tự xử lý HELLO, PING, QUIT;
                  nằm ngoài core/ vì phải #include handler của các module
@@ -88,13 +89,13 @@ Mỗi module có một file `.h` công khai `<tên>.h` (những hàm module khá
 |---|---|---|
 | `auth` | Xác thực email, đăng ký, đăng nhập, đặt lại mật khẩu, hồ sơ. `auth_code.c` giữ mã gửi qua email trong bộ nhớ | `users` |
 | `session` | Phiên đăng nhập: mở, `RESUME`, kết thúc, ngắt kết nối cũ; gửi dòng tới người đang online. Lệnh `RESUME`, `LOGOUT` do `auth_handler.c` nhận | không (chỉ trong bộ nhớ) |
-| `flight` | Tìm kiếm, so sánh, sơ đồ ghế, giữ/nhả ghế, đổi trạng thái chuyến (lệnh quản trị) | `airlines`, `airports`, `flights`, `flight_fares`, `flight_events`, `seats` |
+| `flight` | Tìm kiếm, so sánh, sơ đồ ghế, giữ/nhả ghế, đổi trạng thái chuyến (do `flight_operations` gọi) | `airlines`, `airports`, `flights`, `flight_fares`, `flight_events`, `seats` |
 | `booking` | Đặt chỗ, đơn, cấp vé, xem/hủy/đổi vé, tính phí, hoàn tiền | `bookings`, `passengers`, `orders`, `order_items`, `tickets`, `refunds` |
 | `payment` | Lệnh `PAY` (link VNPAY đã ký), kiểm tra IPN và Return URL, `querydr`, gửi hoàn tiền | `payments`; cập nhật `refunds` |
 | `notify` | Hộp thư thông báo | `notifications` |
 | `push` | Ghép tin `PUSH\|` và gửi tới người đang online (qua `session`) | không |
 | `mailer` | Hàng đợi email, gửi SMTP, thử lại khi lỗi | `email_outbox` |
-| `admin` | `ADMIN_FLIGHT`: hoãn, đổi lịch, hủy chuyến và báo cho người có vé | không |
+| `flight_operations` | `SET_FLIGHT_STATUS`: hoãn, đổi lịch, hủy chuyến và báo cho người có vé | không |
 
 **Quy tắc sở hữu dữ liệu:** chỉ module sở hữu bảng mới được **ghi** vào bảng đó; module khác muốn ghi thì gọi hàm công khai của module chủ. **Đọc** cũng nên như vậy, trừ một ngoại lệ: `booking_repo.c` được `JOIN` chỉ đọc với `flights`, `airlines`, `seats`, `payments`, `users`, còn `payment_repo.c` với `orders`, `bookings`, `tickets`, vì tách thành nhiều truy vấn rời sẽ chậm và rối hơn. Khác với bản thiết kế trước, bảng `seats` thuộc `flight` (sơ đồ ghế là kho chỗ của chuyến bay), vì tìm kiếm chuyến cần đếm ghế trống; nếu `seats` thuộc `booking` thì `flight` phải đọc bảng của `booking` hoặc gọi ngược lên `booking`.
 
@@ -107,11 +108,11 @@ Ba quy tắc, kiểm tra được bằng cách xem `#include`:
 3. **Không có vòng phụ thuộc** giữa các module. Đồ thị gọi hiện tại:
 
 ```
-payment ──► booking, notify, push
-admin   ──► booking, flight, notify, mailer, push
-booking ──► auth, flight, notify, mailer, push
-push    ──► session
-auth    ──► session, mailer
+payment           ──► booking, notify, push
+flight_operations ──► booking, flight, notify, mailer, push
+booking           ──► auth, flight, notify, mailer, push
+push              ──► session
+auth              ──► session, mailer
 (flight, notify, mailer, session chỉ gọi core)
 ```
 
@@ -119,7 +120,7 @@ Một chỗ tự nhiên sẽ tạo vòng, và cách phá vòng:
 
 | Tình huống | Vòng nếu gọi thẳng | Cách xử lý |
 |---|---|---|
-| Chuyến bay trễ/hủy: `flight` phải tìm các vé bị ảnh hưởng, mà vé thuộc `booking` | flight ⇄ booking | Module `admin` đứng trên cả hai: gọi `booking_list_affected_users()` để tìm người có vé, `flight_apply_change()` để đổi chuyến, rồi gọi `notify`, `mailer` và `push` |
+| Chuyến bay trễ/hủy: `flight` phải tìm các vé bị ảnh hưởng, mà vé thuộc `booking` | flight ⇄ booking | Module `flight_operations` đứng trên cả hai: gọi `booking_list_affected_users()` để tìm người có vé, `flight_apply_change()` để đổi chuyến, rồi gọi `notify`, `mailer` và `push` |
 
 ## 5. Các điểm móc nối giữa `core` và module
 
@@ -155,7 +156,7 @@ Client không chia ba tầng trong từng module như server, vì không có SQL
 | Tầng | File trong `client/gtk/` | Việc |
 |---|---|---|
 | Điều hướng | `main.c` | Cửa sổ chính, chuyển trang, phiên đăng nhập, tự kết nối lại, nhận tin `PUSH` |
-| Màn hình | `login.c`, `profile.c`, `search.c`, `booking.c` (hành khách, ghế), `payment.c`, `tickets.c`, `notify.c`, `admin.c` | Mỗi màn hình một file: dựng widget, kiểm tra ô nhập, gửi yêu cầu, hiện kết quả |
+| Màn hình | `login.c`, `profile.c`, `search.c`, `booking.c` (hành khách, ghế), `payment.c`, `tickets.c`, `notify.c`, `flight_operations.c` | Mỗi màn hình một file: dựng widget, kiểm tra ô nhập, gửi yêu cầu, hiện kết quả |
 | Phần riêng của "Đơn của tôi" | `ticket_card.c` (khung vé, chi tiết, lưu để in), `ticket_change.c` (hủy, đổi vé), `tickets_internal.h` | Chỉ `tickets.c` và hai file này dùng |
 | Widget dùng chung | `widgets.c`, `flight_card.c`, `datepicker.c`, `format.c` (giờ, tiền, tên thành phố), `style.c` (CSS) | Không gửi yêu cầu tới server |
 | Đường tới server | `request.c`, `reply.c` | `request.c` gửi yêu cầu và kết nối trên luồng phụ; `reply.c` đổi phản hồi thành struct có tên trường |

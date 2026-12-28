@@ -98,8 +98,8 @@ Hồ sơ trong `users` chỉ dùng để hiển thị và điền sẵn cho các
 | `airline_code` | Hãng khai thác | Khóa ngoại tới `airlines.code` |
 | `flight_no` | Số hiệu **chuyến bay**, ví dụ `VN213`: mã của một dịch vụ bay (hãng + tuyến + khung giờ), lặp lại mỗi ngày. **Không phải** số hiệu máy bay (số đăng ký như `VN-A123`); project không lưu máy bay | Dữ liệu mẫu; cặp (`flight_no`, `depart_at`) duy nhất |
 | `origin`, `destination` | Sân bay đi và đến | Khóa ngoại tới `airports.code`; phải khác nhau |
-| `depart_at`, `arrive_at` | Giờ đi và giờ đến | Giờ đến phải sau giờ đi. `ADMIN_FLIGHT` sửa `depart_at` khi trễ hoặc đổi lịch |
-| `status` | `SCHEDULED` (đúng lịch), `DELAYED` (trễ), `RESCHEDULED` (đổi lịch), `CANCELLED` (hủy), `DEPARTED` (đã bay) | Mặc định `SCHEDULED`; đổi qua `ADMIN_FLIGHT` hoặc luồng nền khi đã bay |
+| `depart_at`, `arrive_at` | Giờ đi và giờ đến | Giờ đến phải sau giờ đi. `SET_FLIGHT_STATUS` sửa `depart_at` khi trễ hoặc đổi lịch |
+| `status` | `SCHEDULED` (đúng lịch), `DELAYED` (trễ), `RESCHEDULED` (đổi lịch), `CANCELLED` (hủy), `DEPARTED` (đã bay) | Mặc định `SCHEDULED`; đổi qua `SET_FLIGHT_STATUS` hoặc luồng nền khi đã bay |
 
 **`flight_fares`**: giá theo hạng. Khóa chính là cặp (`flight_id`, `seat_class`), nên mỗi chuyến có tối đa một giá cho mỗi hạng.
 
@@ -114,9 +114,9 @@ Hồ sơ trong `users` chỉ dùng để hiển thị và điền sẵn cho các
 | Cột | Ý nghĩa | Nguồn |
 |---|---|---|
 | `flight_id` | Chuyến bị thay đổi | Khóa ngoại |
-| `kind` | `DELAYED`, `RESCHEDULED`, `CANCELLED` | Từ tham số của `ADMIN_FLIGHT` |
+| `kind` | `DELAYED`, `RESCHEDULED`, `CANCELLED` | Từ tham số của `SET_FLIGHT_STATUS` |
 | `old_depart_at` | Giờ đi trước khi đổi | Server chép từ `flights.depart_at` |
-| `new_depart_at` | Giờ đi mới; `NULL` khi hủy chuyến | Từ `ADMIN_FLIGHT` |
+| `new_depart_at` | Giờ đi mới; `NULL` khi hủy chuyến | Từ `SET_FLIGHT_STATUS` |
 | `reason` | Lý do, có thể `NULL` | Quản trị viên nhập |
 | `created_at` | Lúc ghi nhận | Server |
 

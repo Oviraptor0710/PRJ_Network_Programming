@@ -118,7 +118,7 @@ Mất kết nối thì client tự nối lại và giữ nguyên nội dung đan
 
 ## Tài khoản quản trị
 
-Đăng ký tài khoản trước, chạy lệnh sau rồi đăng nhập lại:
+Tài khoản này dùng được mục **Điều hành bay** (hoãn, đổi lịch, hủy chuyến). Đăng ký tài khoản trước, chạy lệnh sau rồi đăng nhập lại:
 
 ```bash
 sqlite3 build/flight.db "UPDATE users SET is_admin = 1 WHERE username = 'ten'"

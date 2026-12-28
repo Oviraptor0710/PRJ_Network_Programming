@@ -148,7 +148,7 @@ ISSUED ──yêu cầu hủy──► CANCEL_REQUESTED ──gửi lệnh hoàn
 | Trễ từ 3 giờ trở lên, hoặc đổi lịch | `DELAYED` / `RESCHEDULED` | Hủy hoàn **100%** hoặc đổi **miễn phí** (không phí, không thu chênh lệch) sang chuyến cùng tuyến, cùng hạng |
 | Hủy chuyến | `CANCELLED` | Như trên |
 
-- Sự kiện được tạo bằng lệnh quản trị (admin) để demo.
+- Sự kiện được tạo bằng lệnh điều hành bay `SET_FLIGHT_STATUS` (cần tài khoản quản trị) để demo.
 - Mọi hành khách có vé `ISSUED` trên chuyến đó nhận: tin đẩy `PUSH|FLIGHT|…` nếu đang online, thông báo lưu trong ứng dụng (xem khi đăng nhập lại), và email gửi tới email liên hệ của đặt chỗ.
 - Hủy/đổi do hãng không áp dụng hạn chót ở mục 4.1, miễn là trước giờ khởi hành mới.
 
