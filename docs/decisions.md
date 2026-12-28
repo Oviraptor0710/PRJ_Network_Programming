@@ -248,6 +248,22 @@ Kiểm thử thanh toán: test đơn vị và `tests/integration.sh` tự ký IP
 - Tin `PUSH` vẫn có thể bị bỏ; client đọc lại bằng `NOTIFICATIONS`.
 
 ---
+## ADR-019. Xác thực email trước khi tạo tài khoản
+
+**Bối cảnh.** Vé điện tử và mã đặt lại mật khẩu đều gửi tới email của tài khoản, nhưng trước đây server chỉ kiểm tra định dạng. Gõ nhầm email thì không nhận được vé và không lấy lại được mật khẩu; người khác cũng có thể chiếm email không phải của mình.
+
+**Quyết định.**
+- Xin mã bằng `VERIFY_EMAIL`, rồi gửi mã kèm trong `REGISTER`. Chưa có mã đúng thì không có dòng nào trong `users`.
+- Không chọn cách tạo tài khoản trước rồi xác thực sau: cách đó cần thêm cột trạng thái, chặn chức năng của tài khoản chưa xác thực và dọn tài khoản bỏ dở.
+- Đổi email bằng `UPDATE_PROFILE` cũng cần mã, nếu không thì đăng ký bằng email thật rồi đổi sang email bất kỳ là bỏ qua được bước xác thực.
+- Dùng chung cơ chế mã với đặt lại mật khẩu (`auth_code.c`). Mỗi việc có bảng mã riêng 256 ô trong bộ nhớ, để người chưa đăng nhập xin nhiều mã đăng ký không đẩy mất mã đặt lại mật khẩu.
+
+**Hệ quả.**
+- Bắt buộc cấu hình SMTP để đăng ký tài khoản mới; tài khoản cũ không bị ảnh hưởng.
+- `REGISTER` và `UPDATE_PROFILE` thêm một trường ở cuối. Phiên bản giao thức giữ là `1` để client cũ vẫn đăng nhập, tìm và đặt vé được; riêng hai lệnh này client cũ nhận `302` cho đến khi cập nhật.
+- `VERIFY_EMAIL` trả `202` khi email đã có tài khoản, nên người ngoài dò được email nào đã đăng ký. `REGISTER` vốn đã trả `202` như vậy.
+- Giới hạn: chỉ hạn chế số thư theo từng email, chưa hạn chế theo địa chỉ IP. Xin mã cho hơn 256 email trong 10 phút thì mã cũ nhất bị bỏ.
+
 
 ## Việc phụ thuộc bên ngoài
 

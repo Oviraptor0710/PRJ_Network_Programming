@@ -136,7 +136,7 @@ mọi trạng thái ── QUIT, hoặc bị đẩy ra (PUSH|SESSION|KICKED) ─
 | Trạng thái | Lệnh được phép | Gửi lệnh khác thì |
 |---|---|---|
 | `CONNECTED` | `HELLO`, `QUIT` | `304` |
-| `READY` | `PING`, `REGISTER`, `LOGIN`, `RESUME`, `FORGOT_PASSWORD`, `RESET_PASSWORD`, `SEARCH`, `COMPARE`, `SEATMAP`, `QUIT` | `305` |
+| `READY` | `PING`, `VERIFY_EMAIL`, `REGISTER`, `LOGIN`, `RESUME`, `FORGOT_PASSWORD`, `RESET_PASSWORD`, `SEARCH`, `COMPARE`, `SEATMAP`, `QUIT` | `305` |
 | `AUTHENTICATED` | Mọi lệnh trừ `HELLO`, `REGISTER`, `LOGIN`, `RESUME`, `FORGOT_PASSWORD`, `RESET_PASSWORD` | `307` |
 
 Lệnh bắt đầu bằng `ADMIN_` còn yêu cầu tài khoản quản trị; người thường gửi thì nhận `306`.
@@ -212,7 +212,7 @@ Server **KHÔNG ĐƯỢC** đóng kết nối vì lỗi 2xx, 3xx hay 9xx; client
 | 203 | `BAD_CREDENTIALS` | Sai tên đăng nhập hoặc mật khẩu (không nói rõ sai cái nào) |
 | 204 | `WEAK_PASSWORD` | Mật khẩu dưới 8 ký tự |
 | 205 | `SESSION_INVALID` | Token `RESUME` sai hoặc hết hạn |
-| 206 | `EMAIL_CODE_INVALID` | Mã đặt lại mật khẩu sai, hết hạn, đã nhập sai 5 lần, hoặc email không có tài khoản (không nói rõ) |
+| 206 | `EMAIL_CODE_INVALID` | Mã gửi qua email sai, hết hạn, đã nhập sai 5 lần, hoặc chưa xin mã cho email đó (không nói rõ). Dùng cho `REGISTER`, `UPDATE_PROFILE`, `RESET_PASSWORD`; với `RESET_PASSWORD` còn gồm email không có tài khoản |
 | **Chuyến bay** | | |
 | 210 | `FLIGHT_NOT_FOUND` | Không có chuyến |
 | 211 | `FLIGHT_NOT_BOOKABLE` | Chuyến đã hủy, đã bay hoặc còn dưới 3 giờ |
@@ -244,7 +244,7 @@ Server **KHÔNG ĐƯỢC** đóng kết nối vì lỗi 2xx, 3xx hay 9xx; client
 | **Lỗi hệ thống** | | |
 | 900 | `INTERNAL_ERROR` | Lỗi không lường trước (chi tiết chỉ ghi vào log server) |
 | 901 | `DATABASE_BUSY` | SQLite bận quá `busy_timeout` |
-| 902 | `GATEWAY_UNAVAILABLE` | Server chưa cấu hình VNPAY hoặc không gọi được; chưa cấu hình SMTP khi `FORGOT_PASSWORD` |
+| 902 | `GATEWAY_UNAVAILABLE` | Server chưa cấu hình VNPAY hoặc không gọi được; chưa cấu hình SMTP khi `VERIFY_EMAIL`, `FORGOT_PASSWORD` |
 | 903 | `SERVER_FULL` | Đã đủ số client tối đa; server gửi mã này rồi đóng kết nối |
 
 Một lỗi chỉ có một mã. Nếu một yêu cầu sai nhiều chỗ, server báo lỗi đầu tiên theo thứ tự: 3xx (cú pháp, phiên, quyền) → 2xx (nghiệp vụ).
@@ -281,14 +281,15 @@ Ba loại định danh hay bị nhầm: `order id` là đơn thanh toán (tiền
 |---|---|---|
 | `HELLO\|<id>\|<phiên bản giao thức>\|<tên client>` | CONNECTED | `RES\|<id>\|100\|OK\|<phiên bản server>\|<giờ server>\|<số giây giữ ghế>` |
 | `PING\|<id>` | READY | `RES\|<id>\|100\|PONG\|<giờ server>` |
-| `REGISTER\|<id>\|<username>\|<email>\|<password>\|[phone]` | READY | `RES\|<id>\|100\|OK\|<user id>` |
+| `VERIFY_EMAIL\|<id>\|<email>` | READY, AUTHENTICATED | `RES\|<id>\|100\|<text>` |
+| `REGISTER\|<id>\|<username>\|<email>\|<password>\|[phone]\|<mã 6 chữ số>` | READY | `RES\|<id>\|100\|OK\|<user id>` |
 | `LOGIN\|<id>\|<username>\|<password>` | READY | `RES\|<id>\|100\|OK\|<user id>\|<username>\|<is admin 0/1>\|<token>\|<email>\|[phone]` |
 | `RESUME\|<id>\|<token>` | READY | Như `LOGIN` (token mới) |
 | `FORGOT_PASSWORD\|<id>\|<email>` | READY | `RES\|<id>\|100\|<text>` |
 | `RESET_PASSWORD\|<id>\|<email>\|<mã 6 chữ số>\|<mật khẩu mới>` | READY | `RES\|<id>\|100\|OK` |
 | `LOGOUT\|<id>` | AUTHENTICATED | `RES\|<id>\|100\|OK` |
 | `PROFILE\|<id>` | AUTHENTICATED | `RES\|<id>\|100\|OK\|<user id>\|<username>\|<email>\|[phone]\|[danh xưng]\|[họ tên]\|[ngày sinh]\|[số giấy tờ]` |
-| `UPDATE_PROFILE\|<id>\|<email>\|[phone]\|[danh xưng]\|[họ tên]\|[ngày sinh]\|[số giấy tờ]` | AUTHENTICATED | `RES\|<id>\|100\|OK` |
+| `UPDATE_PROFILE\|<id>\|<email>\|[phone]\|[danh xưng]\|[họ tên]\|[ngày sinh]\|[số giấy tờ]\|[mã 6 chữ số]` | AUTHENTICATED | `RES\|<id>\|100\|OK` |
 | `CHANGE_PASSWORD\|<id>\|<mật khẩu cũ>\|<mật khẩu mới>` | AUTHENTICATED | `RES\|<id>\|100\|OK` |
 | `QUIT\|<id>` | mọi trạng thái | `RES\|<id>\|100\|BYE`, rồi server đóng kết nối |
 
@@ -298,7 +299,8 @@ Phiên bản giao thức hiện tại là `1`. Server trả `304` nếu client g
 
 - **`HELLO`**: lệnh đầu tiên bắt buộc sau khi kết nối. Client báo phiên bản giao thức và tên mình; server báo phiên bản của nó, giờ hiện tại (để client biết độ lệch đồng hồ) và số giây giữ ghế. Thành công thì kết nối chuyển từ `CONNECTED` sang `READY`. Gửi lệnh nào khác trước đó nhận `304`.
 - **`PING`**: kiểm tra kết nối còn sống và đo độ trễ, không đổi trạng thái. Server trả `PONG` kèm giờ server.
-- **`REGISTER`**: tạo tài khoản mới. **Không** tự đăng nhập; client phải gửi tiếp `LOGIN`. `phone` được để rỗng. Lỗi: `201` trùng tên đăng nhập, `202` trùng email, `204` mật khẩu dưới 8 ký tự, `200` sai định dạng (ví dụ email).
+- **`VERIFY_EMAIL`**: xin mã xác thực gửi tới một email **chưa có tài khoản**, để dùng trong `REGISTER` hoặc khi đổi email bằng `UPDATE_PROFILE`. Vừa xin mã chưa đầy 60 giây vẫn nhận `100` nhưng không có thư mới, mã trước vẫn dùng được. `100` nghĩa là thư đã vào hàng đợi, không bảo đảm thư đã tới nơi. Lỗi: `200` email sai dạng, `202` email đã có tài khoản, `902` server chưa cấu hình SMTP.
+- **`REGISTER`**: tạo tài khoản mới, kèm mã của `VERIFY_EMAIL` cho đúng email đó. **Không** tự đăng nhập; client phải gửi tiếp `LOGIN`. `phone` được để rỗng. Mã chỉ bị hủy khi tạo xong tài khoản, nên gặp `201` thì đổi tên rồi gửi lại cùng mã. Lỗi: `206` mã không dùng được, `201` trùng tên đăng nhập, `202` trùng email, `204` mật khẩu dưới 8 ký tự, `200` sai định dạng (ví dụ email).
 - **`LOGIN`**: đăng nhập bằng tên đăng nhập và mật khẩu. Thành công thì kết nối chuyển sang `AUTHENTICATED` và server trả `token` để dùng cho `RESUME`. Cột `<is admin 0/1>` cho client biết có hiện chức năng quản trị hay không; `<email>` và `[phone]` của tài khoản để client điền sẵn thông tin liên hệ khi đặt vé. Lỗi: `203` sai tên hoặc mật khẩu, `307` kết nối này đã đăng nhập. Nếu tài khoản đang đăng nhập ở kết nối khác thì kết nối cũ bị đẩy ra (mục 5.2).
 - **`RESUME`**: đăng nhập lại bằng `token` của lần `LOGIN` trước, dùng khi rớt mạng và client kết nối lại. Phải `HELLO` trước. Thành công thì trả token **mới** (token cũ bị hủy). Lỗi `205` nếu token sai, hết hạn (24 giờ), đã `LOGOUT`, hoặc server đã khởi động lại.
 - **`FORGOT_PASSWORD`**: xin mã đặt lại mật khẩu, gửi tới email của tài khoản. Email không có tài khoản, hoặc vừa xin mã chưa đầy 60 giây, vẫn nhận `100` nhưng không có thư, để người ngoài không dò được email nào đã đăng ký. Lỗi: `200` email sai dạng, `902` server chưa cấu hình SMTP.
@@ -307,6 +309,7 @@ Phiên bản giao thức hiện tại là `1`. Server trả `304` nếu client g
 - **`PROFILE`**: xem toàn bộ hồ sơ tài khoản hiện tại của người đang đăng nhập. Các trường trong ngoặc vuông (`phone`, `danh xưng`, `họ tên`, `ngày sinh`, `số giấy tờ`) có thể rỗng nếu chưa khai báo.
 - **`UPDATE_PROFILE`**: cập nhật hồ sơ tài khoản của người đang đăng nhập. `username` không đổi được. Quy tắc từng trường:
   - `email`: **bắt buộc**, đúng dạng email; lưu chữ thường; trùng với tài khoản khác nhận `202`.
+  - `mã 6 chữ số`: **bắt buộc khi `email` khác email hiện tại** (không phân biệt hoa thường), lấy bằng `VERIFY_EMAIL` với email mới; sai hoặc thiếu nhận `206`. Giữ email cũ thì để rỗng, server bỏ qua trường này.
   - `phone`: **không bắt buộc** (được để rỗng); nếu có thì dài tối đa 20 ký tự, chỉ gồm chữ số và có thể bắt đầu bằng `+`.
   - `danh xưng`: **không bắt buộc** (được để rỗng); nếu có thì là `MR` hoặc `MS`.
   - `họ tên`: **không bắt buộc** (được để rỗng); nếu có thì tối đa 150 byte.
@@ -530,12 +533,12 @@ Các trường **PHẢI** được thay bằng `***` trước khi ghi:
 
 | Bản tin | Vị trí trường (đếm từ 0, tên lệnh là 0) |
 |---|---|
-| `REGISTER` | 4 (password) |
+| `REGISTER` | 4 (password), 6 (mã) |
 | `LOGIN` | 3 (password) |
 | `CHANGE_PASSWORD` | 2 (mật khẩu cũ), 3 (mật khẩu mới) |
 | `RESET_PASSWORD` | 3 (mã), 4 (password) |
 | `RESUME` | 2 (token) |
-| `UPDATE_PROFILE` | 7 (số giấy tờ) |
+| `UPDATE_PROFILE` | 7 (số giấy tờ), 8 (mã) |
 | Phản hồi `100` của `LOGIN`/`RESUME` | 7 (token) |
 | Phản hồi `100` của `PROFILE` | 11 (số giấy tờ) |
 | Phản hồi `100` của `PAY` | 4 (link thanh toán VNPAY) |
@@ -554,7 +557,7 @@ Tên lệnh khi tra bảng được giải mã `%XX` giống cách server giải
 
 Nếu dòng sai cú pháp, không cắt được trường hoặc thiếu trường cần che, server che cả phần dữ liệu sau tên lệnh thay vì ghi nguyên văn.
 
-Với yêu cầu `LOGIN`, `REGISTER`, `CHANGE_PASSWORD`, `RESET_PASSWORD`, `RESUME`, `UPDATE_PROFILE`, `BOOK`, "sai dạng" nghĩa là: `request id` không phải số, hoặc số trường không đúng (`LOGIN` 4, `REGISTER` 6, `CHANGE_PASSWORD` 4, `RESET_PASSWORD` 5, `RESUME` 3, `UPDATE_PROFILE` 8, `BOOK` là `8 + 6n` với `n` từ 1 đến 9). Khi đó dòng được ghi là `<lệnh>|***`, vì thiếu một trường thì mọi trường sau lệch chỗ và mật khẩu hoặc số giấy tờ có thể rơi vào ô không được che.
+Với yêu cầu `LOGIN`, `REGISTER`, `CHANGE_PASSWORD`, `RESET_PASSWORD`, `RESUME`, `UPDATE_PROFILE`, `BOOK`, "sai dạng" nghĩa là: `request id` không phải số, hoặc số trường không đúng (`LOGIN` 4, `REGISTER` 7, `CHANGE_PASSWORD` 4, `RESET_PASSWORD` 5, `RESUME` 3, `UPDATE_PROFILE` 9, `BOOK` là `8 + 6n` với `n` từ 1 đến 9). Khi đó dòng được ghi là `<lệnh>|***`, vì thiếu một trường thì mọi trường sau lệch chỗ và mật khẩu hoặc số giấy tờ có thể rơi vào ô không được che.
 
 ### 11.1. Những nơi khác cũng phải che
 

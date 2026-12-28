@@ -69,7 +69,7 @@ Quy ước chung: mọi bảng có khóa chính `id` kiểu `INTEGER PRIMARY KEY
 |---|---|---|
 | `id` | Số định danh người dùng, chính là `user id` ở protocol.md | Database cấp khi `REGISTER` |
 | `username` | Tên đăng nhập | **Bắt buộc**, người dùng nhập khi `REGISTER`; duy nhất, 4–32 ký tự, không sửa được sau khi tạo |
-| `email` | Email tài khoản | **Bắt buộc**, người dùng nhập; duy nhất, lưu chữ thường; sửa được qua `UPDATE_PROFILE` |
+| `email` | Email tài khoản | **Bắt buộc**, người dùng nhập; duy nhất, lưu chữ thường; sửa được qua `UPDATE_PROFILE`. Email luôn được xác thực bằng mã trước khi ghi nên không cần cột "đã xác thực" (tài khoản tạo trước ADR-019 thì chưa) |
 | `phone` | Số điện thoại, có thể `NULL` | **Không bắt buộc**, người dùng nhập khi `REGISTER` hoặc `UPDATE_PROFILE` |
 | `title` | Danh xưng mặc định: `MR` (ông, nam) hoặc `MS` (bà, nữ); có thể `NULL` | **Không bắt buộc**, cập nhật qua `UPDATE_PROFILE`, dùng để điền sẵn khi `BOOK` |
 | `full_name` | Họ tên mặc định, có thể `NULL` | **Không bắt buộc**, tối đa 150 byte; cập nhật qua `UPDATE_PROFILE` |

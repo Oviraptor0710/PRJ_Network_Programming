@@ -86,7 +86,7 @@ Mỗi module có một file `.h` công khai `<tên>.h` (những hàm module khá
 
 | Module | Lệnh / việc chính | Bảng sở hữu |
 |---|---|---|
-| `auth` | Đăng ký, đăng nhập, đặt lại mật khẩu, hồ sơ. `auth_code.c` giữ mã gửi qua email trong bộ nhớ | `users` |
+| `auth` | Xác thực email, đăng ký, đăng nhập, đặt lại mật khẩu, hồ sơ. `auth_code.c` giữ mã gửi qua email trong bộ nhớ | `users` |
 | `session` | Phiên đăng nhập: mở, `RESUME`, kết thúc, ngắt kết nối cũ; gửi dòng tới người đang online. Lệnh `RESUME`, `LOGOUT` do `auth_handler.c` nhận | không (chỉ trong bộ nhớ) |
 | `flight` | Tìm kiếm, so sánh, sơ đồ ghế, giữ/nhả ghế, đổi trạng thái chuyến (lệnh quản trị) | `airlines`, `airports`, `flights`, `flight_fares`, `flight_events`, `seats` |
 | `booking` | Đặt chỗ, đơn, cấp vé, xem/hủy/đổi vé, tính phí, hoàn tiền | `bookings`, `passengers`, `orders`, `order_items`, `tickets`, `refunds` |
