@@ -165,12 +165,14 @@ static void send_command(const char *command, const char *const args[], size_t c
 
 static void print_help(void) {
     puts("Lệnh (đối số tách bằng khoảng trắng, hoặc bằng '|' nếu có khoảng trắng trong giá trị; '-' là trường rỗng):\n"
-         "  register                       đăng ký (hỏi tên, email, điện thoại, mật khẩu hai lần)\n"
+         "  register                       đăng ký (hỏi tên, email, điện thoại, mật khẩu hai lần, mã gửi tới email)\n"
          "  login                          đăng nhập (hỏi tên và mật khẩu)\n"
          "  forgot_password                quên mật khẩu: gửi mã 6 chữ số tới email\n"
          "  reset_password                 đặt mật khẩu mới bằng mã đã nhận\n"
          "  profile                        xem hồ sơ tài khoản hiện tại\n"
-         "  update_profile <email>|<phone>|<MR|MS|->|<họ tên|->|<ngày sinh|->|<số giấy tờ|->\n"
+         "  update_profile <email>|<phone>|<MR|MS|->|<họ tên|->|<ngày sinh|->|<số giấy tờ|->|<mã|->\n"
+         "                                 đổi email thì gửi verify_email trước rồi điền mã, giữ email cũ thì mã là -\n"
+         "  verify_email <email>           gửi mã xác thực 6 chữ số tới email mới\n"
          "  change_password                đổi mật khẩu khi đang đăng nhập\n"
          "  resume <token>                 đăng nhập lại bằng token\n"
          "  logout | quit | ping\n"
@@ -210,8 +212,22 @@ static void do_register(void) {
     if (!read_line("Email: ", email, sizeof(email))) return;
     if (!read_line("Điện thoại (có thể để trống): ", phone, sizeof(phone))) return;
     if (!read_new_password(password, sizeof(password))) return;
-    const char *args[] = { username, email, password, phone };
-    send_command("REGISTER", args, 4, NULL);
+
+    const char *verify_args[] = { email };
+    cc_response_t response;
+    send_command("VERIFY_EMAIL", verify_args, 1, &response);
+    int code = response.code;
+    cc_response_free(&response);
+    // Gõ nhầm mã (206) thì hỏi lại, để trống thì thôi
+    char email_code[LINE_SIZE];
+    while ((code == 100 || code == 206)
+           && read_line("Mã 6 chữ số trong email (để trống để hủy): ", email_code, sizeof(email_code)) && email_code[0] != '\0') {
+        const char *args[] = { username, email, password, phone, email_code };
+        send_command("REGISTER", args, 5, &response);
+        code = response.code;
+        cc_response_free(&response);
+        if (code == 100) break;
+    }
     memset(password, 0, sizeof(password));
 }
 
