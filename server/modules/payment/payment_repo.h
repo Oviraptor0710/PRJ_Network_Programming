@@ -76,7 +76,6 @@ status_t payment_repo_mark_queried(sqlite3 *db, int64_t payment_id, int64_t now)
 
 typedef struct {
     int64_t refund_id;
-    int64_t payment_id;
     int64_t ticket_id;           // 0: hoàn cả giao dịch (tiền đến muộn)
     int64_t amount;              // số tiền hoàn
     char txn_ref[TXN_REF_SIZE];
