@@ -125,7 +125,7 @@ Một chỗ tự nhiên sẽ tạo vòng, và cách phá vòng:
 |---|---|
 | Lệnh từ client | `server/dispatch.c` có một hàm `dispatch_command()` so tên lệnh bằng chuỗi `if / else if` (`strcmp(name, "BOOK") == 0` → `booking_handle_book(...)`). File này `#include` handler của các module nên đặt ngoài `core/`, để `core` không gọi ngược module. Thêm lệnh mới = thêm một nhánh `else if`. Khi số lệnh nhiều, có thể đổi sang bảng tên lệnh → con trỏ hàm mà không đổi nơi gọi |
 | Cổng HTTP | `main.c` gọi `http_start(cổng)`. `core/http.h` khai báo hàm `handle_http_request()`, `http.c` gọi thẳng hàm này còn `payment_ipn.c` định nghĩa nó và tự phân biệt `/vnpay/ipn` và `/vnpay/return` |
-| Việc chạy nền | Module đăng ký, ví dụ `scheduler_register("booking_expire_orders", booking_expire_orders, 1)`; `payment` đăng ký `payment_reconcile_orders` và `payment_send_refunds` (5 giây). Các việc chạy lần lượt trên một luồng, nên gọi VNPAY chậm sẽ làm trễ việc khác |
+| Việc chạy nền | Module đăng ký, ví dụ `scheduler_register(booking_expire_orders, 1)`; `payment` đăng ký `payment_reconcile_orders` và `payment_send_refunds` (5 giây). Các việc chạy lần lượt trên một luồng, nên gọi VNPAY chậm sẽ làm trễ việc khác |
 | Đẩy tin cho client | Nghiệp vụ gọi `push_...()` sau khi commit; `push` ghép dòng rồi gọi `auth_send_line()`, hàm này tìm kết nối của người dùng trong bảng phiên rồi gửi bằng `conn_try_send()` |
 | Giao dịch xuyên module | `booking` mở transaction bằng `db_begin_write()`, truyền `db` xuống `flight_hold_seat(db, ...)`. Cùng một transaction nên giữ ghế và ghi đơn là nguyên tử |
 

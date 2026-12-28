@@ -39,13 +39,13 @@ int main(int argc, char *argv[]) {
         return 1;
     }
     // Việc nền: hết hạn đơn và nhả ghế, mỗi giây một lần
-    scheduler_register("booking_expire_orders", booking_expire_orders, EXPIRE_ORDERS_INTERVAL_SECONDS);
+    scheduler_register(booking_expire_orders, EXPIRE_ORDERS_INTERVAL_SECONDS);
     // Việc nền: hỏi VNPAY (querydr) về các đơn chưa rõ kết quả; mỗi giao dịch nhiều nhất một lần mỗi phút
-    scheduler_register("payment_reconcile_orders", payment_reconcile_orders, RECONCILE_ORDERS_INTERVAL_SECONDS);
+    scheduler_register(payment_reconcile_orders, RECONCILE_ORDERS_INTERVAL_SECONDS);
     // Việc nền: gửi yêu cầu hoàn tiền sang VNPAY (hủy vé chỉ ghi yêu cầu rồi trả lời client ngay)
-    scheduler_register("payment_send_refunds", payment_send_refunds, SEND_REFUNDS_INTERVAL_SECONDS);
+    scheduler_register(payment_send_refunds, SEND_REFUNDS_INTERVAL_SECONDS);
     // Việc nền: gửi email trong hàng đợi, lỗi thì thử lại sau; 5 giây để người chờ mã đặt lại mật khẩu không phải đợi lâu
-    scheduler_register("mailer_send_pending", mailer_send_pending, SEND_MAIL_INTERVAL_SECONDS);
+    scheduler_register(mailer_send_pending, SEND_MAIL_INTERVAL_SECONDS);
     if (scheduler_start() == -1) {
         fprintf(stderr, "Khong chay duoc luong nen, ghe het han se khong duoc nha\n");
         return 1;

@@ -8,7 +8,6 @@
 #define TICK_SECONDS 1
 
 typedef struct {
-    const char *name;
     scheduler_job_t job;
     int interval_seconds;
     time_t next_run;   // giờ đồng hồ đơn điệu (giây)
@@ -41,11 +40,10 @@ static void *scheduler_thread(void *arg) {
     return NULL;
 }
 
-int scheduler_register(const char *name, scheduler_job_t job, int interval_seconds) {
-    if (started || name == NULL || job == NULL || interval_seconds < 1 || job_count >= SCHEDULER_MAX_JOBS) {
+int scheduler_register(scheduler_job_t job, int interval_seconds) {
+    if (started || job == NULL || interval_seconds < 1 || job_count >= SCHEDULER_MAX_JOBS) {
         return -1;
     }
-    jobs[job_count].name = name;
     jobs[job_count].job = job;
     jobs[job_count].interval_seconds = interval_seconds;
     jobs[job_count].next_run = monotonic_seconds() + interval_seconds;

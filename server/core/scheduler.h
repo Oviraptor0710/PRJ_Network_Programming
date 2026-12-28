@@ -12,7 +12,7 @@ typedef void (*scheduler_job_t)(void);
 
 // Đăng ký công việc chạy mỗi interval_seconds giây (lần đầu sau interval_seconds giây).
 // Chỉ gọi trước scheduler_start (không có khóa). Trả 0 nếu thành công, -1 nếu tham số sai hoặc danh sách đầy.
-int scheduler_register(const char *name, scheduler_job_t job, int interval_seconds);
+int scheduler_register(scheduler_job_t job, int interval_seconds);
 
 // Tạo luồng nền (detached) và bắt đầu chạy. Gọi một lần ở main, sau db_init.
 // Trả 0 nếu thành công, -1 nếu đã chạy hoặc không tạo được luồng.
