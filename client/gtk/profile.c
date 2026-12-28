@@ -8,6 +8,8 @@ static GtkWidget *save_button;
 static GtkWidget *verify_row, *code_entry, *send_code_button;    // chỉ hiện khi email trong ô khác email của tài khoản
 static GtkWidget *old_password_entry, *new_password_entry, *confirm_password_entry, *password_button;
 static int profile_serial;
+static profile_t filled;           // nội dung đã điền hoặc đã lưu gần nhất; ô nhập khác thì là chưa lưu
+static GtkWidget *unsaved_label;
 
 static bool is_email_changed(void) {
     return g_ascii_strcasecmp(entry_text(email_entry), app.profile.email) != 0;
@@ -24,7 +26,39 @@ static void on_email_changed(GtkEditable *entry, gpointer data) {
     update_verify_row();
 }
 
+static void compact_phone(const char *text, char *out, size_t out_size) {
+    size_t length = 0;
+    for (; *text != '\0' && length + 1 < out_size; text++) {
+        if (strchr(" .-", *text) == NULL) out[length++] = *text;
+    }
+    out[length] = '\0';
+}
+
+bool has_unsaved_profile(void) {
+    char phone[64], birth_iso[DATE_SIZE] = "";
+    compact_phone(entry_text(phone_entry), phone, sizeof(phone));
+    bool is_birth_valid = entry_text(birth_entry)[0] == '\0' || birth_picker_get_iso(birth_entry, birth_iso, sizeof(birth_iso));
+    return strcmp(entry_text(email_entry), filled.email) != 0 || strcmp(phone, filled.phone) != 0
+        || strcmp(combo_text(title_combo), filled.title) != 0 || strcmp(entry_text(name_entry), filled.full_name) != 0
+        || !is_birth_valid || strcmp(birth_iso, filled.birth_date) != 0
+        || strcmp(entry_text(id_entry), filled.identity_number) != 0;
+}
+
+static void on_form_changed(GtkWidget *widget, gpointer data) {
+    (void)widget; (void)data;
+    gtk_widget_set_visible(unsaved_label, has_unsaved_profile());
+}
+
+static void clear_passwords(void) {
+    GtkWidget *entries[] = { old_password_entry, new_password_entry, confirm_password_entry };
+    for (size_t i = 0; i < G_N_ELEMENTS(entries); i++) {
+        gtk_entry_set_text(GTK_ENTRY(entries[i]), "");
+        show_password(entries[i], false);
+    }
+}
+
 static void fill_profile_form(void) {
+    filled = app.profile;
     gtk_entry_set_text(GTK_ENTRY(username_entry), app.username);
     gtk_entry_set_text(GTK_ENTRY(email_entry), app.profile.email);
     gtk_entry_set_text(GTK_ENTRY(phone_entry), app.profile.phone);
@@ -33,6 +67,14 @@ static void fill_profile_form(void) {
     birth_picker_set_iso(birth_entry, app.profile.birth_date);
     gtk_entry_set_text(GTK_ENTRY(id_entry), app.profile.identity_number);
     update_verify_row();
+    on_form_changed(NULL, NULL);
+}
+
+void reset_profile(void) {
+    profile_serial++;              // phản hồi của phiên trước không được điền vào phiên sau
+    fill_profile_form();
+    gtk_entry_set_text(GTK_ENTRY(code_entry), "");
+    clear_passwords();
 }
 
 static void send_code_done(const cc_response_t *response, gpointer data) {
@@ -51,8 +93,9 @@ static void on_send_code_clicked(GtkButton *button, gpointer data) {
 
 static void profile_loaded(const cc_response_t *response, gpointer data) {
     if (GPOINTER_TO_INT(data) != profile_serial || report_error(response)) return;
+    bool is_unsaved = has_unsaved_profile();
     profile_from_reply(response, &app.profile);
-    fill_profile_form();
+    if (!is_unsaved) fill_profile_form();      // đang sửa dở thì giữ nguyên nội dung đã gõ
 }
 
 void refresh_profile(void) {
@@ -60,20 +103,13 @@ void refresh_profile(void) {
     request_async(profile_loaded, GINT_TO_POINTER(profile_serial), "PROFILE", NULL);
 }
 
-static void compact_phone(const char *text, char *out, size_t out_size) {
-    size_t length = 0;
-    for (; *text != '\0' && length + 1 < out_size; text++) {
-        if (strchr(" .-", *text) == NULL) out[length++] = *text;
-    }
-    out[length] = '\0';
-}
-
 static void update_profile_done(const cc_response_t *response, gpointer data) {
     profile_t *draft = data;
     gtk_widget_set_sensitive(save_button, TRUE);
     if (!report_error(response)) {
-        app.profile = *draft;
+        app.profile = filled = *draft;
         update_verify_row();
+        on_form_changed(NULL, NULL);
         show_toast("Đã cập nhật hồ sơ tài khoản", false);
     }
     g_free(draft);
@@ -126,9 +162,7 @@ static void change_password_done(const cc_response_t *response, gpointer data) {
     (void)data;
     gtk_widget_set_sensitive(password_button, TRUE);
     if (report_error(response)) return;
-    gtk_entry_set_text(GTK_ENTRY(old_password_entry), "");
-    gtk_entry_set_text(GTK_ENTRY(new_password_entry), "");
-    gtk_entry_set_text(GTK_ENTRY(confirm_password_entry), "");
+    clear_passwords();
     show_toast("Đã đổi mật khẩu thành công", false);
 }
 
@@ -154,13 +188,6 @@ static void on_change_password_clicked(GtkButton *button, gpointer data) {
     }
     gtk_widget_set_sensitive(password_button, FALSE);
     request_async(change_password_done, NULL, "CHANGE_PASSWORD", old_password, new_password, NULL);
-}
-
-static GtkWidget *password_entry_new(void) {
-    GtkWidget *entry = gtk_entry_new();
-    gtk_entry_set_visibility(GTK_ENTRY(entry), FALSE);
-    gtk_entry_set_input_purpose(GTK_ENTRY(entry), GTK_INPUT_PURPOSE_PASSWORD);
-    return entry;
 }
 
 GtkWidget *build_profile_page(void) {
@@ -225,8 +252,14 @@ GtkWidget *build_profile_page(void) {
     pack(profile_card, row3);
 
     save_button = action_button("Lưu hồ sơ", "primary", G_CALLBACK(on_save_profile_clicked), NULL);
-    gtk_widget_set_halign(save_button, GTK_ALIGN_START);
-    pack(profile_card, save_button);
+    unsaved_label = text_label("Có thay đổi chưa lưu", "small error-text strong");
+    gtk_widget_set_no_show_all(unsaved_label, TRUE);
+    GtkWidget *save_row = box_new(GTK_ORIENTATION_HORIZONTAL, 12, NULL);
+    pack(save_row, save_button);
+    pack(save_row, unsaved_label);
+    pack(profile_card, save_row);
+    GtkWidget *inputs[] = { email_entry, phone_entry, title_combo, name_entry, birth_entry, id_entry };
+    for (size_t i = 0; i < G_N_ELEMENTS(inputs); i++) g_signal_connect(inputs[i], "changed", G_CALLBACK(on_form_changed), NULL);
     pack(body, profile_card);
 
     // Thẻ đổi mật khẩu

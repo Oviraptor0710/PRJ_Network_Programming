@@ -39,6 +39,10 @@ static void remember_page(const char *next) {
 }
 
 static void open_page(const char *name) {
+    const char *current = gtk_stack_get_visible_child_name(GTK_STACK(app.pages));
+    if (strcmp(current, "profile") == 0 && strcmp(name, "profile") != 0 && has_unsaved_profile()) {
+        show_toast("Hồ sơ có thay đổi chưa lưu. Nội dung đã gõ vẫn được giữ, mở lại hồ sơ để lưu.", false);
+    }
     gtk_stack_set_visible_child_name(GTK_STACK(app.pages), name);
     // Trang đặt chỗ và thanh toán là các bước tiếp theo của "Tìm chuyến bay"
     const char *section = strcmp(name, "booking") == 0 || strcmp(name, "payment") == 0 ? "search" : name;
@@ -123,6 +127,7 @@ void enter_session(const cc_response_t *login) {
 static void leave_session(void) {
     app.username[0] = '\0';
     memset(&app.profile, 0, sizeof(app.profile));
+    reset_profile();
     app.is_admin = false;
     gtk_revealer_set_reveal_child(GTK_REVEALER(banner), FALSE);
     gtk_widget_set_sensitive(content, TRUE);
@@ -137,6 +142,13 @@ static void on_profile_clicked(GtkButton *button, gpointer data) {
 
 static void on_logout_clicked(GtkButton *button, gpointer data) {
     (void)button; (void)data;
+    confirm_t question = {
+        .title = "Đăng xuất khi chưa lưu hồ sơ?",
+        .hint = "Các thay đổi trong hồ sơ sẽ mất.",
+        .accept_label = "Đăng xuất",
+        .is_danger = true,
+    };
+    if (has_unsaved_profile() && !confirm(&question)) return;
     request_async(NULL, NULL, "LOGOUT", NULL);
     leave_session();
 }

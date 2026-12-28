@@ -180,6 +180,29 @@ const char *combo_text(GtkWidget *combo) {
     return gtk_combo_box_get_active_id(GTK_COMBO_BOX(combo));
 }
 
+void show_password(GtkWidget *entry, bool is_shown) {
+    gtk_entry_set_visibility(GTK_ENTRY(entry), is_shown);
+    GdkPixbuf *eye = icon_pixbuf(is_shown ? "eye-slash" : "eye", 18, "#64748b");
+    if (eye != NULL) {
+        gtk_entry_set_icon_from_pixbuf(GTK_ENTRY(entry), GTK_ENTRY_ICON_SECONDARY, eye);
+        g_object_unref(eye);
+    }
+    gtk_entry_set_icon_tooltip_text(GTK_ENTRY(entry), GTK_ENTRY_ICON_SECONDARY, is_shown ? "Giấu mật khẩu" : "Hiện mật khẩu");
+}
+
+static void on_eye_clicked(GtkEntry *entry, GtkEntryIconPosition position, GdkEvent *event, gpointer data) {
+    (void)position; (void)event; (void)data;
+    show_password(GTK_WIDGET(entry), !gtk_entry_get_visibility(entry));
+}
+
+GtkWidget *password_entry_new(void) {
+    GtkWidget *entry = gtk_entry_new();
+    show_password(entry, false);   // mặc định không hiện mật khẩu (protocol.md mục 11.1)
+    g_signal_connect(entry, "icon-press", G_CALLBACK(on_eye_clicked), NULL);
+    gtk_entry_set_input_purpose(GTK_ENTRY(entry), GTK_INPUT_PURPOSE_PASSWORD);
+    return entry;
+}
+
 GtkWidget *code_entry_new(void) {
     GtkWidget *entry = gtk_entry_new();
     gtk_entry_set_max_length(GTK_ENTRY(entry), EMAIL_CODE_SIZE - 1);

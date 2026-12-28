@@ -65,6 +65,8 @@ GtkWidget *svg_icon(const char *name, int size, const char *hex_color);
 void svg_icon_set(GtkImage *image, const char *name, int size, const char *hex_color);
 GtkWidget *icon_label(const char *icon_name, const char *text);   // biểu tượng rồi chữ
 GtkWidget *action_button(const char *text, const char *css_class, GCallback callback, gpointer data);
+GtkWidget *password_entry_new(void);                              // ô mật khẩu có nút mắt để hiện hoặc giấu
+void show_password(GtkWidget *entry, bool is_shown);
 GtkWidget *code_entry_new(void);                                  // ô nhập mã 6 chữ số gửi qua email
 // Nút quay lại có mũi tên trái; dùng trên nền sáng ("back-btn") hoặc trên ảnh bìa ("hero-btn")
 GtkWidget *back_button(const char *text, const char *css_class, GCallback back);
@@ -154,6 +156,8 @@ void connection_lost(void);                     // tự kết nối lại nếu 
 GtkWidget *build_login_page(void);              // login.c
 GtkWidget *build_profile_page(void);            // profile.c
 void refresh_profile(void);
+bool has_unsaved_profile(void);                 // ô hồ sơ khác với lần tải hoặc lưu gần nhất
+void reset_profile(void);                       // đăng xuất: xóa thông tin và mật khẩu gõ dở trên trang hồ sơ
 GtkWidget *build_search_page(void);             // search.c
 void reset_search(void);
 void reload_search(void);                       // tải lại lần tìm gần nhất từ chiều đi; chưa tìm lần nào thì giữ nguyên trang chủ
