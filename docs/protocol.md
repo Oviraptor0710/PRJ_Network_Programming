@@ -399,6 +399,14 @@ RES|<id>|100|OK|<link thanh toán, đã thoát ký tự>|<hạn của link>
 RES|<id>|100|OK|<order id>|<BOOKING/CHANGE>|<trạng thái>|<số tiền>|<hạn giữ ghế>|<mã đặt chỗ>
 ```
 
+**`CANCEL_ORDER|<id>|<order id>`** — phiên AUTHENTICATED. Khách tự hủy một đơn chưa trả tiền (`HOLD` hoặc `PENDING_PAYMENT`, còn hạn giữ ghế). Đơn thành `EXPIRED`, ghế được nhả ngay và đơn không còn tính vào giới hạn 2 đơn chờ thanh toán. Với đơn `CHANGE`, vé cũ giữ nguyên. Server không gửi `PUSH` vì người dùng vừa tự làm. Link VNPAY đã tạo không thu hồi được: nếu người dùng vẫn trả tiền qua link đó thì không có vé, tiền được hoàn toàn bộ ([business-rules.md](business-rules.md) mục 3.4).
+
+Lỗi: `223` không có đơn hoặc đơn của người khác; `224` đơn đã hết hạn giữ ghế hoặc đã hủy; `225` đơn đang `VERIFYING`, hoặc đã `PAID`, `FAILED`.
+
+```
+RES|<id>|100|OK
+```
+
 ### 7.4. Quản lý vé
 
 | Lệnh | Phản hồi thành công |
@@ -414,7 +422,7 @@ RES|<id>|100|OK|<order id>|<BOOKING/CHANGE>|<trạng thái>|<số tiền>|<hạn
 
 Tất cả lệnh ở mục 7.4 cần phiên AUTHENTICATED và chỉ làm việc với vé, đặt chỗ của chính người đăng nhập (vé của người khác nhận `240`). Số tiền tính theo [business-rules.md](business-rules.md) mục 4; đơn vị tiền xem mục 9.
 
-- **`BOOKINGS`**: danh sách các đặt chỗ của người dùng. Mỗi dòng là một `mã đặt chỗ`; `from`, `to`, `giờ đi` lấy từ chặng đầu. Muốn xem vé của đặt chỗ nào thì gửi tiếp `LIST_TICKETS`. Ba trường `order id chờ trả`, `số tiền`, `hạn giữ ghế` là đơn đang `HOLD` hoặc `PENDING_PAYMENT` và còn hạn của đặt chỗ đó (đặt mới hoặc đổi vé), để client cho thanh toán lại mà người dùng không phải nhớ mã đơn; không có đơn chờ trả thì cả ba rỗng. Có nhiều đơn chờ thì trả đơn hết hạn sớm nhất. Tiếp theo là `email liên hệ` và `điện thoại liên hệ` hiện tại của đặt chỗ. `số vé` là số vé đã cấp, không tính vé cũ đã đổi sang vé khác (`0` khi chưa thanh toán); `số vé đã hủy` bằng `số vé` nghĩa là cả đặt chỗ đã hủy.
+- **`BOOKINGS`**: danh sách các đặt chỗ của người dùng. Mỗi dòng là một `mã đặt chỗ`; `from`, `to`, `giờ đi` lấy từ chặng đầu. Muốn xem vé của đặt chỗ nào thì gửi tiếp `LIST_TICKETS`. Ba trường `order id chờ trả`, `số tiền`, `hạn giữ ghế` là đơn đang `HOLD` hoặc `PENDING_PAYMENT` và còn hạn của đặt chỗ đó (đặt mới hoặc đổi vé), để client cho thanh toán lại mà người dùng không phải nhớ mã đơn; không có đơn chờ trả thì cả ba rỗng. Có nhiều đơn chờ thì trả đơn hết hạn sớm nhất. Tiếp theo là `email liên hệ` và `điện thoại liên hệ` hiện tại của đặt chỗ. `số vé` là số vé đã cấp, không tính vé cũ đã đổi sang vé khác (`0` khi chưa thanh toán); `số vé đã hủy` bằng `số vé` nghĩa là cả đặt chỗ đã hủy. `trạng thái đơn gần nhất` là `CANCELLED` khi khách tự hủy đơn đó bằng `CANCEL_ORDER`; trong database và trong `ORDER` đơn này là `EXPIRED`.
 - **`UPDATE_CONTACT`**: cập nhật `email liên hệ` và `điện thoại liên hệ` của một đặt chỗ đã tạo. Cả hai trường đều **bắt buộc**, kiểm tra cùng quy tắc với lệnh `BOOK` (`email` đúng dạng; `điện thoại` 8–20 ký tự, chữ số, có thể bắt đầu bằng `+`). Chỉ chủ sở hữu đặt chỗ mới sửa được; mã đặt chỗ không tồn tại hoặc của người khác nhận `240`, sai định dạng nhận `200`. Thay đổi áp dụng cho các email vé và thông báo gửi về sau cho đặt chỗ đó.
 - **`LIST_TICKETS`**: danh sách vé thuộc một đặt chỗ, mỗi dòng một vé (một hành khách trên một chặng; khứ hồi có hai vé cho mỗi người). Đây là dạng tóm tắt để hiện danh sách. `hủy được` là `1` khi vé còn trong hạn hủy lúc hỏi (cùng cách tính với `CANCEL_QUOTE`), để client không hiện nút hủy cho vé đã quá hạn. Đây chỉ là gợi ý cho giao diện: `CANCEL_TICKET` vẫn kiểm tra lại, và vẫn báo `225` khi vé đang có đơn đổi chờ thanh toán.
 - **`TICKET_DETAIL`**: chi tiết một vé, đủ để in vé điện tử. `giờ cấp` là lúc đơn được thanh toán xong và vé chuyển sang `ISSUED`. Lỗi: `240`.

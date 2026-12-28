@@ -177,6 +177,12 @@ typedef struct {
 // Lỗi: STATUS_ORDER_NOT_FOUND, STATUS_DATABASE_BUSY, STATUS_INTERNAL_ERROR.
 status_t booking_get_order(int64_t user_id, int64_t order_id, order_info_t *order);
 
+// Khách tự hủy đơn HOLD hoặc PENDING_PAYMENT còn hạn: đơn thành EXPIRED và nhả ghế ngay; đơn CHANGE thì vé cũ giữ nguyên.
+// Đơn đã có link thì vẫn được hỏi VNPAY thêm một thời gian (verify_deadline), lỡ khách đã trả thì tiền được hoàn.
+// Lỗi: STATUS_ORDER_NOT_FOUND, STATUS_ORDER_EXPIRED, STATUS_ORDER_STATE_INVALID (VERIFYING, PAID, FAILED),
+// STATUS_DATABASE_BUSY, STATUS_INTERNAL_ERROR.
+status_t booking_cancel_order(int64_t user_id, int64_t order_id);
+
 // Các hàm dưới đây dành cho module payment, gọi bên trong transaction ghi của người gọi (db_begin_write).
 
 // Kiểm tra đơn của user_id có thanh toán được không: HOLD hoặc PENDING_PAYMENT, còn hạn giữ ghế, số tiền lớn hơn 0.

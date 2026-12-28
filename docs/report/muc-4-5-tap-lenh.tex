@@ -1,9 +1,9 @@
 \section{Tập lệnh}\label{sec:lenh}
-Giao thức có 30 lệnh, chia theo nhóm chức năng trong \bang{tab:lenh}. Mỗi lệnh có số trường cố định, riêng \code{BOOK} có $8 + 6n$ trường với $n$ là số hành khách (tối đa 9). Server kiểm tra số trường trước khi xử lý và trả mã 302 nếu sai. Cú pháp và ý nghĩa từng trường của mọi lệnh được trình bày ở Phụ lục~D.
+Giao thức có 31 lệnh, chia theo nhóm chức năng trong \bang{tab:lenh}. Mỗi lệnh có số trường cố định, riêng \code{BOOK} có $8 + 6n$ trường với $n$ là số hành khách (tối đa 9). Server kiểm tra số trường trước khi xử lý và trả mã 302 nếu sai. Cú pháp và ý nghĩa từng trường của mọi lệnh được trình bày ở Phụ lục~D.
 
 \begin{table}[!htb]
   \centering
-  \caption{30 lệnh của giao thức theo nhóm chức năng}
+  \caption{31 lệnh của giao thức theo nhóm chức năng}
   \label{tab:lenh}
   \begin{tabularx}{\textwidth}{@{}L{2.5cm}L{5.7cm}Y@{}}
     \toprule
@@ -15,7 +15,7 @@ Giao thức có 30 lệnh, chia theo nhóm chức năng trong \bang{tab:lenh}. M
     \addlinespace
     Tìm kiếm (3) & \code{SEARCH}, \code{COMPARE}, \code{SEATMAP} & Tìm chuyến theo tiêu chí, so sánh các hãng, xem sơ đồ ghế \\
     \addlinespace
-    Đặt vé (5) & \code{BOOK}, \code{PAY}, \code{ORDER}, \code{BOOKINGS}, \code{UPDATE\_CONTACT} & Giữ ghế và tạo đơn, lấy link thanh toán, xem đơn, xem danh sách đặt chỗ, sửa email và số điện thoại liên hệ \\
+    Đặt vé (6) & \code{BOOK}, \code{PAY}, \code{ORDER}, \code{CANCEL\_ORDER}, \code{BOOKINGS}, \code{UPDATE\_CONTACT} & Giữ ghế và tạo đơn, lấy link thanh toán, xem đơn, hủy đơn chưa trả tiền, xem danh sách đặt chỗ, sửa email và số điện thoại liên hệ \\
     \addlinespace
     Quản lý vé (6) & \code{LIST\_TICKETS}, \code{TICKET\_DETAIL}, \code{CANCEL\_QUOTE}, \code{CANCEL\_TICKET}, \code{CHANGE\_QUOTE}, \code{CHANGE\_TICKET} & Xem danh sách và chi tiết vé, xem trước phí rồi hủy hoặc đổi vé \\
     \addlinespace

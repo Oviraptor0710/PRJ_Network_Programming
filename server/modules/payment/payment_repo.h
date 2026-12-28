@@ -64,8 +64,8 @@ status_t payment_repo_get_order_view(sqlite3 *db, const char *txn_ref, payment_o
 status_t payment_repo_record_outcome(sqlite3 *db, int64_t payment_id, const char *old_status, const char *new_status,
                                      const payment_outcome_t *outcome, int64_t now, bool *changed);
 
-// Các giao dịch PENDING của đơn VERIFYING chưa được hỏi kể từ mốc queried_before; giao dịch lâu chưa hỏi nhất trước.
-status_t payment_repo_list_verifying(sqlite3 *db, int64_t queried_before, verifying_payment_t rows[], size_t max_rows,
+// Các giao dịch PENDING của đơn VERIFYING, và của đơn khách tự hủy khi đã có link (EXPIRED, chưa qua verify_deadline), chưa được hỏi kể từ mốc queried_before; giao dịch lâu chưa hỏi nhất trước.
+status_t payment_repo_list_verifying(sqlite3 *db, int64_t now, int64_t queried_before, verifying_payment_t rows[], size_t max_rows,
                                      size_t *count);
 
 // Ghi lúc vừa hỏi querydr.

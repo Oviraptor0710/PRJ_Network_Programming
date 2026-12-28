@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Kiểm thử tích hợp nhiều client (docs/project-plan.md commit #18 và #31): chạy server thật và nhiều client dòng lệnh
 # qua socket, cùng một database mẫu. Phủ: đăng ký/đăng nhập, nhiều client tranh một ghế,
-# thanh toán qua IPN (đúng, lặp, sai chữ ký, đơn của người khác), tin PUSH, vé và email, hủy vé và yêu cầu hoàn tiền, báo đổi giờ bay.
+# thanh toán qua IPN (đúng, lặp, sai chữ ký, đơn của người khác), tin PUSH, vé và email, hủy vé và yêu cầu hoàn tiền, báo đổi giờ bay,
+# khách tự hủy đơn chưa trả tiền.
 #
 #   bash tests/integration.sh          chạy với build/server
 #   bash tests/integration.sh --tsan   chạy với build/server_tsan (ThreadSanitizer) và báo cả cảnh báo race
@@ -267,7 +268,32 @@ say $BUYER "CHANGE_TICKET $TICKET2|$FLIGHT3|BUSINESS|"
 check "đổi vé phải trả thêm tiền nhận 102 kèm order id" 'until_match $BUYER "^OK  102 PAYMENT_REQUIRED : [0-9]+ \|" 5'
 check "đơn CHANGE chờ thanh toán, vé cũ giữ nguyên" '[ "$(db "SELECT o.kind || o.status || t.status FROM orders o, tickets t WHERE o.id = (SELECT MAX(id) FROM orders) AND t.ticket_no = \"$TICKET2\"")" = CHANGEHOLDISSUED ]'
 
-# ---------- 7. Kết quả ----------
+# ---------- 7. Khách tự hủy đơn chưa trả tiền ----------
+echo "-- Hủy giữ ghế"
+CHANGE_ORDER=$(db "SELECT MAX(id) FROM orders")
+say $LOSER "CANCEL_ORDER $CHANGE_ORDER"
+check "không hủy được đơn của người khác" '! until_match $LOSER "^OK  100 OK$" 2 && [ "$(db "SELECT status FROM orders WHERE id=$CHANGE_ORDER")" = HOLD ]'
+say $BUYER "CANCEL_ORDER $CHANGE_ORDER"
+sleep 1
+check "hủy đơn đổi vé: đơn đóng, vé cũ giữ nguyên" '[ "$(db "SELECT o.status || t.status FROM orders o, tickets t WHERE o.id = $CHANGE_ORDER AND t.ticket_no = \"$TICKET2\"")" = EXPIREDISSUED ]'
+check "hủy đơn đổi vé: không còn ghế nào bị giữ" '[ "$(db "SELECT COUNT(*) FROM seats WHERE status=\"HELD\"")" -eq 0 ]'
+say $BUYER "BOOK ECONOMY|u1@x.vn|0912345678|$FLIGHT3||1|MR|Khach Ba|2000-01-01|001204000333||"
+for _ in $(seq 1 50); do
+    ORDER3=$(db "SELECT MAX(id) FROM orders")
+    [ "$ORDER3" -gt "$CHANGE_ORDER" ] && break
+    sleep 0.1
+done
+say $BUYER "PAY $ORDER3"
+sleep 1
+say $BUYER "CANCEL_ORDER $ORDER3"
+sleep 1
+check "hủy đơn đã có link: nhả ghế, còn hỏi VNPAY" '[ "$(db "SELECT status || (verify_deadline > hold_expires_at) || (SELECT COUNT(*) FROM seats WHERE status=\"HELD\") FROM orders WHERE id=$ORDER3")" = EXPIRED10 ]'
+TICKET_COUNT=$(db "SELECT COUNT(*) FROM tickets")
+ipn "$(db "SELECT txn_ref FROM payments WHERE order_id=$ORDER3")" "$(db "SELECT amount FROM orders WHERE id=$ORDER3")" 00 00 >/dev/null
+sleep 1
+check "trả tiền sau khi hủy: không cấp vé, tạo yêu cầu hoàn tiền" '[ "$(db "SELECT ((SELECT COUNT(*) FROM tickets) - $TICKET_COUNT) || \"|\" || COUNT(*) FROM refunds WHERE reason=\"LATE_PAYMENT\"")" = "0|1" ]'
+
+# ---------- 8. Kết quả ----------
 for name in "${!FDS[@]}"; do say "$name" "QUIT"; done
 sleep 0.5
 echo

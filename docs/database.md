@@ -163,7 +163,7 @@ Hồ sơ trong `users` chỉ dùng để hiển thị và điền sẵn cho các
 | `status` | `HOLD` (đang giữ ghế, chưa tạo link), `PENDING_PAYMENT` (đã tạo link thanh toán), `VERIFYING` (đang hỏi lại VNPAY kết quả), `PAID`, `FAILED`, `EXPIRED` | Mặc định `HOLD`; chuyển trạng thái theo [business-rules.md](business-rules.md) |
 | `amount` | Tổng tiền phải trả, từ 0 trở lên | Server tính từ `order_items` |
 | `hold_expires_at` | Hạn giữ ghế = lúc tạo + `HOLD_SECONDS` | Server tính; luồng nền dùng để chuyển đơn sang `EXPIRED` |
-| `verify_deadline` | Hạn cuối còn hỏi lại VNPAY khi `VERIFYING`; `NULL` ở các trạng thái khác | Server |
+| `verify_deadline` | Hạn cuối còn hỏi lại VNPAY khi `VERIFYING`, hoặc khi `EXPIRED` do người dùng tự hủy đơn đã có link (chỉ mục `idx_orders_cancelled`); `NULL` ở các trường hợp khác | Server |
 | `created_at`, `updated_at` | Lúc tạo, lúc đổi gần nhất | Server |
 
 **`order_items`**: dòng hàng của đơn = một hành khách × một chặng × một ghế

@@ -121,13 +121,16 @@ CREATE TABLE orders (
                     CHECK (status IN ('HOLD', 'PENDING_PAYMENT', 'VERIFYING', 'PAID', 'FAILED', 'EXPIRED')),
     amount          INTEGER NOT NULL CHECK (amount >= 0),
     hold_expires_at INTEGER NOT NULL,
-    verify_deadline INTEGER,                     -- hạn cuối hỏi querydr khi VERIFYING
+    verify_deadline INTEGER,                     -- hạn cuối hỏi querydr: đơn VERIFYING, hoặc EXPIRED do khách tự hủy khi đã có link
     created_at      INTEGER NOT NULL,
     updated_at      INTEGER NOT NULL
 );
 -- Luồng nền quét đơn chưa kết thúc theo hạn.
 CREATE INDEX idx_orders_open ON orders(status, hold_expires_at)
     WHERE status IN ('HOLD', 'PENDING_PAYMENT', 'VERIFYING');
+-- Đơn khách tự hủy khi đã có link, còn phải hỏi VNPAY.
+CREATE INDEX idx_orders_cancelled ON orders(verify_deadline)
+    WHERE status = 'EXPIRED' AND verify_deadline IS NOT NULL;
 
 -- Dòng hàng của đơn: một hành khách trên một chặng, với một ghế và giá cố định lúc đặt.
 CREATE TABLE order_items (

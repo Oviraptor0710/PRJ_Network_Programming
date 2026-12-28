@@ -14,7 +14,8 @@ enum {
     CANCEL_TICKET_EXPECTED_FIELD_COUNT = 3,  // CANCEL_TICKET, id, số vé
     CHANGE_QUOTE_EXPECTED_FIELD_COUNT  = 5,  // CHANGE_QUOTE, id, số vé, flight id mới, hạng mới
     CHANGE_TICKET_EXPECTED_FIELD_COUNT = 6,  // CHANGE_TICKET, id, số vé, flight id mới, hạng mới, ghế
-    ORDER_EXPECTED_FIELD_COUNT         = 3   // ORDER, id, order id
+    ORDER_EXPECTED_FIELD_COUNT         = 3,  // ORDER, id, order id
+    CANCEL_ORDER_EXPECTED_FIELD_COUNT  = 3   // CANCEL_ORDER, id, order id
 };
 
 // BOOK không có số trường cố định: phần đầu 8 trường, rồi n nhóm hành khách (n ở trường 7).
@@ -405,4 +406,21 @@ void booking_handle_order(client_t *client, const request_t *request, char *fiel
     int64_to_text(order.hold_expires_at, hold_expires_at, sizeof(hold_expires_at));
     const char *extra[] = { order_id_text, order.kind, order.status, amount, hold_expires_at, order.booking_code };
     send_response(client, request, REPLY_OK, "OK", extra, 6);
+}
+
+// CANCEL_ORDER|<id>|<order id>
+void booking_handle_cancel_order(client_t *client, const request_t *request, char *fields[], size_t field_count) {
+    if (!check_state(client, request, STATE_AUTHENTICATED, STATE_AUTHENTICATED)) return;
+    if (!check_field_count(client, request, field_count, CANCEL_ORDER_EXPECTED_FIELD_COUNT)) return;
+    long long order_id;
+    if (!parse_int_in_range(fields[2], 1, INT64_MAX, &order_id)) {
+        send_order_error(client, request, STATUS_INVALID_VALUE);
+        return;
+    }
+    status_t status = booking_cancel_order(client->user_id, order_id);
+    if (status != STATUS_OK) {
+        send_order_error(client, request, status);
+        return;
+    }
+    send_response(client, request, REPLY_OK, "OK", NULL, 0);
 }

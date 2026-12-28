@@ -280,13 +280,14 @@ status_t booking_repo_get_order_owner(sqlite3 *db, int64_t order_id, order_owner
 status_t booking_repo_list_bookings(sqlite3 *db, int64_t user_id, int64_t now, booking_summary_t rows[],
                                     size_t max_rows, size_t *row_count) {
     // Chặng đầu là chuyến có giờ đi sớm nhất trong đơn đặt mới (đơn đổi vé không tính).
-    // Trạng thái đơn gần nhất là đơn có id lớn nhất của đặt chỗ.
+    // Trạng thái đơn gần nhất là đơn có id lớn nhất của đặt chỗ. Đơn EXPIRED trước hạn giữ ghế chỉ có thể do khách tự hủy.
     // Đơn chờ trả tiền tính riêng: một đặt chỗ có thể có hai đơn đổi vé cùng chờ, trả đơn này xong vẫn còn đơn kia.
     // Số vé gom một lần cho mọi đặt chỗ của người dùng, không đếm lại ở từng dòng.
     sqlite3_stmt *stmt = NULL;
     status_t status = db_prepare(db,
         "SELECT b.code, b.trip_type, b.created_at, f.origin, f.destination, f.depart_at, "
-               "(SELECT o2.status FROM orders o2 WHERE o2.booking_id = b.id ORDER BY o2.id DESC LIMIT 1), "
+               "(SELECT CASE WHEN o2.status = 'EXPIRED' AND o2.updated_at < o2.hold_expires_at THEN 'CANCELLED' ELSE o2.status END "
+                "FROM orders o2 WHERE o2.booking_id = b.id ORDER BY o2.id DESC LIMIT 1), "
                "h.id, h.amount, h.hold_expires_at, b.contact_email, b.contact_phone, "
                "v.ticket_count, v.cancelled_count "
         "FROM bookings b "

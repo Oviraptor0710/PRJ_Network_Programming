@@ -13,6 +13,7 @@
 
 // ---------- Việc nền: đối soát đơn VERIFYING bằng querydr (docs/business-rules.md mục 3.4) ----------
 //
+// Đơn khách tự hủy khi đã có link cũng được hỏi cho tới verify_deadline, để hoàn tiền nếu khách đã lỡ trả.
 // Mỗi vòng: (1) đọc danh sách đơn cần hỏi, (2) hỏi VNPAY từng đơn qua HTTPS, KHÔNG giữ transaction hay khóa,
 // (3) với mỗi đơn đã có kết luận, mở một transaction ngắn để ghi payments và chốt đơn bằng booking_mark_paid hoặc
 // booking_close_unpaid, (4) sau COMMIT mới đẩy PUSH. Việc chậm (mạng) nằm tách hẳn khỏi việc ghi database.
@@ -53,16 +54,20 @@ static status_t settle_in_transaction(sqlite3 *db, const verifying_payment_t *pa
     return status;
 }
 
-// Tiền đã vào nhưng đơn không còn chờ thanh toán (hết hạn giữa lúc hỏi): không cấp vé. Ghi nhận khoản tiền và tạo
-// yêu cầu hoàn tiền toàn bộ (quy tắc 5); việc nền hoàn tiền sẽ gửi sang VNPAY.
-static void record_late_payment(sqlite3 *db, const verifying_payment_t *payment, const payment_query_result_t *result,
-                                int64_t now) {
+// VNPAY đã có kết luận nhưng đơn không còn chờ thanh toán (khách đã hủy, hoặc hết hạn giữa lúc hỏi): không cấp vé. Đã thu
+// tiền thì ghi nhận và tạo yêu cầu hoàn toàn bộ (quy tắc 5), việc nền hoàn tiền sẽ gửi sang VNPAY; chưa thu thì chỉ
+// đóng giao dịch để không hỏi lại.
+static void record_after_close(sqlite3 *db, const verifying_payment_t *payment, const payment_query_result_t *result,
+                               int64_t now) {
+    bool is_paid = result->outcome == PAYMENT_QUERY_PAID;
     bool changed = false;
     if (db_begin_write(db) != STATUS_OK) return;
-    status_t status = record_result(db, payment, result, "SUCCESS", now, &changed);
-    if (status == STATUS_OK && changed) status = payment_repo_insert_late_refund(db, payment->payment_id, payment->amount, now);
+    status_t status = record_result(db, payment, result, is_paid ? "SUCCESS" : "FAILED", now, &changed);
+    if (status == STATUS_OK && changed && is_paid) {
+        status = payment_repo_insert_late_refund(db, payment->payment_id, payment->amount, now);
+    }
     status = db_end_write(db, status);
-    if (status != STATUS_OK || !changed) return;   // lỗi thì lần sau thử lại; !changed: IPN đã ghi nhận khoản tiền này
+    if (status != STATUS_OK || !changed || !is_paid) return;   // lỗi thì lần sau thử lại; !changed: IPN đã ghi nhận khoản tiền này
     log_info("payment: đơn %lld đã trả tiền (giao dịch %s) nhưng không còn chờ thanh toán: đã tạo yêu cầu hoàn tiền",
              (long long)payment->order_id, payment->txn_ref);
 }
@@ -82,8 +87,8 @@ void payment_reconcile_orders(void) {
 
     verifying_payment_t payments[MAX_ORDERS_PER_RUN];
     size_t count = 0;
-    int64_t queried_before = (int64_t)time(NULL) - QUERY_INTERVAL_SECONDS;
-    if (payment_repo_list_verifying(db, queried_before, payments, MAX_ORDERS_PER_RUN, &count) != STATUS_OK) return;
+    int64_t started_at = (int64_t)time(NULL);
+    if (payment_repo_list_verifying(db, started_at, started_at - QUERY_INTERVAL_SECONDS, payments, MAX_ORDERS_PER_RUN, &count) != STATUS_OK) return;
 
     for (size_t i = 0; i < count; i++) {
         payment_query_result_t result;
@@ -103,8 +108,8 @@ void payment_reconcile_orders(void) {
         status = settle_in_transaction(db, &payments[i], &result, now, &settled, &applied);
         status = db_end_write(db, status);
 
-        if (status == STATUS_ORDER_STATE_INVALID && result.outcome == PAYMENT_QUERY_PAID) {
-            record_late_payment(db, &payments[i], &result, now);
+        if (status == STATUS_ORDER_STATE_INVALID) {
+            record_after_close(db, &payments[i], &result, now);
             continue;
         }
         if (status != STATUS_OK) {

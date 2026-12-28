@@ -352,6 +352,24 @@ static void test_reconcile(void) {
     payment_reconcile_orders();
     check_order("hỏi lại sau khi link hết hạn", 3, "EXPIRED", "AVAILABLE", "FAILED");
 
+    // Khách tự hủy đơn đã có link: đơn không đổi nữa, nhưng lỡ đã trả thì được hoàn tiền; chưa trả thì chỉ đóng giao dịch
+    run_sql(db_get(), "UPDATE orders SET status = 'EXPIRED', verify_deadline = 9999999999 WHERE id IN (1, 3);"
+                      "UPDATE payments SET status = 'PENDING', queried_at = NULL WHERE order_id IN (1, 3)");
+    tickets = query_int("SELECT COUNT(*) FROM tickets");
+    payment_reconcile_orders();
+    check_order("đã hủy, VNPAY báo chưa trả", 3, "EXPIRED", "AVAILABLE", "FAILED");
+    query_text("SELECT o.status || '/' || p.status FROM orders o JOIN payments p ON p.order_id = o.id WHERE o.id = 1", text, sizeof(text));
+    check_text("đã hủy, VNPAY báo đã trả: ghi nhận tiền", text, "EXPIRED/SUCCESS");
+    check_int("đã hủy, VNPAY báo đã trả: hoàn toàn bộ", query_int("SELECT COUNT(*) FROM refunds WHERE reason = 'LATE_PAYMENT' "
+              "AND status = 'REQUESTED' AND amount = 1000000"), 1);
+    check_int("đã hủy: không cấp vé", query_int("SELECT COUNT(*) FROM tickets"), tickets);
+    payment_reconcile_orders();
+    check_int("đã hủy: không hoàn hai lần", query_int("SELECT COUNT(*) FROM refunds"), 1);
+    run_sql(db_get(), "UPDATE orders SET verify_deadline = 1 WHERE id = 3;"
+                      "UPDATE payments SET status = 'PENDING', queried_at = NULL WHERE order_id = 3");
+    payment_reconcile_orders();
+    check_order("đã hủy, quá verify_deadline thì thôi hỏi", 3, "EXPIRED", "AVAILABLE", "PENDING");
+
     // Giao dịch lỗi mạng: đơn giữ nguyên
     setenv("VNPAY_HASH_SECRET", HASH_SECRET, 1);
     mock.http_status = 503;
